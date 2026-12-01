@@ -2417,7 +2417,7 @@ export const commandDocs: readonly CommandDoc[] = [
     "name": "keys",
     "group": "System",
     "help": "Show and edit the pager's keybindings (~/.config/figaro/keys.toml)",
-    "usage": "keys [layers | actions | init | bind \u003ckeys\u003e \u003caction\u003e [\u003clayer\u003e] | unbind \u003ckeys\u003e [\u003clayer\u003e] | reset [\u003ckeys\u003e [\u003clayer\u003e]] | path]",
+    "usage": "keys [layers | actions | effective [\u003cmode\u003e] | describe \u003ckey\u003e [\u003cmode\u003e] | init | bind \u003ckeys\u003e \u003caction\u003e [\u003clayer\u003e] | unbind \u003ckeys\u003e [\u003clayer\u003e] | reset [\u003ckeys\u003e [\u003clayer\u003e]] | path] [-j]",
     "args": [
       {
         "name": "verb",
@@ -2430,7 +2430,15 @@ export const commandDocs: readonly CommandDoc[] = [
           },
           {
             "name": "actions",
-            "help": "every verb, and where it means something"
+            "help": "every verb, where it means something, what it does"
+          },
+          {
+            "name": "effective",
+            "help": "what every key does in a mode, after precedence"
+          },
+          {
+            "name": "describe",
+            "help": "what a key does, and the layer that claims it"
           },
           {
             "name": "init",
@@ -2463,6 +2471,13 @@ export const commandDocs: readonly CommandDoc[] = [
         "name": "layer",
         "kind": "word",
         "optional": true
+      }
+    ],
+    "flags": [
+      {
+        "long": "json",
+        "short": "j",
+        "help": "One line of JSON"
       }
     ],
     "pager": "routed"
