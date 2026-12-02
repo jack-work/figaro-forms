@@ -74,7 +74,7 @@ export interface ViewOverlay {
 }
 
 export interface ViewAction {
-  readonly key: string;
+  readonly action: "activate" | "delete" | "restore" | "delete-now" | (string & {});
   readonly label: string;
   readonly method?: string;
   readonly local?: "attend" | (string & {});

@@ -15,8 +15,8 @@ const arias: FormView = {
   mark: { key: "id", key_subject: "aria_id" },
   overlay: { form: "@topology", key: "parent" },
   actions: [
-    { key: "Enter", label: "attend", local: "attend" },
-    { key: "x", label: "kill", method: "figaro.kill", confirm: true },
+    { action: "activate", label: "attend", local: "attend" },
+    { action: "delete", label: "kill", method: "figaro.kill", confirm: true },
   ],
 };
 
@@ -26,7 +26,7 @@ const models: FormView = {
   skip: "hidden",
   label: "name",
   mark: { group_subject: "system.provider", row_subject: "system.model" },
-  actions: [{ key: "Enter", label: "use this model", method: "figaro.models.pick", target: "subject", args: { provider: "group", model: "row" } }],
+  actions: [{ action: "activate", label: "use this model", method: "figaro.models.pick", target: "subject", args: { provider: "group", model: "row" } }],
 };
 
 describe("matchPath agrees with rpc.MatchPath", () => {

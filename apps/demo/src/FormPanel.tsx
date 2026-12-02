@@ -76,7 +76,7 @@ export function FormPanel(props: { readonly formRef: string }) {
       ) : null}
       {status.view?.actions?.length ? (
         <p className="actions">
-          actions this view offers: {status.view.actions.map((a) => `${a.key} ${a.label}`).join(" · ")}
+          actions this view offers: {status.view.actions.map((a) => `${a.action} ${a.label}`).join(" · ")}
         </p>
       ) : null}
     </section>
