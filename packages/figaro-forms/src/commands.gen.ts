@@ -2468,6 +2468,11 @@ export const commandDocs: readonly CommandDoc[] = [
         "optional": true
       },
       {
+        "name": "arg2",
+        "kind": "word",
+        "optional": true
+      },
+      {
         "name": "layer",
         "kind": "word",
         "optional": true

@@ -22,6 +22,8 @@ github.com/jack-work/figaro v0.98.0 h1:u2MBwfsuY3eUrVrFV7fYo6tZqi2UOwm6oELNf9lNN
 github.com/jack-work/figaro v0.98.0/go.mod h1:vpSn9H9gTAL1cFZCfkPeLAECVfPcIOLH0XWeP0odRfk=
 github.com/jack-work/figaro v0.99.0 h1:bf0n8z06jin1LbGLHe0Krr7JRWfscgo9bzvismXrQPQ=
 github.com/jack-work/figaro v0.99.0/go.mod h1:vpSn9H9gTAL1cFZCfkPeLAECVfPcIOLH0XWeP0odRfk=
+github.com/jack-work/figaro v0.101.1 h1:rXujkqc6b570g/jaNJ1OjBF/XyThew/bziEAKqmh5V0=
+github.com/jack-work/figaro v0.101.1/go.mod h1:vpSn9H9gTAL1cFZCfkPeLAECVfPcIOLH0XWeP0odRfk=
 github.com/pmezard/go-difflib v1.0.0 h1:4DBwDE0NGyQoBHbLQYPwSUPoCMWR5BEzIk/f1lZbAQM=
 github.com/pmezard/go-difflib v1.0.0/go.mod h1:iKH77koFhYxTK1pcRnkKkqfTogsbg7gZNVY4sRDYZ/4=
 github.com/stretchr/testify v1.11.1 h1:7s2iGBzp5EwR7/aIZr8ao5+dra3wiQyKjjFuvgVKu7U=
