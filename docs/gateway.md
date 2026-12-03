@@ -7,7 +7,9 @@ conversation itself is figaro's UI IR, native and untouched: `/rpc` is a raw
 passthrough of the upstream's JSON-RPC, so a page folds the same `figaro.aria` frames
 the pager does with `figaro-forms/aria` (docs/aria.md). It sits behind the edge:
 every request needs the edge secret in `X-Figaro-Edge` and the admin in
-`Remote-User`.
+`Remote-User`. Where the gateway sits between the page, the edge and the
+daemon, and what a proxy in front of it must do: [fig web
+architecture](https://github.com/jack-work/zanni/blob/master/docs/fig-web-architecture.md).
 
 ## Routes
 

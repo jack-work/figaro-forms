@@ -162,7 +162,9 @@ its own.
 ## Reaching a daemon
 
 - Behind the edge (fig.kelliher.info): same-origin `/rpc`, `edgeSession()`.
-  The Authelia cookie rides the upgrade.
+  The Authelia cookie rides the upgrade. The whole path from the zanni
+  bundle through the edge and `figaro-gateway` to the daemon, and how to
+  host that client elsewhere: [fig web architecture](https://github.com/jack-work/zanni/blob/master/docs/fig-web-architecture.md).
 - From Node: `bearer(token)` or `apiKey(fgk_...)` set `Authorization`.
   A browser cannot; the dial says so instead of failing quietly.
 - From a local page: `figaro-forms-bridge` relays a loopback WebSocket to
