@@ -1,7 +1,7 @@
 import { equal, isObject, type Json, type JsonObject } from "../src/json.js";
 import { applyRoot, type Patch } from "../src/patch.js";
 import type { Dial, Socket, SocketEvents } from "../src/rpc.js";
-import type { FormAccess, FormView } from "../src/wire.js";
+import { protocolVersion, type FormAccess, type FormView } from "../src/wire.js";
 
 interface FakeForm {
   value: JsonObject;
@@ -147,7 +147,8 @@ export class FakeDaemon {
     const id = f.params?.figaro_id ?? "";
     switch (f.method) {
       case "angelus.hello":
-        this.reply(c, f.id, { result: { version: 1, capabilities: this.capabilities, node: "n1", principal: { kind: "user", id: "gluck" } } });
+        if (f.params?.version !== protocolVersion) return err(`protocol version ${f.params?.version}; this node speaks ${protocolVersion}`);
+        this.reply(c, f.id, { result: { version: protocolVersion, capabilities: this.capabilities, node: "n1", principal: { kind: "user", id: "gluck" } } });
         return;
       case "figaro.follow":
         if (!this.forms.has(id)) return err(`figaro.follow: no such form ${id}`);

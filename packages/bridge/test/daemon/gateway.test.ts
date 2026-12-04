@@ -1,3 +1,4 @@
+import { protocolVersion } from "figaro-forms";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import WebSocket from "ws";
 import { startDaemon, type Daemon } from "../../../figaro-forms/test/daemon/daemon.js";
@@ -57,7 +58,7 @@ describe.skipIf(!bin)("gateway against a disposable figaro daemon (FIGARO_BIN)",
     const replies: Record<string, unknown>[] = [];
     rpc.on("message", (d) => replies.push(JSON.parse(d.toString()) as Record<string, unknown>));
     await new Promise<void>((ok) => rpc.once("open", () => ok()));
-    rpc.send(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "angelus.hello", params: { version: 1 } }));
+    rpc.send(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "angelus.hello", params: { version: protocolVersion } }));
     await until("hello", () => replies.some((r) => r.id === 1));
     rpc.send(JSON.stringify({ jsonrpc: "2.0", id: 2, method: "figaro.qua", params: { figaro_id: id, text: "[tool] run it" } }));
     await until("qua", () => replies.some((r) => r.id === 2));

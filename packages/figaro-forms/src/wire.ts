@@ -1,7 +1,7 @@
 import type { Json, JsonObject } from "./json.js";
 import type { Patch } from "./patch.js";
 
-export const protocolVersion = 1;
+export const protocolVersion = 2;
 export const formDeltaSchema = 2;
 export const errFormUnavailable = -32041;
 export const errDormant = -32042;

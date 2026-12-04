@@ -1,6 +1,7 @@
 import type { Json, JsonObject } from "../../src/json.js";
 import { setAt, deleteAt, applyRoot } from "../../src/patch.js";
 import type { Dial, Socket, SocketEvents } from "../../src/rpc.js";
+import { protocolVersion } from "../../src/wire.js";
 import type { Anchor, NodeDelta, Page, TurnPart, Node } from "../../src/aria/wire.js";
 
 interface Frame {
@@ -276,7 +277,8 @@ export class FakeAria {
     this.calls.push({ method: f.method, params: f.params });
     switch (f.method) {
       case "angelus.hello":
-        this.reply(c, f.id, { result: { version: 1, capabilities: this.capabilities, node: "n1", principal: { kind: "user", id: "gluck" } } });
+        if (f.params?.version !== protocolVersion) return err(`protocol version ${f.params?.version}; this node speaks ${protocolVersion}`);
+        this.reply(c, f.id, { result: { version: protocolVersion, capabilities: this.capabilities, node: "n1", principal: { kind: "user", id: "gluck" } } });
         return;
       case "figaro.follow": {
         const refused = this.refuseFollow.get(id);

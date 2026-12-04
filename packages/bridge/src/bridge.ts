@@ -5,7 +5,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { connect, isIP, type Socket } from "node:net";
 import { extname, join, normalize, resolve, sep } from "node:path";
 import { WebSocketServer, type WebSocket } from "ws";
-import { RpcError, touchedKeys, type Patch } from "figaro-forms";
+import { RpcError, protocolVersion, touchedKeys, type Patch } from "figaro-forms";
 import { hierarchyHttp, readHierarchy, type HierarchyReply } from "figaro-forms/hierarchy";
 import { wellKnownKeys } from "figaro-forms/semantics";
 import { edgeRefusal, sameSecret, type EdgeGate } from "./edge.js";
@@ -391,7 +391,7 @@ async function serveHierarchy(socket: string, req: IncomingMessage, res: ServerR
     return;
   }
   try {
-    await up.call("angelus.hello", { version: 1 });
+    await up.call("angelus.hello", { version: protocolVersion });
     send(await readHierarchy(up.call, root ? { root } : {}));
   } catch (e) {
     send(e instanceof RpcError && e.code === -32020 ? { status: "denied", reason: e.message } : { status: "unavailable", reason: e instanceof Error ? e.message : String(e) });
@@ -404,7 +404,7 @@ function socketDaemon(socket: string): DriftDaemon {
   const once = async <T>(use: (call: SocketCaller["call"]) => Promise<T>): Promise<T> => {
     const up = await socketCaller(socket);
     try {
-      await up.call("angelus.hello", { version: 1 });
+      await up.call("angelus.hello", { version: protocolVersion });
       return await use(up.call);
     } finally {
       up.close();

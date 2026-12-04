@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { FormsClient } from "../src/client.js";
 import { Replica, type FormTransport } from "../src/replica.js";
 import { RpcError, type Dial, type SocketEvents } from "../src/rpc.js";
-import type { FormDelta, FormResponse, SetRequest, SetResponse } from "../src/wire.js";
+import { protocolVersion, type FormDelta, type FormResponse, type SetRequest, type SetResponse } from "../src/wire.js";
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -292,7 +292,7 @@ class ScriptedDaemon {
 
   async open(index: number) {
     await vi.advanceTimersByTimeAsync(0);
-    this.answer(index, "angelus.hello", { result: { version: 1, capabilities: ["follow.channels", "unfollow"], node: "n", principal: { kind: "user", id: "test" } } });
+    this.answer(index, "angelus.hello", { result: { version: protocolVersion, capabilities: ["follow.channels", "unfollow"], node: "n", principal: { kind: "user", id: "test" } } });
     await vi.advanceTimersByTimeAsync(0);
   }
 

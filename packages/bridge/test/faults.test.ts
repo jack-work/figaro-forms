@@ -1,3 +1,4 @@
+import { protocolVersion } from "figaro-forms";
 import { connect } from "node:net";
 import { mkdtempSync, statSync } from "node:fs";
 import { request } from "node:http";
@@ -96,7 +97,7 @@ async function session(faults?: Faults): Promise<{ page: string[]; audio: string
     page.ws.send(JSON.stringify({ jsonrpc: "2.0", id: n, method, params }));
     await until(`answer ${n}`, () => page.text.some((t) => (JSON.parse(t) as { id?: number }).id === n));
   };
-  await call(1, "angelus.hello", { version: 1 });
+  await call(1, "angelus.hello", { version: protocolVersion });
   await call(2, "figaro.list", {});
   await call(3, "figaro.follow", { figaro_id: id });
   await until("audio ready", () => audio.text.some((t) => t.includes('"ready"')));
