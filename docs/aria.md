@@ -151,7 +151,7 @@ know a key name or a tool name to draw them.
   delta and are absent for a tool with no special drawing. They are a function of
   `name`, stamped by the daemon, so a tool the client has never heard of still draws.
 - A question that quotes a passage of the conversation starts with a block the
-  daemon does not parse: `> quoting <412.0:23-1180>! · aria 90ec6584 · turn 9 · 1157 chars`
+  daemon does not parse: `> quoting <412.0:23-1180>! · aria a0000071 · turn 9 · 1157 chars`
   followed by `> ` lines of the passage and a blank line. The grammar (the
   `<lt.block:from-to>!` coordinate and the heading) is `api/quote` in figaro and is
   stable; `inquiry` carries it verbatim.

@@ -33,7 +33,7 @@ import { FormsClient, webSocketDial } from "figaro-forms";
 import { endpointUrl, edgeSession } from "figaro-forms/auth";
 
 const client = new FormsClient({ dial: webSocketDial({ url: endpointUrl("/rpc"), credential: edgeSession() }) });
-const form = client.retain("@619b8925...");
+const form = client.retain("@a0f0c1d2...");
 await form.ready();
 form.subscribe("a.b", () => console.log(form.get("a.b")));
 await form.set("a.b", 2);
@@ -161,7 +161,7 @@ its own.
 
 ## Reaching a daemon
 
-- Behind the edge (fig.kelliher.info): same-origin `/rpc`, `edgeSession()`.
+- Behind the edge (for example fig.example.org): same-origin `/rpc`, `edgeSession()`.
   The Authelia cookie rides the upgrade.
 - From Node: `bearer(token)` or `apiKey(fgk_...)` set `Authorization`.
   A browser cannot; the dial says so instead of failing quietly.
