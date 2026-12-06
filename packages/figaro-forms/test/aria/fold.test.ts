@@ -183,3 +183,18 @@ describe("the TypeScript store replays what sdk/aria v0.78.1 folded", () => {
     });
   }
 });
+
+describe("a live part that arrives after its turn sealed", () => {
+  it("does not reopen the turn or offer its nodes again", () => {
+    const t = new Transcript();
+    const closed: Message[] = [];
+    t.hooks = { onClosed: (m) => closed.push(m) };
+    t.apply({
+      parts: [{ turn: 1, from: 0, sealed: true, inquiry: "q", nodes: [{ type: "thinking", role: "output", markdown: "hmm" }, { type: "prose", role: "output", markdown: "one two" }] }],
+      more: {},
+    });
+    t.apply({ parts: [{ turn: 1, from: 0, sealed: false, live: { from: 0, v: 2, nodes: [{ id: 1, patch: { markdown: { at: 4, del: 0, ins: "two" } } }] } }], more: {} });
+    expect(t.view().open).toBeUndefined();
+    expect(closed.flatMap((m) => m.nodes.map((n) => n.markdown))).toEqual(["hmm", "one two"]);
+  });
+});

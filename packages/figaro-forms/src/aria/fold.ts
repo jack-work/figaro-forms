@@ -415,9 +415,9 @@ export class Transcript {
     const open = this.store.openTurn();
     if (open === id) return true;
     if (open !== 0 && id < open) return false;
+    if (this.sealedSeen.has(id) || this.store.complete(id)) return false;
     if (part.live) return true;
     if (part.sealed) return false;
-    if (this.store.complete(id)) return false;
     return true;
   }
 
