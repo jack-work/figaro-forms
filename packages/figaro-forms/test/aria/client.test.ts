@@ -167,6 +167,28 @@ describe("attach, catch up, follow", () => {
   });
 });
 
+describe("a live frame that arrives after its turn sealed", () => {
+  it("leaves the turn sealed: nothing opens and the closed text is unchanged", async () => {
+    const { fake, client } = setup();
+    fake.addAria("a1");
+    const s = client.attach("a1");
+    await s.ready();
+    fake.openTurn("a1", 1, "q");
+    fake.update("a1", 1, [{ id: 0, set: { type: "thinking", role: "output", markdown: "hmm" } }]);
+    fake.update("a1", 1, [prose(1, "one ")]);
+    fake.update("a1", 1, [more(1, 4, "two")]);
+    fake.closeRound("a1", 1);
+    fake.seal("a1", 1);
+    fake.done("a1");
+    await settle();
+    expect(texts(closed(s))).toEqual(["hmm", "one two"]);
+    fake.update("a1", 1, [more(1, 7, " late")]);
+    await settle();
+    expect(s.snapshot().view.open).toBeUndefined();
+    expect(texts(closed(s))).toEqual(["hmm", "one two"]);
+  });
+});
+
 describe("frame versions across a reconnect", () => {
   it("applies pushes again after a reconnect even if the daemon's versions restart lower", async () => {
     const { fake, client } = setup();
