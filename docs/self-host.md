@@ -155,8 +155,7 @@ Notes:
   `none grants use here`.
 - Never grant the gateway `kill`, `set` or `system`; the gateway refuses those
   methods itself, but the policy is the real fence.
-- On behalf of the person (figaro after v0.78.1; merged on the figaro northstar branch
-  at `d4afc09be`, shipping in the next release). Without it the gateway acts as its
+- On behalf of the person (figaro v0.79.0 and later). Without it the gateway acts as its
   own service principal and messages sent from the web show that sender. With it, a
   listed service acts as a listed user: add
 
