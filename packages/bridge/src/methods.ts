@@ -14,6 +14,7 @@ export const gatewayMethods = [
   "figaro.list",
   "figaro.create",
   "figaro.set",
+  "figaro.models.pick",
 ] as const;
 
 export const allowed: ReadonlySet<string> = new Set(gatewayMethods);
@@ -24,6 +25,7 @@ const permitted: Readonly<Record<string, ReadonlySet<string>>> = {
   "figaro.create": new Set(["outfits"]),
   "angelus.outfits": new Set(["spec"]),
   "figaro.set": new Set(["figaro_id", "patch", "client", "seq"]),
+  "figaro.models.pick": new Set(["figaro_id", "provider", "model"]),
   "figaro.interrupt": new Set(["figaro_id", "queue", "traceparent"]),
   "figaro.queued": new Set(["figaro_id"]),
   "figaro.queue.delete": new Set(["figaro_id", "epoch", "ids"]),

@@ -15,12 +15,13 @@ every request needs the edge secret in `X-Figaro-Edge` and the admin in
   Allowed: `angelus.hello`, `angelus.outfits`, `figaro.follow`, `figaro.unfollow`,
   `figaro.form`, `figaro.read`, `figaro.qua`, `figaro.interrupt`, `figaro.queued`,
   `figaro.queue.delete`, `figaro.queue.update`, `figaro.fork`,
-  `figaro.list`, `figaro.create`, `figaro.set`.
+  `figaro.list`, `figaro.create`, `figaro.set`, `figaro.models.pick`.
   Everything else (form.create, kill) is refused. `figaro.qua` may carry only
   `figaro_id`, `text`, `images`, `traceparent` (W3C only, else refused), `attachments` and
   `dictation` (an `audio_id`, else refused; the gateway keeps it), `figaro.fork` only `figaro_id`, `at_turn` and
   `at_lt`, `figaro.create` only `outfits` (no patch, no cwd), `angelus.outfits` only
-  `spec`, `figaro.set` only `figaro_id`, `patch`, `client` and `seq`, `figaro.queued` only
+  `spec`, `figaro.set` only `figaro_id`, `patch`, `client` and `seq`,
+  `figaro.models.pick` only `figaro_id`, `provider` and `model`, `figaro.queued` only
   `figaro_id`, `figaro.queue.delete` only `figaro_id`, `epoch` and `ids`, and `figaro.queue.update`
   only `figaro_id`, `epoch`, `id` and `text`: any other
   field (`form` with its patch, context or outfits on a qua; a fork's

@@ -213,6 +213,27 @@ describe("figaro gateway", () => {
     expect(reached.filter((m) => m === "figaro.set")).toHaveLength(1);
   });
 
+  it("passes a model pick with the aria, provider and model only, and refuses a patch riding along", async () => {
+    const { fake, port } = await rig();
+    fake.answers.set("figaro.models.pick", { provider: "acme", model: "quill-1" });
+    const ws = await open(`ws://127.0.0.1:${port}/rpc`);
+    const got = collect(ws);
+    const calls: [Record<string, unknown>, string | undefined][] = [
+      [{ figaro_id: id, provider: "acme", model: "quill-1" }, undefined],
+      [{ figaro_id: id, provider: "acme", model: "quill-1", patch: { object: {} } }, "patch"],
+      [{ figaro_id: id, provider: "acme", model: "quill-1", outfits: ["o"] }, "outfits"],
+      [{ figaro_id: id, provider: "acme", model: "quill-1", client: "c" }, "client"],
+    ];
+    calls.forEach(([params], i) => ws.send(JSON.stringify({ jsonrpc: "2.0", id: 300 + i, method: "figaro.models.pick", params })));
+    await until("every answer", () => got.length === calls.length);
+    calls.forEach(([, field], i) => {
+      const reply = got.find((g) => (g as { id: number }).id === 300 + i) as { result?: unknown; error?: { message: string } };
+      if (field === undefined) expect(reply.result).toEqual({ provider: "acme", model: "quill-1" });
+      else expect(reply.error?.message, field).toContain(`may not carry ${field}`);
+    });
+    expect(fake.calls.filter((c) => c.method === "figaro.models.pick").map((c) => c.params)).toEqual([{ figaro_id: id, provider: "acme", model: "quill-1" }]);
+  });
+
   it("passes an interrupt that keeps or clears the queue as asked, and nothing else", async () => {
     const { fake, port } = await rig();
     fake.answers.set("figaro.interrupt", { ok: true, queue: [] });
