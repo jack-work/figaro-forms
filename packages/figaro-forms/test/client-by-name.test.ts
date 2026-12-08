@@ -170,4 +170,57 @@ describe("a form bound by name", () => {
     expect(g.get("title")).toBe("answers");
     client.close();
   });
+
+  it("keeps both names' writes when two names of one form write in turn", async () => {
+    const { daemon, client } = setup();
+    daemon.name("@queue", "@c0de0001");
+    const a = client.retain("@orders");
+    const b = client.retain("@queue");
+    await a.ready();
+    await b.ready();
+    await a.set("x", 1);
+    await b.set("y", 2);
+    await settle();
+    expect(daemon.forms.get("@c0de0001")!.value).toMatchObject({ x: 1, y: 2 });
+    expect([a.get("y"), b.get("x"), b.get("y")]).toEqual([2, 1, 2]);
+    expect([a.status.pending, b.status.pending]).toEqual([0, 0]);
+    client.close();
+  });
+
+  it("keeps both writes when a name and the form's id write at once", async () => {
+    const { daemon, client } = setup();
+    const byName = client.retain("@orders");
+    const byId = client.retain("@c0de0001");
+    await byName.ready();
+    await byId.ready();
+    await Promise.all([byName.set("x", 1), byId.set("y", 2)]);
+    await settle();
+    expect(daemon.forms.get("@c0de0001")!.value).toMatchObject({ x: 1, y: 2 });
+    client.close();
+  });
+
+  it("keeps two names of two forms apart", async () => {
+    const { daemon, client } = setup();
+    daemon.name("@answers", "@c0de0002");
+    const orders = client.retain("@orders");
+    const answers = client.retain("@answers");
+    await orders.ready();
+    await answers.ready();
+    daemon.write("@c0de0002", { object: { Set: { only: "answers" } } });
+    await settle();
+    expect([orders.get("only"), answers.get("only")]).toEqual([undefined, "answers"]);
+    client.close();
+  });
+
+  it("routes an intrinsic of a name to the intrinsic only", async () => {
+    const { daemon, client } = setup();
+    const state = client.retain("@orders");
+    const runtime = client.retain("@orders/runtime");
+    await state.ready();
+    await runtime.ready();
+    daemon.pushRaw("@c0de0001", { schema: 2, aria_id: "@c0de0001", intrinsic: "runtime", version: 2, incarnation: 1, patch: { object: { Set: { busy: true } } } });
+    await settle();
+    expect([state.get("busy"), runtime.get("busy")]).toEqual([undefined, true]);
+    client.close();
+  });
 });
