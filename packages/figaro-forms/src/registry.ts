@@ -43,11 +43,12 @@ export class Registry<V> {
     if (--slot.refs === 0) this.scheduleReap(key, slot);
   }
 
-  forget(key: string, value: V): void {
+  forget(key: string, value: V): number {
     const slot = this.slots.get(key);
-    if (slot?.value !== value) return;
+    if (slot?.value !== value) return 0;
     this.cancelReap(slot);
     this.slots.delete(key);
+    return slot.refs;
   }
 
   clear(): void {

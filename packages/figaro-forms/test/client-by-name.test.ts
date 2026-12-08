@@ -271,4 +271,62 @@ describe("a form bound by name", () => {
     expect([...daemon.conns[0]!.follows]).toEqual(["@c0de0003"]);
     client.close();
   });
+
+  it("refuses an edit made offline once the name has moved, instead of leaving it pending", async () => {
+    const { daemon, client } = setup();
+    const f = client.retain("@orders");
+    await f.ready();
+    daemon.refuseDial = "down";
+    daemon.drop();
+    await settle();
+    const edit = f.set("title", "offline");
+    daemon.name("@orders", "@c0de0002");
+    daemon.refuseDial = undefined;
+    await settle(40);
+    await expect(edit).resolves.toMatchObject({ ok: false });
+    expect(f.status.phase).toBe("gone");
+    expect(daemon.forms.get("@c0de0001")!.value.title).toBe("orders");
+    expect(daemon.forms.get("@c0de0002")!.value.title).toBe("answers");
+    client.close();
+  });
+
+  it("gives a new binding to a retain while the moved binding is still held, and balances the old holder's release", async () => {
+    const { daemon, client } = setup();
+    const f = client.retain("@orders");
+    await f.ready();
+    daemon.name("@orders", "@c0de0002");
+    daemon.drop();
+    await settle(40);
+    const g = client.retain("@orders");
+    await g.ready();
+    expect(g).not.toBe(f);
+    expect(g.get("title")).toBe("answers");
+    client.release("@orders");
+    await wait(30);
+    daemon.write("@c0de0002", { object: { Set: { held: 1 } } });
+    await settle();
+    expect(g.get("held")).toBe(1);
+    expect(g.status.phase).toBe("ready");
+    expect(sent(daemon, "figaro.unfollow")).toEqual([{ figaro_id: "@c0de0002" }]);
+    expect(daemon.conns.at(-1)!.follows.has("@c0de0002")).toBe(true);
+    client.close();
+  });
+
+  it("marks a binding gone, not failed, when its name stops resolving, and binds again once the name is back", async () => {
+    const { daemon, client } = setup();
+    const f = client.retain("@orders");
+    await f.ready();
+    daemon.name("@orders");
+    daemon.drop();
+    await settle(40);
+    expect(f.status.phase).toBe("gone");
+    expect(f.get("title")).toBe("orders");
+    client.release("@orders");
+    await wait(30);
+    daemon.name("@orders", "@c0de0001");
+    const g = client.retain("@orders");
+    await g.ready();
+    expect(g.get("title")).toBe("orders");
+    client.close();
+  });
 });

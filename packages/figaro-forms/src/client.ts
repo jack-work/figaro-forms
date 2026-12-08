@@ -56,6 +56,7 @@ export class FormsClient extends Link {
   private readonly forms: Registry<Entry>;
   private readonly followed = new Set<string>();
   private readonly aliased = new Set<Entry>();
+  private readonly tombstones = new Map<string, number>();
   private readonly unfollowedAt = new Map<string, number>();
   private unfollows = 0;
   private readonly opts: ClientOptions;
@@ -85,7 +86,14 @@ export class FormsClient extends Link {
   }
 
   release(ref: string | FormRef): void {
-    this.forms.release(formKey(ref));
+    const key = formKey(ref);
+    const dead = this.tombstones.get(key) ?? 0;
+    if (dead > 0) {
+      if (dead === 1) this.tombstones.delete(key);
+      else this.tombstones.set(key, dead - 1);
+      return;
+    }
+    this.forms.release(key);
   }
 
   get open(): number {
@@ -108,6 +116,7 @@ export class FormsClient extends Link {
     for (const e of this.forms.values()) e.replica.close();
     this.forms.clear();
     this.aliased.clear();
+    this.tombstones.clear();
     this.connection.close();
   }
 
@@ -156,7 +165,9 @@ export class FormsClient extends Link {
     try {
       if (!(await this.follow(this.connection, e, generation))) return;
     } catch (err) {
-      if (!(err instanceof ConnectionLost)) e.replica.failed(err, generation);
+      if (err instanceof ConnectionLost) return;
+      if (e.bound && e.id !== e.ref.id) this.rebound(e);
+      else e.replica.failed(err, generation);
       return;
     }
     if (generation !== this.connection.epoch || this.connection.state !== "open") return;
@@ -194,9 +205,12 @@ export class FormsClient extends Link {
   }
 
   private rebound(e: Entry): void {
+    const key = formKey(e.ref);
     e.replica.gone();
+    e.replica.close();
     this.aliased.delete(e);
-    this.forms.forget(formKey(e.ref), e);
+    const held = this.forms.forget(key, e);
+    if (held > 0) this.tombstones.set(key, (this.tombstones.get(key) ?? 0) + held);
   }
 
   private delta(d: FormDelta, generation: number): void {

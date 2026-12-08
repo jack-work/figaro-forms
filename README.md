@@ -42,13 +42,14 @@ await form.set("a.b", 2);
 A form can also be retained by its `name` (`client.retain("@asks-answers")`).
 The follow resolves the name once per connection, and from then on the
 replica reads, writes, takes deltas and unfollows under the id the daemon
-answered with; the unfollow goes out once, by id, when the last ref to
-the form is released. If a reconnect finds
-the name on another form, the old replica goes `gone`; retain the name
-again for the new one. A name two forms hold, or nobody holds, fails with
-the daemon's error. Needs a daemon whose follow reply carries the resolved
-`figaro_id` (figaro 0.103.3); an older one echoes the name, so deltas never
-reach a name-bound replica.
+answered with; the unfollow goes out once, by id, when the last ref to the
+form is released. Each ref writes under its own client id, so two refs to
+one form never lose each other's edits. If a reconnect finds the name on
+another form, or on none, the old replica goes `gone` and closes (an edit
+still pending is refused), and the next `retain` of the name binds afresh.
+A name two forms hold, or nobody holds, fails with the daemon's error.
+Needs a daemon whose follow reply carries the resolved `figaro_id` (figaro
+0.103.3); a reply without it fails the ref.
 
 A subscriber hears only changes at, above or below its path. Values are
 shared structurally across versions, so an unchanged subtree keeps its
