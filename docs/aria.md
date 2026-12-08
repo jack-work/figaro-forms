@@ -317,10 +317,13 @@ session without one (a page's own URL with the hash cut, not a path the edge
 rewrites or a directory missing its trailing slash). Anything else (an answer,
 a network error, a 5xx, no answer in 10 s), or no probe at all, makes it
 `reconnecting`: the same jittered backoff, capped at 30 s, with one more probe
-after every five young deaths. Until a socket opens the state stays
-`reconnecting`, dialing included, and every socket that dies young before one
-has stayed up a minute brings it back, so a page can show a quiet line for the
-storm and not for a single drop. A call made while reconnecting waits for the next socket; a call
+after every five young deaths. One `sessionProbe` shared by several
+connections (an `AriaClient` and its `forms` client get the same options)
+asks once for all of them: a probe in flight is joined, and its answer is
+reused for 5 s. Until a socket opens the state stays `reconnecting`, dialing
+included, and every socket that dies young before one has stayed up a minute
+brings it back, so a page can show a quiet line for the storm and not for a
+single drop. A call made while reconnecting waits for the next socket; a call
 in flight when a socket dies fails with `ConnectionLost`, as before. A dial
 that fails outright is the network, not the session, and retries without
 limit.
