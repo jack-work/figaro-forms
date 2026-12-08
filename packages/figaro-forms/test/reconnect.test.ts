@@ -167,7 +167,7 @@ describe("Connection against a server that drops every fresh socket", () => {
     again.close();
   });
 
-  it("keeps retrying a dial that fails, which is the network, not the session", async () => {
+  it("keeps retrying a dial that fails when no probe is given", async () => {
     let dials = 0;
     const c = new Connection({
       dial: async () => {
@@ -176,8 +176,66 @@ describe("Connection against a server that drops every fresh socket", () => {
       },
     });
     await run(600_000);
-    expect(c.state).toBe("waiting");
+    expect(c.state).not.toBe("signedout");
     expect(dials).toBeGreaterThan(15);
+    c.close();
+  });
+
+  it("signs out after five refused dials when the probe finds the session refused, as a lapsed edge session 302s the upgrade", async () => {
+    let dials = 0;
+    const p = probe(async () => true);
+    const c = new Connection({
+      dial: async () => {
+        dials++;
+        throw new Error("could not open wss://fig.example/chat/rpc");
+      },
+      sessionRefused: p.sessionRefused,
+    });
+    await run(600_000);
+    expect(dials).toBe(5);
+    expect(p.asked.length).toBe(1);
+    expect(c.state).toBe("signedout");
+    await expect(c.call("figaro.list", {})).rejects.toThrow(/could not open/);
+    c.close();
+  });
+
+  it("reconnects through refused dials when the probe finds the session good, and asks again after five more", async () => {
+    let dials = 0;
+    const p = probe(async () => false);
+    const c = new Connection({
+      dial: async () => {
+        dials++;
+        throw new Error("ECONNREFUSED");
+      },
+      sessionRefused: p.sessionRefused,
+    });
+    const states: string[] = [];
+    c.onState((s) => states.push(s));
+    await run(600_000);
+    expect(states).toContain("reconnecting");
+    expect(states).not.toContain("signedout");
+    expect(dials).toBeGreaterThan(15);
+    expect(p.asked.length).toBe(Math.floor(dials / 5));
+    c.close();
+  });
+
+  it("counts only failed dials in a row: a socket that opens starts the count again", async () => {
+    let dials = 0;
+    const p = probe(async () => true);
+    const c = new Connection({
+      dial: async (ev) => {
+        dials++;
+        if (dials % 4 === 0) {
+          setTimeout(() => ev.closed("lapsed"), 120_000);
+          return { send: () => {}, close: () => {} };
+        }
+        throw new Error("ECONNREFUSED");
+      },
+      sessionRefused: p.sessionRefused,
+    });
+    await run(1_200_000);
+    expect(p.asked.length).toBe(0);
+    expect(c.state).not.toBe("signedout");
     c.close();
   });
 });

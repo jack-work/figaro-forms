@@ -78,6 +78,7 @@ export class Connection {
   private retry = 0;
   private socketAt = 0;
   private youngDeaths = 0;
+  private failedDials = 0;
   private storm = false;
   private retryTimer: ReturnType<typeof setTimeout> | undefined;
   private current: ConnectionState = "connecting";
@@ -191,13 +192,16 @@ export class Connection {
         },
       });
     } catch (e) {
-      if (gen === this.generation) this.lost(e instanceof Error ? e.message : String(e));
+      if (gen !== this.generation) return;
+      this.failedDials++;
+      this.lost(e instanceof Error ? e.message : String(e));
       return;
     }
     if (gen !== this.generation) {
       socket.close();
       return;
     }
+    this.failedDials = 0;
     this.socket = socket;
     this.socketAt = Date.now();
     try {
@@ -231,8 +235,8 @@ export class Connection {
       }
       this.socketAt = 0;
     }
-    if (this.youngDeaths >= this.opts.youngDeathsBeforeSignedOut) {
-      this.youngDeaths = 0;
+    if (this.youngDeaths >= this.opts.youngDeathsBeforeSignedOut || this.failedDials >= this.opts.youngDeathsBeforeSignedOut) {
+      this.youngDeaths = this.failedDials = 0;
       void this.askSession(reason, this.generation);
       return;
     }
@@ -275,7 +279,7 @@ export class Connection {
 
   resume(): void {
     if (this.current !== "signedout") return;
-    this.youngDeaths = this.retry = 0;
+    this.youngDeaths = this.failedDials = this.retry = 0;
     this.storm = false;
     void this.connect();
   }
