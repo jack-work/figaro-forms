@@ -311,14 +311,19 @@ not evidence of a sign-out: the connection asks the session once, through the
 probe for a browser behind the edge: a credentialed `GET` of an endpoint that
 needs the session, with `redirect: "manual"`. A 401, a 403 or an opaque
 redirect (the sign-in host) makes the state `signedout`, and it stops dialing
-until `connection.resume()`. Anything else (an answer, a network error, a 5xx,
-no answer in 10 s), or no probe at all, makes it `reconnecting`: the same
-jittered backoff, capped at 30 s, with one more probe after every five young
-deaths. Until a socket opens the state stays `reconnecting`, dialing included,
-and every socket that dies young before one has stayed up a minute brings it
-back, so a page can show a quiet line for the storm and not for a single drop. A call made while reconnecting waits for the next socket; a call in
-flight when a socket dies fails with `ConnectionLost`, as before. A dial that
-fails outright is the network, not the session, and retries without limit.
+until `connection.resume()`. A browser hides where an opaque redirect goes, so
+any redirect reads as signed out: the probe URL must answer a signed-in
+session without one (a page's own URL with the hash cut, not a path the edge
+rewrites or a directory missing its trailing slash). Anything else (an answer,
+a network error, a 5xx, no answer in 10 s), or no probe at all, makes it
+`reconnecting`: the same jittered backoff, capped at 30 s, with one more probe
+after every five young deaths. Until a socket opens the state stays
+`reconnecting`, dialing included, and every socket that dies young before one
+has stayed up a minute brings it back, so a page can show a quiet line for the
+storm and not for a single drop. A call made while reconnecting waits for the next socket; a call
+in flight when a socket dies fails with `ConnectionLost`, as before. A dial
+that fails outright is the network, not the session, and retries without
+limit.
 When it opens again the stream reads forward from
 its cursor turn and folds the result into what it holds. A close marker for a
 version never reached triggers the same re-read without a reconnect. Phases: `connecting`, `catching-up`,
