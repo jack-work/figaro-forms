@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Connection, type Dial, type SocketEvents } from "../src/rpc.js";
 
-function dialer(lifeMs: number | undefined, helloFails = false) {
+function dialer(lifeMs: number | undefined, helloFails = false, reason = "lapsed") {
   const opened: number[] = [];
   const dial: Dial = async (ev: SocketEvents) => {
     opened.push(Date.now());
-    if (lifeMs !== undefined) setTimeout(() => ev.closed("lapsed"), lifeMs);
+    if (lifeMs !== undefined) setTimeout(() => ev.closed(reason), lifeMs);
     return { send: () => {}, close: () => {} };
   };
   const onOpen = helloFails
@@ -21,21 +21,105 @@ async function run(ms: number) {
   for (let t = 0; t < ms; t += 1000) await vi.advanceTimersByTimeAsync(1000);
 }
 
+function probe(answer: () => Promise<boolean>) {
+  const asked: number[] = [];
+  return {
+    asked,
+    sessionRefused: () => {
+      asked.push(Date.now());
+      return answer();
+    },
+  };
+}
+
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
 describe("Connection against a server that drops every fresh socket", () => {
-  it("stops after five sockets die young, instead of reconnecting all hour", async () => {
+  it("signs out after five sockets die young only when the probe finds the session refused", async () => {
     const d = dialer(16_000);
-    const c = new Connection({ dial: d.dial });
-    const states: string[] = [];
-    c.onState((s) => states.push(s));
+    const p = probe(async () => true);
+    const c = new Connection({ dial: d.dial, sessionRefused: p.sessionRefused });
     await run(3_600_000);
     expect(d.opened.length).toBe(5);
+    expect(p.asked.length).toBe(1);
     expect(c.state).toBe("signedout");
     expect(c.error).toBe("lapsed");
     await expect(c.call("figaro.list", {})).rejects.toThrow(/lapsed/);
     c.close();
+  });
+
+  it("reconnects through a storm of 1001 closes when the probe finds the session good", async () => {
+    const d = dialer(16_000, false, "socket closed (1001)");
+    const p = probe(async () => false);
+    const c = new Connection({ dial: d.dial, sessionRefused: p.sessionRefused });
+    const states: string[] = [];
+    c.onState((s) => states.push(s));
+    await run(600_000);
+    expect(states).not.toContain("signedout");
+    expect(states).toContain("reconnecting");
+    expect(d.opened.length).toBeGreaterThan(10);
+    expect(p.asked.length).toBeGreaterThanOrEqual(Math.floor((d.opened.length - 1) / 5));
+    expect(p.asked.length).toBeLessThanOrEqual(Math.floor(d.opened.length / 5));
+    c.close();
+  });
+
+  it("reconnects through a storm of 1006 closes when the probe cannot reach the network", async () => {
+    const d = dialer(16_000, false, "socket closed (1006)");
+    const p = probe(async () => {
+      throw new TypeError("Failed to fetch");
+    });
+    const c = new Connection({ dial: d.dial, sessionRefused: p.sessionRefused });
+    await run(600_000);
+    expect(p.asked.length).toBeGreaterThan(0);
+    expect(["reconnecting", "connecting", "open"]).toContain(c.state);
+    expect(d.opened.length).toBeGreaterThan(10);
+    c.close();
+  });
+
+  it("stays reconnecting between sockets of a storm and leaves it once a socket holds", async () => {
+    let life = 16_000;
+    const opened: number[] = [];
+    const dial: Dial = async (ev) => {
+      opened.push(Date.now());
+      setTimeout(() => ev.closed("socket closed (1011)"), life);
+      return { send: () => {}, close: () => {} };
+    };
+    const c = new Connection({ dial, sessionRefused: async () => false });
+    const states: string[] = [];
+    await run(300_000);
+    c.onState((s) => states.push(s));
+    await run(120_000);
+    expect(states).toContain("reconnecting");
+    expect(states).not.toContain("waiting");
+    expect(states).not.toContain("connecting");
+    life = 3_600_000;
+    await run(120_000);
+    expect(c.state).toBe("open");
+    states.length = 0;
+    await run(60_000);
+    expect(states).toEqual([]);
+    c.close();
+  });
+
+  it("never signs out on a storm when no probe is given", async () => {
+    const d = dialer(16_000);
+    const c = new Connection({ dial: d.dial });
+    await run(600_000);
+    expect(c.state).not.toBe("signedout");
+    expect(d.opened.length).toBeGreaterThan(10);
+    c.close();
+  });
+
+  it("drops a probe answer that comes after the client closed", async () => {
+    const d = dialer(16_000);
+    let answer: (v: boolean) => void = () => {};
+    const c = new Connection({ dial: d.dial, sessionRefused: () => new Promise<boolean>((r) => (answer = r)) });
+    await run(120_000);
+    c.close();
+    answer(true);
+    await vi.advanceTimersByTimeAsync(10);
+    expect(c.state).toBe("closed");
   });
 
   it("grows the wait between young deaths rather than reconnecting at once", async () => {
@@ -51,7 +135,7 @@ describe("Connection against a server that drops every fresh socket", () => {
 
   it("treats a hello that never answers as a young death", async () => {
     const d = dialer(undefined, true);
-    const c = new Connection({ dial: d.dial, ...(d.onOpen ? { onOpen: d.onOpen } : {}) });
+    const c = new Connection({ dial: d.dial, sessionRefused: async () => true, ...(d.onOpen ? { onOpen: d.onOpen } : {}) });
     await run(3_600_000);
     expect(d.opened.length).toBe(5);
     expect(c.state).toBe("signedout");
@@ -72,7 +156,7 @@ describe("Connection against a server that drops every fresh socket", () => {
     expect(opened.length).toBeGreaterThan(25);
     c.close();
     life = 1_000;
-    const again = new Connection({ dial });
+    const again = new Connection({ dial, sessionRefused: async () => true });
     await run(600_000);
     expect(again.state).toBe("signedout");
     const before = opened.length;

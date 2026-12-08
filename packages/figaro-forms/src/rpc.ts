@@ -38,7 +38,7 @@ export class CallTimeout extends Error {
   }
 }
 
-export type ConnectionState = "connecting" | "open" | "waiting" | "signedout" | "closed";
+export type ConnectionState = "connecting" | "open" | "waiting" | "reconnecting" | "signedout" | "closed";
 
 export interface ConnectionOptions {
   readonly dial: Dial;
@@ -47,6 +47,7 @@ export interface ConnectionOptions {
   readonly retryMaxMs?: number;
   readonly stableMs?: number;
   readonly youngDeathsBeforeSignedOut?: number;
+  readonly sessionRefused?: () => Promise<boolean>;
   readonly onOpen?: (conn: Connection) => Promise<void> | void;
 }
 
@@ -67,7 +68,7 @@ interface Frame {
 }
 
 export class Connection {
-  private readonly opts: Required<Omit<ConnectionOptions, "onOpen">> & Pick<ConnectionOptions, "onOpen">;
+  private readonly opts: Required<Omit<ConnectionOptions, "onOpen" | "sessionRefused">> & Pick<ConnectionOptions, "onOpen" | "sessionRefused">;
   private socket: Socket | undefined;
   private nextId = 1;
   private readonly pending = new Map<number, Pending>();
@@ -77,6 +78,7 @@ export class Connection {
   private retry = 0;
   private socketAt = 0;
   private youngDeaths = 0;
+  private storm = false;
   private retryTimer: ReturnType<typeof setTimeout> | undefined;
   private current: ConnectionState = "connecting";
   private lastError = "";
@@ -177,7 +179,7 @@ export class Connection {
   private async connect(): Promise<void> {
     if (this.current === "closed") return;
     const gen = ++this.generation;
-    this.setState("connecting");
+    this.setState(this.storm ? "reconnecting" : "connecting");
     let socket: Socket;
     try {
       socket = await this.opts.dial({
@@ -223,16 +225,41 @@ export class Connection {
     if (this.current === "closed") return;
     if (this.socketAt > 0) {
       if (Date.now() - this.socketAt < this.opts.stableMs) this.youngDeaths++;
-      else this.youngDeaths = this.retry = 0;
+      else {
+        this.youngDeaths = this.retry = 0;
+        this.storm = false;
+      }
       this.socketAt = 0;
     }
     if (this.youngDeaths >= this.opts.youngDeathsBeforeSignedOut) {
+      this.youngDeaths = 0;
+      void this.askSession(reason, this.generation);
+      return;
+    }
+    this.backOff();
+  }
+
+  private async askSession(reason: string, gen: number): Promise<void> {
+    this.setState(this.storm ? "reconnecting" : "waiting");
+    let refused = false;
+    try {
+      refused = (await this.opts.sessionRefused?.()) ?? false;
+    } catch {
+      refused = false;
+    }
+    if (gen !== this.generation || this.current === "closed") return;
+    if (refused) {
       this.setState("signedout");
       for (const w of this.waiters) w.reject(new ConnectionLost(reason));
       this.waiters = [];
       return;
     }
-    this.setState("waiting");
+    this.storm = true;
+    this.backOff();
+  }
+
+  private backOff(): void {
+    this.setState(this.storm ? "reconnecting" : "waiting");
     const delay = Math.min(this.opts.retryMaxMs, this.opts.retryMinMs * 2 ** this.retry);
     this.retry++;
     this.retryTimer = setTimeout(() => void this.connect(), delay * (0.75 + Math.random() / 2));
@@ -249,6 +276,7 @@ export class Connection {
   resume(): void {
     if (this.current !== "signedout") return;
     this.youngDeaths = this.retry = 0;
+    this.storm = false;
     void this.connect();
   }
 

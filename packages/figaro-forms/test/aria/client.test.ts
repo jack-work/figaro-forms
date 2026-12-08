@@ -347,6 +347,26 @@ describe("which turn ended, and why", () => {
 });
 
 describe("reconnect and gaps", () => {
+  it("redraws the turn that was open when a close storm ends, rather than signing out", async () => {
+    const fake = new FakeAria();
+    const client = new AriaClient({ dial: fake.dial, retryMinMs: 5, retryMaxMs: 10, releaseGraceMs: 5, sessionRefused: async () => false });
+    open.push(client);
+    fake.addAria("a1");
+    const s = client.attach("a1");
+    await s.ready();
+    fake.openTurn("a1", 1, "q");
+    await settle();
+    expect(s.snapshot().view.open).toMatchObject({ turn: 1, nodes: [] });
+    for (let i = 0; i < 6; i++) {
+      fake.drop("socket closed (1001)");
+      if (i === 2) fake.update("a1", 1, [prose(0, "said while the storm blew")], { drop: true });
+      await tick(60);
+      await settle();
+    }
+    expect(client.connection.state).toBe("open");
+    expect(s.snapshot().view.open).toMatchObject({ turn: 1, nodes: [{ markdown: "said while the storm blew" }] });
+  });
+
   it("resumes after a dropped socket without a gap or a duplicate, though frames were missed", async () => {
     const { fake, client } = setup();
     fake.addAria("a1");

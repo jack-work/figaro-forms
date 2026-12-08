@@ -7,6 +7,7 @@ export interface LinkOptions {
   readonly retryMinMs?: number;
   readonly retryMaxMs?: number;
   readonly releaseGraceMs?: number;
+  readonly sessionRefused?: () => Promise<boolean>;
 }
 
 export abstract class Link {
@@ -19,6 +20,7 @@ export abstract class Link {
       ...(opts.callTimeoutMs !== undefined ? { callTimeoutMs: opts.callTimeoutMs } : {}),
       ...(opts.retryMinMs !== undefined ? { retryMinMs: opts.retryMinMs } : {}),
       ...(opts.retryMaxMs !== undefined ? { retryMaxMs: opts.retryMaxMs } : {}),
+      ...(opts.sessionRefused ? { sessionRefused: opts.sessionRefused } : {}),
       onOpen: (conn) => this.greet(conn),
     });
     this.connection.on(method.lapsed, () => this.connection.reconnectNow());
