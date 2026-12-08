@@ -42,6 +42,7 @@ export class FakeDaemon {
   listDenied: string | undefined;
   outfits = new Map<string, JsonObject>();
   readonly names = new Map<string, string[]>();
+  followAnswersId = true;
 
   add(id: string, value: JsonObject, extra: Partial<FakeForm> = {}): void {
     this.forms.set(id, { value, version: 1, incarnation: 1, lastSeq: new Map(), ...extra });
@@ -161,7 +162,7 @@ export class FakeDaemon {
       case "figaro.follow":
         if (!this.forms.has(id)) return err(`figaro.follow: no such form ${id}`);
         c.follows.add(id);
-        this.reply(c, f.id, { result: { ok: true, figaro_id: id } });
+        this.reply(c, f.id, { result: this.followAnswersId ? { ok: true, figaro_id: id } : { ok: true } });
         return;
       case "figaro.unfollow": {
         if (!this.capabilities.includes("unfollow")) return err(`method not found: ${f.method}`, -32601);

@@ -223,4 +223,52 @@ describe("a form bound by name", () => {
     expect([state.get("busy"), runtime.get("busy")]).toEqual([undefined, true]);
     client.close();
   });
+
+  it("follows again when the form was unfollowed while a second name was still resolving to it", async () => {
+    const { daemon, client } = setup();
+    daemon.name("@queue", "@c0de0001");
+    const a = client.retain("@orders");
+    await a.ready();
+    daemon.holdReplies = true;
+    const b = client.retain("@queue");
+    await settle();
+    client.release("@orders");
+    await wait(30);
+    daemon.release();
+    await b.ready();
+    await settle();
+    expect(daemon.conns[0]!.follows.has("@c0de0001")).toBe(true);
+    daemon.write("@c0de0001", { object: { Set: { after: 1 } } });
+    await settle();
+    expect(b.get("after")).toBe(1);
+    client.close();
+  });
+
+  it("fails a form whose follow reply does not say which form it followed", async () => {
+    const { daemon, client } = setup();
+    daemon.followAnswersId = false;
+    const f = client.retain("@orders");
+    await settle(40);
+    expect(f.status.phase).toBe("failed");
+    expect(f.status.error).toContain("did not say which form");
+    client.close();
+  });
+
+  it("unfollows a form released before its follow was answered", async () => {
+    const { daemon, client } = setup();
+    daemon.add("@c0de0003", { title: "kept" });
+    const kept = client.retain("@c0de0003");
+    await kept.ready();
+    daemon.holdReplies = true;
+    client.retain("@orders");
+    client.retain("@c0de0002");
+    await settle();
+    client.release("@orders");
+    client.release("@c0de0002");
+    await wait(30);
+    daemon.release();
+    await settle(40);
+    expect([...daemon.conns[0]!.follows]).toEqual(["@c0de0003"]);
+    client.close();
+  });
 });

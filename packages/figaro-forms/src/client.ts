@@ -56,6 +56,8 @@ export class FormsClient extends Link {
   private readonly forms: Registry<Entry>;
   private readonly followed = new Set<string>();
   private readonly aliased = new Set<Entry>();
+  private readonly unfollowedAt = new Map<string, number>();
+  private unfollows = 0;
   private readonly opts: ClientOptions;
 
   constructor(opts: ClientOptions) {
@@ -132,6 +134,7 @@ export class FormsClient extends Link {
 
   protected override greeted(): void {
     this.followed.clear();
+    this.unfollowedAt.clear();
   }
 
   protected connected(generation: number): void {
@@ -164,25 +167,29 @@ export class FormsClient extends Link {
   private unfollowIfUnused(id: string): void {
     if ([...this.forms.values()].some((x) => x.id === id)) return;
     if (!this.followed.delete(id) || !this.offers("unfollow") || !this.connection.live) return;
+    this.unfollowedAt.set(id, ++this.unfollows);
     this.connection.send(method.unfollow, { figaro_id: id }).catch(() => {});
   }
 
   private async follow(conn: Connection, e: Entry, generation: number): Promise<boolean> {
     if (this.followed.has(e.ref.id)) return true;
     const channels = this.offers("follow.channels") ? { channels: ["forms"] } : {};
+    const mark = this.unfollows;
     const reply = await conn.send<FollowResponse | undefined>(method.follow, { figaro_id: e.ref.id, ...channels });
     if (generation !== conn.epoch) return true;
-    const resolved = reply?.figaro_id || e.ref.id;
-    if (e.bound && resolved !== e.id) {
-      this.followed.add(resolved);
-      this.rebound(e);
+    const resolved = reply?.figaro_id;
+    if (typeof resolved !== "string" || resolved === "") throw new Error(`figaro.follow did not say which form ${e.ref.id} is`);
+    if ((this.unfollowedAt.get(resolved) ?? 0) > mark) await conn.send(method.follow, { figaro_id: resolved, ...channels });
+    if (generation !== conn.epoch) return true;
+    this.followed.add(resolved);
+    if (this.forms.get(formKey(e.ref)) !== e || (e.bound && resolved !== e.id)) {
+      if (this.forms.get(formKey(e.ref)) === e) this.rebound(e);
       this.unfollowIfUnused(resolved);
       return false;
     }
     e.id = resolved;
     e.bound = true;
     if (resolved !== e.ref.id) this.aliased.add(e);
-    this.followed.add(resolved);
     return true;
   }
 
