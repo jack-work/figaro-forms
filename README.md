@@ -43,7 +43,8 @@ A form can also be retained by its `name` (`client.retain("@asks-answers")`).
 The follow resolves the name once per connection, and from then on the
 replica reads, writes, takes deltas and unfollows under the id the daemon
 answered with; the unfollow goes out once, by id, when the last ref to the
-form is released. Each ref writes under its own client id, so two refs to
+form is released. Each ref writes under its own client id
+(`<client>#<encoded ref>`), so two refs to
 one form never lose each other's edits. If a reconnect finds the name on
 another form, or on none, the old replica goes `gone` and closes (an edit
 still pending is refused), and the next `retain` of the name binds afresh.

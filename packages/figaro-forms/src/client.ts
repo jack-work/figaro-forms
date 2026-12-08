@@ -121,7 +121,7 @@ export class FormsClient extends Link {
   }
 
   private replicaFor(r: FormRef, idOf: () => string): Replica {
-    const client = `${this.client}/${keyOf(r.id, r.intrinsic)}`;
+    const client = `${this.client}#${encodeURIComponent(keyOf(r.id, r.intrinsic))}`;
     const conn = this.connection;
     const params = (extra: object): object => ({
       figaro_id: idOf(),

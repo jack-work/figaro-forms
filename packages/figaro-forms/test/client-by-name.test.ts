@@ -329,4 +329,16 @@ describe("a form bound by name", () => {
     expect(g.get("title")).toBe("orders");
     client.close();
   });
+
+  it("writes under a client id that keeps the ref apart from the origin's slashes", async () => {
+    const { daemon, client } = setup();
+    daemon.name("@team/orders", "@c0de0001");
+    const f = client.retain("@team/orders");
+    await f.ready();
+    await f.set("title", "slashed");
+    const set = sent(daemon, "figaro.set")[0]!;
+    expect(set.client).toBe("n1#%40team%2Forders");
+    expect(String(set.client)).not.toContain("/");
+    client.close();
+  });
 });
