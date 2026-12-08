@@ -59,6 +59,38 @@ describe("a form bound by name", () => {
     client.close();
   });
 
+  it("shows a write through one name in the other name's replica once the echo arrives", async () => {
+    const { daemon, client } = setup();
+    daemon.name("@queue", "@c0de0001");
+    const a = client.retain("@orders");
+    const b = client.retain("@queue");
+    await a.ready();
+    await b.ready();
+    await a.set("title", "through orders");
+    await settle();
+    expect(b.get("title")).toBe("through orders");
+    expect(b.status.phase).toBe("ready");
+    client.close();
+  });
+
+  it("keeps the other name live and following when one name is released", async () => {
+    const { daemon, client } = setup();
+    daemon.name("@queue", "@c0de0001");
+    const a = client.retain("@orders");
+    const b = client.retain("@queue");
+    await a.ready();
+    await b.ready();
+    client.release("@orders");
+    await wait(30);
+    expect(sent(daemon, "figaro.unfollow")).toEqual([]);
+    expect(daemon.conns[0]!.follows.has("@c0de0001")).toBe(true);
+    daemon.write("@c0de0001", { object: { Set: { later: 2 } } });
+    await settle();
+    expect(b.get("later")).toBe(2);
+    expect(b.status.phase).toBe("ready");
+    client.close();
+  });
+
   it("keeps following the form while its id is held after the name is released", async () => {
     const { daemon, client } = setup();
     const byName = client.retain("@orders");
