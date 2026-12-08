@@ -16,6 +16,27 @@ export function edgeSession(): Credential {
   return { name: "edge-session", upgrade: () => ({}) };
 }
 
+export interface SessionProbeOptions {
+  readonly fetch?: (url: string, init: RequestInit) => Promise<Response>;
+  readonly timeoutMs?: number;
+}
+
+export function sessionProbe(url: string | URL | (() => string | URL), o: SessionProbeOptions = {}): () => Promise<boolean> {
+  return async () => {
+    const get = o.fetch ?? ((u: string, init: RequestInit) => globalThis.fetch(u, init));
+    const abort = new AbortController();
+    const timer = setTimeout(() => abort.abort(), o.timeoutMs ?? 10_000);
+    try {
+      const r = await get(String(typeof url === "function" ? url() : url), { method: "GET", credentials: "include", redirect: "manual", cache: "no-store", signal: abort.signal });
+      return r.type === "opaqueredirect" || r.status === 401 || r.status === 403;
+    } catch {
+      return false;
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+}
+
 export function bearer(token: TokenSource): Credential {
   return {
     name: "bearer",
