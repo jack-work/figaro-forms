@@ -41,9 +41,15 @@ export class FakeDaemon {
   sees: (id: string) => boolean = () => true;
   listDenied: string | undefined;
   outfits = new Map<string, JsonObject>();
+  readonly names = new Map<string, string[]>();
 
   add(id: string, value: JsonObject, extra: Partial<FakeForm> = {}): void {
     this.forms.set(id, { value, version: 1, incarnation: 1, lastSeq: new Map(), ...extra });
+  }
+
+  name(name: string, ...ids: string[]): void {
+    if (ids.length === 0) this.names.delete(name);
+    else this.names.set(name, ids);
   }
 
   dial: Dial = async (events) => {
@@ -144,7 +150,10 @@ export class FakeDaemon {
   private handle(c: Conn, f: Frame): void {
     if (!c.open) return;
     const err = (message: string, code = -32000): void => this.reply(c, f.id, { error: { code, message } });
-    const id = f.params?.figaro_id ?? "";
+    const ref = f.params?.figaro_id ?? "";
+    const held = this.forms.has(ref) ? [ref] : (this.names.get(ref) ?? []);
+    if (held.length > 1) return err(`${f.method}: the name ${ref} is held by ${held.length} forms (${held.join(", ")}); name one by id`);
+    const id = held[0] ?? ref;
     switch (f.method) {
       case "angelus.hello":
         this.reply(c, f.id, { result: { version: 1, capabilities: this.capabilities, node: "n1", principal: { kind: "user", id: "gluck" } } });

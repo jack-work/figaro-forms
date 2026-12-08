@@ -8,6 +8,7 @@ import {
   errFormUnavailable,
   method,
   type FormCreateResponse,
+  type FollowResponse,
   type FormDelta,
   type FormResponse,
   type SetResponse,
@@ -26,6 +27,8 @@ export interface FormRef {
 interface Entry {
   readonly ref: FormRef;
   readonly replica: Replica;
+  id: string;
+  bound: boolean;
 }
 
 const keyOf = (id: string, intrinsic: string | undefined): string =>
@@ -52,6 +55,7 @@ export class FormsClient extends Link {
   readonly client: string;
   private readonly forms: Registry<Entry>;
   private readonly followed = new Set<string>();
+  private readonly aliased = new Set<Entry>();
   private readonly opts: ClientOptions;
 
   constructor(opts: ClientOptions) {
@@ -61,7 +65,8 @@ export class FormsClient extends Link {
     this.forms = new Registry(
       (_, e) => {
         e.replica.close();
-        this.unfollowIfUnused(e.ref.id);
+        this.aliased.delete(e);
+        this.unfollowIfUnused(e.id);
       },
       opts.releaseGraceMs ?? 1000,
     );
@@ -100,13 +105,14 @@ export class FormsClient extends Link {
   close(): void {
     for (const e of this.forms.values()) e.replica.close();
     this.forms.clear();
+    this.aliased.clear();
     this.connection.close();
   }
 
-  private replicaFor(r: FormRef): Replica {
+  private replicaFor(r: FormRef, idOf: () => string): Replica {
     const conn = this.connection;
     const params = (extra: object): object => ({
-      figaro_id: r.id,
+      figaro_id: idOf(),
       ...(r.intrinsic ? { intrinsic: r.intrinsic } : {}),
       ...extra,
     });
@@ -117,7 +123,7 @@ export class FormsClient extends Link {
         set: (req) =>
           r.intrinsic && r.intrinsic !== "state"
             ? Promise.reject(new RpcError(-32601, `${r.intrinsic} is an intrinsic form and cannot be set`))
-            : conn.call<SetResponse>(method.set, { figaro_id: r.id, ...req }),
+            : conn.call<SetResponse>(method.set, { figaro_id: idOf(), ...req }),
       },
       { final: isFinal, ...this.opts.replica },
     );
@@ -136,7 +142,7 @@ export class FormsClient extends Link {
   }
 
   private entry(ref: FormRef): Entry {
-    const e = { ref, replica: this.replicaFor(ref) };
+    const e: Entry = { ref, id: ref.id, bound: false, replica: this.replicaFor(ref, () => e.id) };
     if (this.connection.state === "open") void this.attach(e, this.connection.epoch);
     return e;
   }
@@ -144,7 +150,7 @@ export class FormsClient extends Link {
   private async attach(e: Entry, generation: number): Promise<void> {
     e.replica.beginGeneration(generation);
     try {
-      await this.follow(this.connection, e, generation);
+      if (!(await this.follow(this.connection, e, generation))) return;
     } catch (err) {
       if (!(err instanceof ConnectionLost)) e.replica.failed(err, generation);
       return;
@@ -155,28 +161,49 @@ export class FormsClient extends Link {
   }
 
   private unfollowIfUnused(id: string): void {
-    if ([...this.forms.values()].some((x) => x.ref.id === id)) return;
+    if ([...this.forms.values()].some((x) => x.id === id)) return;
     if (!this.followed.delete(id) || !this.offers("unfollow") || !this.connection.live) return;
     this.connection.send(method.unfollow, { figaro_id: id }).catch(() => {});
   }
 
-  private async follow(conn: Connection, e: Entry, generation: number): Promise<void> {
-    if (this.followed.has(e.ref.id)) return;
+  private async follow(conn: Connection, e: Entry, generation: number): Promise<boolean> {
+    if (this.followed.has(e.ref.id)) return true;
     const channels = this.offers("follow.channels") ? { channels: ["forms"] } : {};
-    await conn.send(method.follow, { figaro_id: e.ref.id, ...channels });
-    if (generation === conn.epoch) this.followed.add(e.ref.id);
+    const reply = await conn.send<FollowResponse | undefined>(method.follow, { figaro_id: e.ref.id, ...channels });
+    if (generation !== conn.epoch) return true;
+    const resolved = reply?.figaro_id || e.ref.id;
+    if (e.bound && resolved !== e.id) {
+      this.followed.add(resolved);
+      this.rebound(e);
+      this.unfollowIfUnused(resolved);
+      return false;
+    }
+    e.id = resolved;
+    e.bound = true;
+    if (resolved !== e.ref.id) this.aliased.add(e);
+    this.followed.add(resolved);
+    return true;
+  }
+
+  private rebound(e: Entry): void {
+    e.replica.gone();
+    this.aliased.delete(e);
+    this.forms.forget(formKey(e.ref), e);
   }
 
   private delta(d: FormDelta, generation: number): void {
     const id = d.aria_id ?? d.figaro_id;
     if (!id) return;
-    this.forms.get(keyOf(id, d.intrinsic))?.replica.delta(d, generation);
+    const key = keyOf(id, d.intrinsic);
+    const direct = this.forms.get(key);
+    if (direct?.id === id) direct.replica.delta(d, generation);
+    for (const e of this.aliased) if (e !== direct && e.id === id && keyOf(e.id, e.ref.intrinsic) === key) e.replica.delta(d, generation);
   }
 
   private closedForm(p: Json): void {
     const id = typeof p === "object" && p !== null && !Array.isArray(p) ? (p as { figaro_id?: string }).figaro_id : undefined;
     if (!id) return;
-    for (const e of this.forms.values()) if (e.ref.id === id) e.replica.gone();
+    for (const e of this.forms.values()) if (e.id === id) e.replica.gone();
   }
 }
 

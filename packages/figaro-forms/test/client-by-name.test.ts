@@ -1,0 +1,141 @@
+import { describe, expect, it } from "vitest";
+import { FormsClient } from "../src/client.js";
+import { FakeDaemon, settle } from "./fake-daemon.js";
+
+const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+
+function setup() {
+  const daemon = new FakeDaemon();
+  daemon.capabilities = [...daemon.capabilities, "follow.channels", "unfollow"];
+  daemon.add("@c0de0001", { title: "orders" });
+  daemon.add("@c0de0002", { title: "answers" });
+  daemon.name("@orders", "@c0de0001");
+  const client = new FormsClient({ dial: daemon.dial, client: "n1", retryMinMs: 1, retryMaxMs: 5, releaseGraceMs: 5 });
+  return { daemon, client };
+}
+
+const sent = (daemon: FakeDaemon, method: string) => daemon.conns.flatMap((c) => c.received.filter((x) => x.method === method).map((x) => x.params));
+
+describe("a form bound by name", () => {
+  it("gets the deltas the daemon sends under the canonical id it resolved", async () => {
+    const { daemon, client } = setup();
+    const f = client.retain("@orders");
+    await f.ready();
+    expect(f.get("title")).toBe("orders");
+    daemon.write("@c0de0001", { object: { Set: { after: 1 } } });
+    await settle();
+    expect(f.get("after")).toBe(1);
+    client.close();
+  });
+
+  it("reads and writes the form it resolved, by its canonical id", async () => {
+    const { daemon, client } = setup();
+    const f = client.retain("@orders");
+    await f.ready();
+    await f.set("title", "renamed");
+    await settle();
+    expect(daemon.forms.get("@c0de0001")!.value.title).toBe("renamed");
+    expect(sent(daemon, "figaro.form").map((p) => p.figaro_id)).toEqual(["@c0de0001"]);
+    expect(sent(daemon, "figaro.set").map((p) => p.figaro_id)).toEqual(["@c0de0001"]);
+    client.close();
+  });
+
+  it("follows one form once for two names, and unfollows it by id when both are released", async () => {
+    const { daemon, client } = setup();
+    daemon.name("@queue", "@c0de0001");
+    const a = client.retain("@orders");
+    const b = client.retain("@queue");
+    await a.ready();
+    await b.ready();
+    daemon.write("@c0de0001", { object: { Set: { both: true } } });
+    await settle();
+    expect([a.get("both"), b.get("both")]).toEqual([true, true]);
+    client.release("@orders");
+    await wait(30);
+    expect(sent(daemon, "figaro.unfollow")).toEqual([]);
+    client.release("@queue");
+    await wait(30);
+    expect(sent(daemon, "figaro.unfollow")).toEqual([{ figaro_id: "@c0de0001" }]);
+    client.close();
+  });
+
+  it("keeps following the form while its id is held after the name is released", async () => {
+    const { daemon, client } = setup();
+    const byName = client.retain("@orders");
+    const byId = client.retain("@c0de0001");
+    await byName.ready();
+    await byId.ready();
+    client.release("@orders");
+    await wait(30);
+    expect(sent(daemon, "figaro.unfollow")).toEqual([]);
+    daemon.write("@c0de0001", { object: { Set: { still: 1 } } });
+    await settle();
+    expect(byId.get("still")).toBe(1);
+    client.close();
+  });
+
+  it("fails a name nobody holds with the daemon's error", async () => {
+    const { client } = setup();
+    const f = client.retain("@nobody");
+    await settle(40);
+    expect(f.status.phase).toBe("failed");
+    expect(f.status.error).toContain("no such form @nobody");
+    client.close();
+  });
+
+  it("fails a name two forms hold with the daemon's words for it", async () => {
+    const { daemon, client } = setup();
+    daemon.name("@twice", "@c0de0001", "@c0de0002");
+    const f = client.retain("@twice");
+    await settle(40);
+    expect(f.status.phase).toBe("failed");
+    expect(f.status.error).toContain("held by 2 forms");
+    client.close();
+  });
+
+  it("marks the binding gone when the form it resolved is closed", async () => {
+    const { daemon, client } = setup();
+    const f = client.retain("@orders");
+    await f.ready();
+    daemon.kill("@c0de0001");
+    await settle();
+    expect(f.status.phase).toBe("gone");
+    client.close();
+  });
+
+  it("resolves again on reconnect and keeps the binding while the name still names the same form", async () => {
+    const { daemon, client } = setup();
+    const f = client.retain("@orders");
+    await f.ready();
+    daemon.drop();
+    await settle(40);
+    expect(sent(daemon, "figaro.follow").map((p) => p.figaro_id)).toEqual(["@orders", "@orders"]);
+    daemon.write("@c0de0001", { object: { Set: { back: 1 } } });
+    await settle();
+    expect(f.get("back")).toBe(1);
+    expect(f.status.phase).toBe("ready");
+    client.close();
+  });
+
+  it("marks the old binding gone when the name moves to another form, and a new retain gets the new form", async () => {
+    const { daemon, client } = setup();
+    const f = client.retain("@orders");
+    await f.ready();
+    daemon.name("@orders", "@c0de0002");
+    daemon.drop();
+    await settle(40);
+    expect(f.status.phase).toBe("gone");
+    expect(f.get("title")).toBe("orders");
+    daemon.write("@c0de0001", { object: { Set: { stale: 1 } } });
+    await settle();
+    expect(f.get("stale")).toBeUndefined();
+    expect(sent(daemon, "figaro.unfollow")).toEqual([{ figaro_id: "@c0de0002" }]);
+    client.release("@orders");
+    await wait(30);
+    const g = client.retain("@orders");
+    await g.ready();
+    expect(g).not.toBe(f);
+    expect(g.get("title")).toBe("answers");
+    client.close();
+  });
+});

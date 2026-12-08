@@ -104,6 +104,11 @@ export interface VersionedPatch {
   readonly patch: Patch;
 }
 
+export interface FollowResponse {
+  readonly ok?: boolean;
+  readonly figaro_id?: string;
+}
+
 export interface FormResponse {
   readonly snapshot?: JsonObject | null;
   readonly version?: number;
