@@ -213,10 +213,10 @@ npx figaro-forms-bridge --origin http://127.0.0.1:8765  # for a page served else
 ## Install
 
 ```sh
-npm i "$(nix build --print-out-paths github:jack-work/figaro-forms/v0.26.4#tarball)"/figaro-forms-*.tgz
+npm i "$(nix build --print-out-paths github:jack-work/figaro-forms/v0.27.0#tarball)"/figaro-forms-*.tgz
 ```
 
-- Nix flake: `github:jack-work/figaro-forms/v0.26.4` gives `packages.default`
+- Nix flake: `github:jack-work/figaro-forms/v0.27.0` gives `packages.default`
   (dist), `packages.tarball` (npm pack output), `packages.demo` (static
   demo) and `packages.bridge`.
 - npm: install the tarball (`npm i <out>/figaro-forms-*.tgz`), or build
