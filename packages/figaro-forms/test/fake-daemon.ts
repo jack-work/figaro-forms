@@ -18,6 +18,8 @@ interface Frame {
   params: Record<string, Json> & { figaro_id?: string };
 }
 
+export type FollowAnswer = { error: { code: number; message: string } } | { result: Json } | { hold: true };
+
 export interface Conn {
   readonly events: SocketEvents;
   readonly follows: Set<string>;
@@ -42,8 +44,7 @@ export class FakeDaemon {
   listDenied: string | undefined;
   outfits = new Map<string, JsonObject>();
   readonly names = new Map<string, string[]>();
-  followAnswersId = true;
-  followUnavailable = 0;
+  readonly followAnswers: FollowAnswer[] = [];
 
   add(id: string, value: JsonObject, extra: Partial<FakeForm> = {}): void {
     this.forms.set(id, { value, version: 1, incarnation: 1, lastSeq: new Map(), ...extra });
@@ -160,15 +161,15 @@ export class FakeDaemon {
       case "angelus.hello":
         this.reply(c, f.id, { result: { version: 1, capabilities: this.capabilities, node: "n1", principal: { kind: "user", id: "gluck" } } });
         return;
-      case "figaro.follow":
-        if (this.followUnavailable > 0) {
-          this.followUnavailable--;
-          return err("form unavailable", -32041);
-        }
+      case "figaro.follow": {
+        const answer = this.followAnswers.shift();
+        if (answer && "hold" in answer) return;
+        if (answer && "error" in answer) return err(answer.error.message, answer.error.code);
         if (!this.forms.has(id)) return err(`figaro.follow: no such form ${id}`);
         c.follows.add(id);
-        this.reply(c, f.id, { result: this.followAnswersId ? { ok: true, figaro_id: id } : { ok: true } });
+        this.reply(c, f.id, { result: answer ? answer.result : { ok: true, figaro_id: id } });
         return;
+      }
       case "figaro.unfollow": {
         if (!this.capabilities.includes("unfollow")) return err(`method not found: ${f.method}`, -32601);
         const released = c.follows.delete(id);

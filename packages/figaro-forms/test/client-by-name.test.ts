@@ -10,7 +10,7 @@ function setup() {
   daemon.add("@c0de0001", { title: "orders" });
   daemon.add("@c0de0002", { title: "answers" });
   daemon.name("@orders", "@c0de0001");
-  const client = new FormsClient({ dial: daemon.dial, client: "n1", retryMinMs: 1, retryMaxMs: 5, releaseGraceMs: 5 });
+  const client = new FormsClient({ dial: daemon.dial, client: "n1", retryMinMs: 1, retryMaxMs: 5, releaseGraceMs: 5, callTimeoutMs: 200 });
   return { daemon, client };
 }
 
@@ -246,7 +246,7 @@ describe("a form bound by name", () => {
 
   it("fails a form whose follow reply does not say which form it followed", async () => {
     const { daemon, client } = setup();
-    daemon.followAnswersId = false;
+    daemon.followAnswers.push({ result: { ok: true } });
     const f = client.retain("@orders");
     await settle(40);
     expect(f.status.phase).toBe("failed");
@@ -342,13 +342,13 @@ describe("a form bound by name", () => {
     client.close();
   });
 
-  it("keeps a binding registered and retries it when a reconnect finds its form unavailable", async () => {
+  it("keeps a binding registered and retries it when its follow times out at reconnect", async () => {
     const { daemon, client } = setup();
     const f = client.retain("@orders");
     await f.ready();
-    daemon.followUnavailable = 1;
+    daemon.followAnswers.push({ hold: true });
     daemon.drop();
-    await settle(40);
+    await wait(300);
     expect(f.status.phase).toBe("failed");
     expect(client.retain("@orders")).toBe(f);
     daemon.drop();
