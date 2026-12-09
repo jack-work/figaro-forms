@@ -1,0 +1,66 @@
+{
+  "note": "The client id a ref writes and reads under: <client>#<the ref, URI-encoded>, with each lone surrogate written %u<hex>, a form encodeURIComponent never produces (it writes a percent as %25). Every row must differ from every other. The fake hands a lone surrogate back as sent; the daemon's encoding/json would decode it to U+FFFD, so on the real wire such a name resolves as its U+FFFD spelling; the rows guard the client side only.",
+  "client": "n1",
+  "rows": [
+    {
+      "case": "an id",
+      "ref": "@c0de0001",
+      "client": "n1#%40c0de0001"
+    },
+    {
+      "case": "an id's intrinsic",
+      "ref": "@c0de0001/runtime",
+      "client": "n1#%40c0de0001%2Fruntime"
+    },
+    {
+      "case": "a name",
+      "ref": "@orders",
+      "client": "n1#%40orders"
+    },
+    {
+      "case": "a name with a slash",
+      "ref": "@team/orders",
+      "client": "n1#%40team%2Forders"
+    },
+    {
+      "case": "a name with a hash",
+      "ref": "@a#b",
+      "client": "n1#%40a%23b"
+    },
+    {
+      "case": "a name that looks percent-encoded",
+      "ref": "@a%23b",
+      "client": "n1#%40a%2523b"
+    },
+    {
+      "case": "a name spelling the surrogate marker",
+      "ref": "@%ud800",
+      "client": "n1#%40%25ud800"
+    },
+    {
+      "case": "a lone high surrogate at the end",
+      "ref": "@odd\ud800",
+      "client": "n1#%40odd%ud800"
+    },
+    {
+      "case": "a lone low surrogate at the start",
+      "ref": "@\udc00odd",
+      "client": "n1#%40%udc00odd"
+    },
+    {
+      "case": "a valid pair",
+      "ref": "@a\ud83d\ude00b",
+      "client": "n1#%40a%F0%9F%98%80b"
+    },
+    {
+      "case": "a low then a high, both lone",
+      "ref": "@\udc00\ud800",
+      "client": "n1#%40%udc00%ud800"
+    },
+    {
+      "case": "a lone high before a valid pair",
+      "ref": "@\ud800\ud800\udc00",
+      "client": "n1#%40%ud800%F0%90%80%80"
+    }
+  ]
+}

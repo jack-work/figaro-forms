@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FormsClient } from "../src/client.js";
+import { FormsClient, parseRef } from "../src/client.js";
 import { readFileSync } from "node:fs";
 import { FakeDaemon, settle, type FollowAnswer } from "./fake-daemon.js";
 
@@ -313,18 +313,6 @@ describe("a form bound by name", () => {
     client.close();
   });
 
-  it("writes under a client id that keeps the ref apart from the origin's slashes", async () => {
-    const { daemon, client } = setup();
-    daemon.name("@team/orders", "@c0de0001");
-    const f = client.retain("@team/orders");
-    await f.ready();
-    await f.set("title", "slashed");
-    const set = sent(daemon, "figaro.set")[0]!;
-    expect(set.client).toBe("n1#%40team%2Forders");
-    expect(String(set.client)).not.toContain("/");
-    client.close();
-  });
-
   it("follows again, with its channels, when a moved name unfollows the form a second name is resolving to on reconnect", async () => {
     const { daemon, client } = setup();
     const f = client.retain("@orders");
@@ -361,16 +349,6 @@ describe("a form bound by name", () => {
     expect(sent(daemon, "figaro.follow")).toEqual([{ figaro_id: "@c0de0001", channels: ["forms"] }]);
     client.close();
   });
-
-  it("writes through a ref holding a lone surrogate instead of throwing", async () => {
-    const { daemon, client } = setup();
-    daemon.name("@odd\ud800", "@c0de0001");
-    const f = client.retain("@odd\ud800");
-    await f.ready();
-    await f.set("title", "odd");
-    expect(sent(daemon, "figaro.set")[0]!.client).toBe("n1#%40odd%ud800");
-    client.close();
-  });
 });
 
 const reconnect = JSON.parse(readFileSync(new URL("./fixtures/reconnect-follow-errors.json", import.meta.url), "utf8")) as {
@@ -403,6 +381,31 @@ describe("a bound name whose follow fails at reconnect", () => {
         await settle();
         expect(f.get("back")).toBe(1);
       }
+      client.close();
+    });
+  }
+});
+
+const refIds = JSON.parse(readFileSync(new URL("./fixtures/ref-client-ids.json", import.meta.url), "utf8")) as {
+  client: string;
+  rows: { case: string; ref: string; client: string }[];
+};
+
+describe("the client id each ref reads and writes under", () => {
+  it("is different for every row", () => {
+    expect(new Set(refIds.rows.map((r) => r.client)).size).toBe(refIds.rows.length);
+  });
+
+  for (const row of refIds.rows) {
+    it(row.case, async () => {
+      const daemon = new FakeDaemon();
+      daemon.add("@c0de0001", { title: "orders" });
+      const id = parseRef(row.ref).id;
+      if (id !== "@c0de0001") daemon.name(id, "@c0de0001");
+      const client = new FormsClient({ dial: daemon.dial, client: refIds.client, retryMinMs: 1, retryMaxMs: 5 });
+      const f = client.retain(row.ref);
+      await f.ready();
+      expect(sent(daemon, "figaro.form").map((p) => p.client)).toEqual([row.client]);
       client.close();
     });
   }
