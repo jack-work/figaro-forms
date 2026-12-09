@@ -43,6 +43,7 @@ export class FakeDaemon {
   outfits = new Map<string, JsonObject>();
   readonly names = new Map<string, string[]>();
   followAnswersId = true;
+  followUnavailable = 0;
 
   add(id: string, value: JsonObject, extra: Partial<FakeForm> = {}): void {
     this.forms.set(id, { value, version: 1, incarnation: 1, lastSeq: new Map(), ...extra });
@@ -160,6 +161,10 @@ export class FakeDaemon {
         this.reply(c, f.id, { result: { version: 1, capabilities: this.capabilities, node: "n1", principal: { kind: "user", id: "gluck" } } });
         return;
       case "figaro.follow":
+        if (this.followUnavailable > 0) {
+          this.followUnavailable--;
+          return err("form unavailable", -32041);
+        }
         if (!this.forms.has(id)) return err(`figaro.follow: no such form ${id}`);
         c.follows.add(id);
         this.reply(c, f.id, { result: this.followAnswersId ? { ok: true, figaro_id: id } : { ok: true } });

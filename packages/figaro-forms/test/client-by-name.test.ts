@@ -341,4 +341,22 @@ describe("a form bound by name", () => {
     expect(String(set.client)).not.toContain("/");
     client.close();
   });
+
+  it("keeps a binding registered and retries it when a reconnect finds its form unavailable", async () => {
+    const { daemon, client } = setup();
+    const f = client.retain("@orders");
+    await f.ready();
+    daemon.followUnavailable = 1;
+    daemon.drop();
+    await settle(40);
+    expect(f.status.phase).toBe("failed");
+    expect(client.retain("@orders")).toBe(f);
+    daemon.drop();
+    await settle(40);
+    daemon.write("@c0de0001", { object: { Set: { back: 1 } } });
+    await settle();
+    expect(f.get("back")).toBe(1);
+    expect(f.status.phase).toBe("ready");
+    client.close();
+  });
 });
