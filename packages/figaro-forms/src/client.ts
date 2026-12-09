@@ -165,9 +165,7 @@ export class FormsClient extends Link {
     try {
       if (!(await this.follow(this.connection, e, generation))) return;
     } catch (err) {
-      if (err instanceof ConnectionLost) return;
-      if (e.bound && e.id !== e.ref.id && isFinal(err)) this.rebound(e);
-      else e.replica.failed(err, generation);
+      if (!(err instanceof ConnectionLost)) e.replica.failed(err, generation);
       return;
     }
     if (generation !== this.connection.epoch || this.connection.state !== "open") return;

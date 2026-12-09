@@ -1,0 +1,164 @@
+{
+  "note": "A name bound to @c0de0001, then a reconnect whose figaro.follow gets `answer`. `after` is the replica's phase once that reconnect settles. Only a reply that names another form unbinds (gone, out of the registry); every error and malformed reply fails the replica and keeps it bound and registered. A second reconnect then resolves the name to `then` (default @c0de0001): the same form brings the replica back to ready with deltas flowing, another form makes it gone. The daemon's follow refusals are plain -32000 or a coded -32020/-32030/-32042; it never answers a follow with -32041.",
+  "rows": [
+    {
+      "case": "-32000 angelus is stopping",
+      "answer": {
+        "error": {
+          "code": -32000,
+          "message": "angelus is stopping"
+        }
+      },
+      "after": "failed",
+      "final": "ready"
+    },
+    {
+      "case": "-32000 no role or form named @orders",
+      "answer": {
+        "error": {
+          "code": -32000,
+          "message": "no role or form named @orders"
+        }
+      },
+      "after": "failed",
+      "final": "ready"
+    },
+    {
+      "case": "-32000 @orders names 2 forms: @c0de0001, @c0de0002; name one by its handle",
+      "answer": {
+        "error": {
+          "code": -32000,
+          "message": "@orders names 2 forms: @c0de0001, @c0de0002; name one by its handle"
+        }
+      },
+      "after": "failed",
+      "final": "ready"
+    },
+    {
+      "case": "-32000 a form that may carry that name cannot be read, so the name is refused",
+      "answer": {
+        "error": {
+          "code": -32000,
+          "message": "a form that may carry that name cannot be read, so the name is refused"
+        }
+      },
+      "after": "failed",
+      "final": "ready"
+    },
+    {
+      "case": "-32000 figaro: @c0de0001 is being reaped, try again",
+      "answer": {
+        "error": {
+          "code": -32000,
+          "message": "figaro: @c0de0001 is being reaped, try again"
+        }
+      },
+      "after": "failed",
+      "final": "ready"
+    },
+    {
+      "case": "-32020 figaro.follow: @c0de0001 is not yours to read",
+      "answer": {
+        "error": {
+          "code": -32020,
+          "message": "figaro.follow: @c0de0001 is not yours to read"
+        }
+      },
+      "after": "failed",
+      "final": "ready"
+    },
+    {
+      "case": "-32030 figaro: @c0de0001 moved to another node",
+      "answer": {
+        "error": {
+          "code": -32030,
+          "message": "figaro: @c0de0001 moved to another node"
+        }
+      },
+      "after": "failed",
+      "final": "ready"
+    },
+    {
+      "case": "-32042 figaro: @c0de0001 is dormant",
+      "answer": {
+        "error": {
+          "code": -32042,
+          "message": "figaro: @c0de0001 is dormant"
+        }
+      },
+      "after": "failed",
+      "final": "ready"
+    },
+    {
+      "case": "-32601 method not found: figaro.follow",
+      "answer": {
+        "error": {
+          "code": -32601,
+          "message": "method not found: figaro.follow"
+        }
+      },
+      "after": "failed",
+      "final": "ready"
+    },
+    {
+      "case": "no answer before the call times out",
+      "answer": {
+        "hold": true
+      },
+      "after": "failed",
+      "final": "ready"
+    },
+    {
+      "case": "ok without figaro_id",
+      "answer": {
+        "result": {
+          "ok": true
+        }
+      },
+      "after": "failed",
+      "final": "ready"
+    },
+    {
+      "case": "empty figaro_id",
+      "answer": {
+        "result": {
+          "ok": true,
+          "figaro_id": ""
+        }
+      },
+      "after": "failed",
+      "final": "ready"
+    },
+    {
+      "case": "null result",
+      "answer": {
+        "result": null
+      },
+      "after": "failed",
+      "final": "ready"
+    },
+    {
+      "case": "the name stopped resolving, then names another form",
+      "answer": {
+        "error": {
+          "code": -32000,
+          "message": "no role or form named @orders"
+        }
+      },
+      "after": "failed",
+      "then": "@c0de0002",
+      "final": "gone"
+    },
+    {
+      "case": "the reply names another form",
+      "answer": {
+        "result": {
+          "ok": true,
+          "figaro_id": "@c0de0002"
+        }
+      },
+      "after": "gone",
+      "final": "gone"
+    }
+  ]
+}

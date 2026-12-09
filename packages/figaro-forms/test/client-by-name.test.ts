@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { FormsClient } from "../src/client.js";
-import { FakeDaemon, settle } from "./fake-daemon.js";
+import { readFileSync } from "node:fs";
+import { FakeDaemon, settle, type FollowAnswer } from "./fake-daemon.js";
 
 const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
@@ -312,24 +313,6 @@ describe("a form bound by name", () => {
     client.close();
   });
 
-  it("marks a binding gone, not failed, when its name stops resolving, and binds again once the name is back", async () => {
-    const { daemon, client } = setup();
-    const f = client.retain("@orders");
-    await f.ready();
-    daemon.name("@orders");
-    daemon.drop();
-    await settle(40);
-    expect(f.status.phase).toBe("gone");
-    expect(f.get("title")).toBe("orders");
-    client.release("@orders");
-    await wait(30);
-    daemon.name("@orders", "@c0de0001");
-    const g = client.retain("@orders");
-    await g.ready();
-    expect(g.get("title")).toBe("orders");
-    client.close();
-  });
-
   it("writes under a client id that keeps the ref apart from the origin's slashes", async () => {
     const { daemon, client } = setup();
     daemon.name("@team/orders", "@c0de0001");
@@ -339,24 +322,6 @@ describe("a form bound by name", () => {
     const set = sent(daemon, "figaro.set")[0]!;
     expect(set.client).toBe("n1#%40team%2Forders");
     expect(String(set.client)).not.toContain("/");
-    client.close();
-  });
-
-  it("keeps a binding registered and retries it when its follow times out at reconnect", async () => {
-    const { daemon, client } = setup();
-    const f = client.retain("@orders");
-    await f.ready();
-    daemon.followAnswers.push({ hold: true });
-    daemon.drop();
-    await wait(300);
-    expect(f.status.phase).toBe("failed");
-    expect(client.retain("@orders")).toBe(f);
-    daemon.drop();
-    await settle(40);
-    daemon.write("@c0de0001", { object: { Set: { back: 1 } } });
-    await settle();
-    expect(f.get("back")).toBe(1);
-    expect(f.status.phase).toBe("ready");
     client.close();
   });
 
@@ -406,4 +371,33 @@ describe("a form bound by name", () => {
     expect(sent(daemon, "figaro.set")[0]!.client).toBe("n1#%40odd%ud800");
     client.close();
   });
+});
+
+const reconnect = JSON.parse(readFileSync(new URL("./fixtures/reconnect-follow-errors.json", import.meta.url), "utf8")) as {
+  rows: { case: string; answer: FollowAnswer; after: string; then?: string; final: string }[];
+};
+
+describe("a bound name whose follow fails at reconnect", () => {
+  for (const row of reconnect.rows) {
+    it(row.case, async () => {
+      const { daemon, client } = setup();
+      const f = client.retain("@orders");
+      await f.ready();
+      daemon.followAnswers.push(row.answer);
+      daemon.drop();
+      await ("hold" in row.answer ? wait(300) : settle(40));
+      expect(f.status.phase).toBe(row.after);
+      expect(client.peek("@orders") === f).toBe(row.after !== "gone");
+      if (row.then) daemon.name("@orders", row.then);
+      daemon.drop();
+      await settle(40);
+      expect(f.status.phase).toBe(row.final);
+      if (row.final === "ready") {
+        daemon.write("@c0de0001", { object: { Set: { back: 1 } } });
+        await settle();
+        expect(f.get("back")).toBe(1);
+      }
+      client.close();
+    });
+  }
 });
