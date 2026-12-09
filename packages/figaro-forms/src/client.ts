@@ -121,7 +121,7 @@ export class FormsClient extends Link {
   }
 
   private replicaFor(r: FormRef, idOf: () => string): Replica {
-    const client = `${this.client}#${encodeURIComponent(keyOf(r.id, r.intrinsic))}`;
+    const client = `${this.client}#${encodeRef(keyOf(r.id, r.intrinsic))}`;
     const conn = this.connection;
     const params = (extra: object): object => ({
       figaro_id: idOf(),
@@ -227,6 +227,15 @@ export class FormsClient extends Link {
     if (!id) return;
     for (const e of this.forms.values()) if (e.id === id) e.replica.gone();
   }
+}
+
+const loneSurrogate = /([\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF])/;
+
+function encodeRef(key: string): string {
+  return key
+    .split(loneSurrogate)
+    .map((part, i) => (i % 2 === 1 ? `%u${part.charCodeAt(0).toString(16)}` : encodeURIComponent(part)))
+    .join("");
 }
 
 function randomClient(): string {

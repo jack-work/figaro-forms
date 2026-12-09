@@ -359,4 +359,14 @@ describe("a form bound by name", () => {
     expect(f.status.phase).toBe("ready");
     client.close();
   });
+
+  it("writes through a ref holding a lone surrogate instead of throwing", async () => {
+    const { daemon, client } = setup();
+    daemon.name("@odd\ud800", "@c0de0001");
+    const f = client.retain("@odd\ud800");
+    await f.ready();
+    await f.set("title", "odd");
+    expect(sent(daemon, "figaro.set")[0]!.client).toBe("n1#%40odd%ud800");
+    client.close();
+  });
 });
