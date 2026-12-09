@@ -307,6 +307,12 @@ export class Replica {
     this.commit(this.sendNext(recompute(next)));
   }
 
+  rearm(): boolean {
+    if (this.closed || !this.s.failed) return false;
+    this.commit({ ...this.s, failed: undefined, freshness: "resyncing" });
+    return true;
+  }
+
   gone(): void {
     this.commit({ ...this.s, gone: true });
   }

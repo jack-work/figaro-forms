@@ -46,8 +46,10 @@ answered with; the unfollow goes out once, by id, when the last ref to the
 form is released. Each ref writes under its own client id
 (`<client>#<encoded ref>`), so two refs to
 one form never lose each other's edits. If a reconnect finds the name on
-another form, or on none, the old replica goes `gone` and closes (an edit
-still pending is refused), and the next `retain` of the name binds afresh.
+another form, the old replica goes `gone` and closes (an edit still pending
+is refused), and the next `retain` of the name binds afresh. A follow that
+fails, for a name or an id, fails the replica but keeps it bound; retaining
+it again on an open socket, or the next reconnect, tries again.
 A name two forms hold, or nobody holds, fails with the daemon's error.
 Needs a daemon whose follow reply carries the resolved `figaro_id` (figaro
 0.103.3); a reply without it fails the ref.

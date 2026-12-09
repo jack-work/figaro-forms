@@ -374,7 +374,7 @@ describe("a form bound by name", () => {
 });
 
 const reconnect = JSON.parse(readFileSync(new URL("./fixtures/reconnect-follow-errors.json", import.meta.url), "utf8")) as {
-  rows: { case: string; answer: FollowAnswer; after: string; then?: string; final: string }[];
+  rows: { case: string; answer: FollowAnswer; after: string; retained?: string; then?: string; final: string }[];
 };
 
 describe("a bound name whose follow fails at reconnect", () => {
@@ -388,6 +388,12 @@ describe("a bound name whose follow fails at reconnect", () => {
       await ("hold" in row.answer ? wait(300) : settle(40));
       expect(f.status.phase).toBe(row.after);
       expect(client.peek("@orders") === f).toBe(row.after !== "gone");
+      if (row.retained) {
+        expect(client.retain("@orders")).toBe(f);
+        await settle(40);
+        expect(f.status.phase).toBe(row.retained);
+        client.release("@orders");
+      }
       if (row.then) daemon.name("@orders", row.then);
       daemon.drop();
       await settle(40);

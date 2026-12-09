@@ -82,7 +82,9 @@ export class FormsClient extends Link {
   }
 
   retain(ref: string | FormRef): Replica {
-    return this.forms.retain(formKey(ref), () => this.entry(parseRef(ref))).replica;
+    const e = this.forms.retain(formKey(ref), () => this.entry(parseRef(ref)));
+    if (this.connection.state === "open" && e.replica.rearm()) void this.attach(e, this.connection.epoch);
+    return e.replica;
   }
 
   release(ref: string | FormRef): void {
