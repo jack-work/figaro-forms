@@ -360,6 +360,43 @@ describe("a form bound by name", () => {
     client.close();
   });
 
+  it("follows again, with its channels, when a moved name unfollows the form a second name is resolving to on reconnect", async () => {
+    const { daemon, client } = setup();
+    const f = client.retain("@orders");
+    await f.ready();
+    daemon.name("@orders", "@c0de0002");
+    daemon.name("@queue", "@c0de0002");
+    daemon.refuseDial = "down";
+    daemon.drop();
+    await settle();
+    const q = client.retain("@queue");
+    daemon.refuseDial = undefined;
+    await settle(40);
+    expect(f.status.phase).toBe("gone");
+    await q.ready();
+    const last = daemon.conns.at(-1)!;
+    expect(last.received.filter((x) => x.method === "figaro.follow").map((x) => x.params)).toEqual([
+      { figaro_id: "@orders", channels: ["forms"] },
+      { figaro_id: "@queue", channels: ["forms"] },
+      { figaro_id: "@c0de0002", channels: ["forms"] },
+    ]);
+    expect([...last.follows]).toEqual(["@c0de0002"]);
+    daemon.write("@c0de0002", { object: { Set: { after: 1 } } });
+    await settle();
+    expect(q.get("after")).toBe(1);
+    client.close();
+  });
+
+  it("does not follow a form again for its intrinsic once its id is followed", async () => {
+    const { daemon, client } = setup();
+    const state = client.retain("@c0de0001");
+    await state.ready();
+    const runtime = client.retain("@c0de0001/runtime");
+    await runtime.ready();
+    expect(sent(daemon, "figaro.follow")).toEqual([{ figaro_id: "@c0de0001", channels: ["forms"] }]);
+    client.close();
+  });
+
   it("writes through a ref holding a lone surrogate instead of throwing", async () => {
     const { daemon, client } = setup();
     daemon.name("@odd\ud800", "@c0de0001");
