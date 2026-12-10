@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { Dial, Socket, SocketEvents } from "figaro-forms";
+import { FollowBook } from "./follows.js";
 
 export interface HandoverOptions {
   readonly renew: (after: number) => Promise<number | undefined>;
@@ -48,7 +49,7 @@ class Handover {
   private current!: Leg;
   private next: Leg | undefined;
   private retired: Leg | undefined;
-  private readonly follows = new Map<string, string>();
+  private readonly book = new FollowBook();
   private readonly asked = new Map<string, { method: string; params: string }>();
   private readonly open = new Map<string, number>();
   private lastFrame = 0;
@@ -178,8 +179,8 @@ class Handover {
       this.recorded = [];
       const next = await this.leg();
       this.next = next;
-      const follows = [...this.follows.values()];
-      this.movedFollows = new Set(this.follows.keys());
+      const follows = [...this.book.held.values()];
+      this.movedFollows = new Set(this.book.held.keys());
       const answered = await Promise.all(follows.map((p) => this.internal(next, "figaro.follow", p)));
       if (this.closing || from !== this.current) {
         this.drop(next);
@@ -276,7 +277,7 @@ class Handover {
     this.align = this.recorded && this.recorded.length > 0 ? { list: this.recorded, seen: 0, cands: undefined } : undefined;
     this.recorded = undefined;
     this.lost = undefined;
-    for (const [aria, params] of this.follows) if (!this.movedFollows.has(aria)) void this.internal(next, "figaro.follow", params);
+    for (const [aria, params] of this.book.held) if (!this.movedFollows.has(aria)) void this.internal(next, "figaro.follow", params);
     for (const b of this.buffered.splice(0)) this.deliverNew(b.frame, b.h, b.f);
     this.schedule(next);
     for (const t of old.timers) clearTimeout(t);
@@ -361,7 +362,7 @@ class Handover {
       if (asked) {
         this.asked.delete(key);
         if (f.error === undefined) {
-          const change = this.remember(asked.method, asked.params);
+          const change = this.book.remember(asked.method, asked.params, f.result);
           if (change) this.carry(leg, change.method, change.aria);
         }
       }
@@ -393,28 +394,8 @@ class Handover {
     }
   }
 
-  private remember(method: string, params: string): { method: string; aria: string } | undefined {
-    let p: { figaro_id?: unknown };
-    try {
-      p = JSON.parse(params) as typeof p;
-    } catch {
-      return undefined;
-    }
-    const aria = p.figaro_id;
-    if (typeof aria !== "string") return undefined;
-    if (method === "figaro.unfollow") return this.follows.delete(aria) ? { method, aria } : undefined;
-    if (method === "figaro.follow") {
-      if (this.follows.get(aria) === params) return undefined;
-      this.follows.set(aria, params);
-      return { method, aria };
-    }
-    if (this.follows.has(aria)) return undefined;
-    this.follows.set(aria, JSON.stringify({ figaro_id: aria }));
-    return { method: "figaro.follow", aria };
-  }
-
   private carry(answered: Leg, method: string, aria: string): void {
-    const params = method === "figaro.unfollow" ? JSON.stringify({ figaro_id: aria }) : this.follows.get(aria);
+    const params = method === "figaro.unfollow" ? JSON.stringify({ figaro_id: aria }) : this.book.held.get(aria);
     if (params === undefined) return;
     for (const l of [this.current, this.next]) if (l && l !== answered && !l.gone) void this.internal(l, method, params);
   }

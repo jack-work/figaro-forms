@@ -1,0 +1,437 @@
+{
+ "rows": [
+  {
+   "name": "a follow by id is held by that id",
+   "steps": [
+    {
+     "method": "figaro.follow",
+     "params": {
+      "figaro_id": "0123456789abcdef0123456789abcdef"
+     },
+     "reply": {
+      "figaro_id": "0123456789abcdef0123456789abcdef",
+      "ok": true
+     }
+    }
+   ],
+   "expect": {
+    "held": {
+     "0123456789abcdef0123456789abcdef": {
+      "figaro_id": "0123456789abcdef0123456789abcdef"
+     }
+    },
+    "changes": [
+     [
+      "figaro.follow",
+      "0123456789abcdef0123456789abcdef"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "a follow by name is held by the id the reply names",
+   "steps": [
+    {
+     "method": "figaro.follow",
+     "params": {
+      "figaro_id": "@orders"
+     },
+     "reply": {
+      "figaro_id": "0123456789abcdef0123456789abcdef",
+      "ok": true
+     }
+    }
+   ],
+   "expect": {
+    "held": {
+     "0123456789abcdef0123456789abcdef": {
+      "figaro_id": "@orders"
+     }
+    },
+    "changes": [
+     [
+      "figaro.follow",
+      "0123456789abcdef0123456789abcdef"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "an unfollow by the canonical id after a follow by name leaves nothing to re-follow",
+   "steps": [
+    {
+     "method": "figaro.follow",
+     "params": {
+      "figaro_id": "@orders"
+     },
+     "reply": {
+      "figaro_id": "0123456789abcdef0123456789abcdef",
+      "ok": true
+     }
+    },
+    {
+     "method": "figaro.unfollow",
+     "params": {
+      "figaro_id": "0123456789abcdef0123456789abcdef"
+     },
+     "reply": {
+      "released": true
+     }
+    }
+   ],
+   "expect": {
+    "held": {},
+    "changes": [
+     [
+      "figaro.follow",
+      "0123456789abcdef0123456789abcdef"
+     ],
+     [
+      "figaro.unfollow",
+      "0123456789abcdef0123456789abcdef"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "an unfollow by the name also clears it",
+   "steps": [
+    {
+     "method": "figaro.follow",
+     "params": {
+      "figaro_id": "@orders"
+     },
+     "reply": {
+      "figaro_id": "0123456789abcdef0123456789abcdef",
+      "ok": true
+     }
+    },
+    {
+     "method": "figaro.unfollow",
+     "params": {
+      "figaro_id": "@orders"
+     },
+     "reply": {
+      "released": true
+     }
+    }
+   ],
+   "expect": {
+    "held": {},
+    "changes": [
+     [
+      "figaro.follow",
+      "0123456789abcdef0123456789abcdef"
+     ],
+     [
+      "figaro.unfollow",
+      "0123456789abcdef0123456789abcdef"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "two names for one form are one follow, as the daemon keeps it, and one unfollow clears it",
+   "steps": [
+    {
+     "method": "figaro.follow",
+     "params": {
+      "figaro_id": "@orders"
+     },
+     "reply": {
+      "figaro_id": "0123456789abcdef0123456789abcdef",
+      "ok": true
+     }
+    },
+    {
+     "method": "figaro.follow",
+     "params": {
+      "figaro_id": "@board"
+     },
+     "reply": {
+      "figaro_id": "0123456789abcdef0123456789abcdef",
+      "ok": true
+     }
+    },
+    {
+     "method": "figaro.unfollow",
+     "params": {
+      "figaro_id": "0123456789abcdef0123456789abcdef"
+     },
+     "reply": {
+      "released": true
+     }
+    }
+   ],
+   "expect": {
+    "held": {},
+    "changes": [
+     [
+      "figaro.follow",
+      "0123456789abcdef0123456789abcdef"
+     ],
+     [
+      "figaro.follow",
+      "0123456789abcdef0123456789abcdef"
+     ],
+     [
+      "figaro.unfollow",
+      "0123456789abcdef0123456789abcdef"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "the same follow by name twice is no change",
+   "steps": [
+    {
+     "method": "figaro.follow",
+     "params": {
+      "figaro_id": "@orders"
+     },
+     "reply": {
+      "figaro_id": "0123456789abcdef0123456789abcdef",
+      "ok": true
+     }
+    },
+    {
+     "method": "figaro.follow",
+     "params": {
+      "figaro_id": "@orders"
+     },
+     "reply": {
+      "figaro_id": "0123456789abcdef0123456789abcdef",
+      "ok": true
+     }
+    }
+   ],
+   "expect": {
+    "held": {
+     "0123456789abcdef0123456789abcdef": {
+      "figaro_id": "@orders"
+     }
+    },
+    "changes": [
+     [
+      "figaro.follow",
+      "0123456789abcdef0123456789abcdef"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "a reply without a figaro_id keys the follow by what was asked, as before",
+   "steps": [
+    {
+     "method": "figaro.follow",
+     "params": {
+      "figaro_id": "@orders"
+     },
+     "reply": {
+      "ok": true
+     }
+    },
+    {
+     "method": "figaro.unfollow",
+     "params": {
+      "figaro_id": "@orders"
+     },
+     "reply": {
+      "released": true
+     }
+    }
+   ],
+   "expect": {
+    "held": {},
+    "changes": [
+     [
+      "figaro.follow",
+      "@orders"
+     ],
+     [
+      "figaro.unfollow",
+      "@orders"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "a reply that is not an object keys the follow by what was asked",
+   "steps": [
+    {
+     "method": "figaro.follow",
+     "params": {
+      "figaro_id": "0123456789abcdef0123456789abcdef"
+     },
+     "reply": null
+    }
+   ],
+   "expect": {
+    "held": {
+     "0123456789abcdef0123456789abcdef": {
+      "figaro_id": "0123456789abcdef0123456789abcdef"
+     }
+    },
+    "changes": [
+     [
+      "figaro.follow",
+      "0123456789abcdef0123456789abcdef"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "an unfollow of something never followed is no change",
+   "steps": [
+    {
+     "method": "figaro.unfollow",
+     "params": {
+      "figaro_id": "0123456789abcdef0123456789abcdef"
+     },
+     "reply": {
+      "released": false
+     }
+    }
+   ],
+   "expect": {
+    "held": {},
+    "changes": []
+   }
+  },
+  {
+   "name": "a qua holds the aria it followed, and a later follow by name of the same form replaces its params",
+   "steps": [
+    {
+     "method": "figaro.qua",
+     "params": {
+      "figaro_id": "0123456789abcdef0123456789abcdef",
+      "text": "hi"
+     },
+     "reply": {
+      "ok": true
+     }
+    },
+    {
+     "method": "figaro.follow",
+     "params": {
+      "figaro_id": "@orders"
+     },
+     "reply": {
+      "figaro_id": "0123456789abcdef0123456789abcdef",
+      "ok": true
+     }
+    }
+   ],
+   "expect": {
+    "held": {
+     "0123456789abcdef0123456789abcdef": {
+      "figaro_id": "@orders"
+     }
+    },
+    "changes": [
+     [
+      "figaro.follow",
+      "0123456789abcdef0123456789abcdef"
+     ],
+     [
+      "figaro.follow",
+      "0123456789abcdef0123456789abcdef"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "a qua after a follow by name changes nothing",
+   "steps": [
+    {
+     "method": "figaro.follow",
+     "params": {
+      "figaro_id": "@orders"
+     },
+     "reply": {
+      "figaro_id": "0123456789abcdef0123456789abcdef",
+      "ok": true
+     }
+    },
+    {
+     "method": "figaro.qua",
+     "params": {
+      "figaro_id": "0123456789abcdef0123456789abcdef",
+      "text": "hi"
+     },
+     "reply": {
+      "ok": true
+     }
+    }
+   ],
+   "expect": {
+    "held": {
+     "0123456789abcdef0123456789abcdef": {
+      "figaro_id": "@orders"
+     }
+    },
+    "changes": [
+     [
+      "figaro.follow",
+      "0123456789abcdef0123456789abcdef"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "a name that moves to another form holds both until the page unfollows the first",
+   "steps": [
+    {
+     "method": "figaro.follow",
+     "params": {
+      "figaro_id": "@orders"
+     },
+     "reply": {
+      "figaro_id": "0123456789abcdef0123456789abcdef",
+      "ok": true
+     }
+    },
+    {
+     "method": "figaro.follow",
+     "params": {
+      "figaro_id": "@orders"
+     },
+     "reply": {
+      "figaro_id": "fedcba9876543210fedcba9876543210",
+      "ok": true
+     }
+    },
+    {
+     "method": "figaro.unfollow",
+     "params": {
+      "figaro_id": "0123456789abcdef0123456789abcdef"
+     },
+     "reply": {
+      "released": true
+     }
+    }
+   ],
+   "expect": {
+    "held": {
+     "fedcba9876543210fedcba9876543210": {
+      "figaro_id": "@orders"
+     }
+    },
+    "changes": [
+     [
+      "figaro.follow",
+      "0123456789abcdef0123456789abcdef"
+     ],
+     [
+      "figaro.follow",
+      "fedcba9876543210fedcba9876543210"
+     ],
+     [
+      "figaro.unfollow",
+      "0123456789abcdef0123456789abcdef"
+     ]
+    ]
+   }
+  }
+ ]
+}
