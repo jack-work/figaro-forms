@@ -66,8 +66,14 @@ export class FakeAria {
     this.turns.set(id, []);
   }
 
+  readonly names = new Map<string, string>();
+
   addForm(id: string, value: JsonObject = {}): void {
     this.forms.set(id, { value, version: 1, incarnation: 1 });
+  }
+
+  nameForm(name: string, id: string): void {
+    this.names.set(name, id);
   }
 
   formSet(id: string, path: readonly string[], value: Json): void {
@@ -271,7 +277,8 @@ export class FakeAria {
 
   private handle(c: Conn, f: Frame): void {
     if (!c.open) return;
-    const id = f.params?.figaro_id ?? "";
+    const asked = f.params?.figaro_id ?? "";
+    const id = f.method === "figaro.follow" || f.method === "figaro.unfollow" ? (this.names.get(asked) ?? asked) : asked;
     const err = (message: string, code = -32000): void => this.reply(c, f.id, { error: { code, message } });
     this.calls.push({ method: f.method, params: f.params });
     switch (f.method) {
