@@ -606,6 +606,51 @@
      ]
     ]
    }
+  },
+  {
+   "name": "a name that moves to another form across a handover replays by the name for both entries, as documented",
+   "steps": [
+    {
+     "method": "figaro.follow",
+     "params": {
+      "figaro_id": "@orders"
+     },
+     "reply": {
+      "figaro_id": "0123456789abcdef0123456789abcdef",
+      "ok": true
+     }
+    },
+    {
+     "method": "figaro.follow",
+     "params": {
+      "figaro_id": "@orders"
+     },
+     "reply": {
+      "figaro_id": "fedcba9876543210fedcba9876543210",
+      "ok": true
+     }
+    }
+   ],
+   "expect": {
+    "held": {
+     "0123456789abcdef0123456789abcdef": {
+      "figaro_id": "@orders"
+     },
+     "fedcba9876543210fedcba9876543210": {
+      "figaro_id": "@orders"
+     }
+    },
+    "changes": [
+     [
+      "figaro.follow",
+      "0123456789abcdef0123456789abcdef"
+     ],
+     [
+      "figaro.follow",
+      "fedcba9876543210fedcba9876543210"
+     ]
+    ]
+   }
   }
  ]
 }

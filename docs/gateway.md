@@ -270,6 +270,11 @@ followed (and every aria a `figaro.qua` followed), then switches.
   a quiet moment (no open turn, no request waiting, no frame for 500 ms) and moves
   between turns; at expiry minus 8 percent (1 s to 10 s) it moves anyway, mid-turn.
   A `door.lapsed` notice it did not expect moves at once and is never passed on.
+- What it follows again: one entry per form, keyed by the `figaro_id` the daemon's follow reply names, so an
+  unfollow by the id, by the name or by a prefix (the unfollow reply names the form too) clears it. The follow is
+  replayed as the page asked it: a follow by name is replayed by name, so the new leg resolves the name again.
+  If the name has moved to another form since, the new leg follows that form for both entries; the page has to
+  unfollow the one it no longer wants, as figaro-forms does when a bound name moves.
 - Nothing lost or doubled: from the moment it follows on the new leg until the
   switch, both legs deliver; the page gets the old leg's frames and the new leg's
   are held. It switches once the old leg has delivered the new leg's first frame
