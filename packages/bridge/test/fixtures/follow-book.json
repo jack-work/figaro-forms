@@ -432,6 +432,175 @@
      ]
     ]
    }
+  },
+  {
+   "name": "an unfollow by a name the book never saw clears the form the reply names",
+   "steps": [
+    {
+     "method": "figaro.follow",
+     "params": {
+      "figaro_id": "0123456789abcdef0123456789abcdef"
+     },
+     "reply": {
+      "figaro_id": "0123456789abcdef0123456789abcdef",
+      "ok": true
+     }
+    },
+    {
+     "method": "figaro.unfollow",
+     "params": {
+      "figaro_id": "@orders"
+     },
+     "reply": {
+      "figaro_id": "0123456789abcdef0123456789abcdef",
+      "released": true
+     }
+    }
+   ],
+   "expect": {
+    "held": {},
+    "changes": [
+     [
+      "figaro.follow",
+      "0123456789abcdef0123456789abcdef"
+     ],
+     [
+      "figaro.unfollow",
+      "0123456789abcdef0123456789abcdef"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "an unfollow by an id prefix clears the form the reply names",
+   "steps": [
+    {
+     "method": "figaro.follow",
+     "params": {
+      "figaro_id": "0123456789abcdef0123456789abcdef"
+     },
+     "reply": {
+      "figaro_id": "0123456789abcdef0123456789abcdef",
+      "ok": true
+     }
+    },
+    {
+     "method": "figaro.unfollow",
+     "params": {
+      "figaro_id": "01234567"
+     },
+     "reply": {
+      "figaro_id": "0123456789abcdef0123456789abcdef",
+      "released": true
+     }
+    }
+   ],
+   "expect": {
+    "held": {},
+    "changes": [
+     [
+      "figaro.follow",
+      "0123456789abcdef0123456789abcdef"
+     ],
+     [
+      "figaro.unfollow",
+      "0123456789abcdef0123456789abcdef"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "an unfollow by a name that now resolves elsewhere clears the form the reply names, not the one the book remembers",
+   "steps": [
+    {
+     "method": "figaro.follow",
+     "params": {
+      "figaro_id": "@orders"
+     },
+     "reply": {
+      "figaro_id": "0123456789abcdef0123456789abcdef",
+      "ok": true
+     }
+    },
+    {
+     "method": "figaro.follow",
+     "params": {
+      "figaro_id": "@board"
+     },
+     "reply": {
+      "figaro_id": "fedcba9876543210fedcba9876543210",
+      "ok": true
+     }
+    },
+    {
+     "method": "figaro.unfollow",
+     "params": {
+      "figaro_id": "@orders"
+     },
+     "reply": {
+      "figaro_id": "fedcba9876543210fedcba9876543210",
+      "released": true
+     }
+    }
+   ],
+   "expect": {
+    "held": {
+     "0123456789abcdef0123456789abcdef": {
+      "figaro_id": "@orders"
+     }
+    },
+    "changes": [
+     [
+      "figaro.follow",
+      "0123456789abcdef0123456789abcdef"
+     ],
+     [
+      "figaro.follow",
+      "fedcba9876543210fedcba9876543210"
+     ],
+     [
+      "figaro.unfollow",
+      "fedcba9876543210fedcba9876543210"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "an unfollow reply that names no form falls back to the name the book remembers",
+   "steps": [
+    {
+     "method": "figaro.follow",
+     "params": {
+      "figaro_id": "@orders"
+     },
+     "reply": {
+      "figaro_id": "0123456789abcdef0123456789abcdef",
+      "ok": true
+     }
+    },
+    {
+     "method": "figaro.unfollow",
+     "params": {
+      "figaro_id": "@orders"
+     },
+     "reply": {
+      "released": true
+     }
+    }
+   ],
+   "expect": {
+    "held": {},
+    "changes": [
+     [
+      "figaro.follow",
+      "0123456789abcdef0123456789abcdef"
+     ],
+     [
+      "figaro.unfollow",
+      "0123456789abcdef0123456789abcdef"
+     ]
+    ]
+   }
   }
  ]
 }

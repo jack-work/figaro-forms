@@ -3,6 +3,11 @@ export interface FollowChange {
   readonly aria: string;
 }
 
+function named(result: unknown): string | undefined {
+  const said = typeof result === "object" && result !== null ? (result as { figaro_id?: unknown }).figaro_id : undefined;
+  return typeof said === "string" && said !== "" ? said : undefined;
+}
+
 export class FollowBook {
   readonly held = new Map<string, string>();
   private readonly names = new Map<string, string>();
@@ -17,7 +22,7 @@ export class FollowBook {
     const ref = p.figaro_id;
     if (typeof ref !== "string") return undefined;
     if (method === "figaro.unfollow") {
-      const aria = this.names.get(ref) ?? ref;
+      const aria = named(result) ?? this.names.get(ref) ?? ref;
       if (!this.held.delete(aria)) return undefined;
       for (const [name, id] of this.names) if (id === aria) this.names.delete(name);
       return { method, aria };
@@ -34,8 +39,8 @@ export class FollowBook {
   }
 
   private canonical(ref: string, result: unknown): string {
-    const said = typeof result === "object" && result !== null ? (result as { figaro_id?: unknown }).figaro_id : undefined;
-    if (typeof said !== "string" || said === "") return this.names.get(ref) ?? ref;
+    const said = named(result);
+    if (said === undefined) return this.names.get(ref) ?? ref;
     if (said !== ref) this.names.set(ref, said);
     return said;
   }
