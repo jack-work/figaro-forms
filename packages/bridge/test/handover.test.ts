@@ -307,6 +307,28 @@ describe("upstream handover", () => {
     expect(p.closed).toEqual([]);
   }, 10_000);
 
+  it("follows nothing on the new leg for a form followed by id and unfollowed by a name, which the daemon resolves", async () => {
+    const kept = "feedfacefeedfacefeedfacefeedface";
+    const dropped = "deadbeefdeadbeefdeadbeefdeadbeef";
+    const fake = new FakeAria();
+    fake.addForm(kept, {});
+    fake.addForm(dropped, {});
+    fake.nameForm("@dropped", dropped);
+    const upstream = faultyUpstream(fake, 3_000, true, {});
+    const p = page();
+    const sock = await handoverDial(upstream.dial, { renew: upstream.renew, quietMs: 50 })(p.events);
+    cleanups.push(() => sock.close());
+    sock.send(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "figaro.follow", params: { figaro_id: kept } }));
+    sock.send(JSON.stringify({ jsonrpc: "2.0", id: 2, method: "figaro.follow", params: { figaro_id: dropped } }));
+    await until("follow answers", () => p.replies.filter((r) => r.id === 1 || r.id === 2).length === 2);
+    sock.send(JSON.stringify({ jsonrpc: "2.0", id: 3, method: "figaro.unfollow", params: { figaro_id: "@dropped" } }));
+    await until("unfollow answer", () => p.replies.some((r) => r.id === 3));
+    await until("a second leg", () => upstream.legs === 2, 4_000);
+    await until("the old leg closed", () => fake.conns.filter((c) => c.open).length === 1, 4_000);
+    expect([...fake.conns.filter((c) => c.open)[0]!.follows]).toEqual([kept]);
+    expect(p.closed).toEqual([]);
+  }, 10_000);
+
   it("doubles nothing when the new leg's copies arrive after the switch, with repeated identical frames in the stream", async () => {
     const fake = new FakeAria();
     fake.addAria(id);

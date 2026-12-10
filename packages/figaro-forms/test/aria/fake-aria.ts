@@ -295,7 +295,7 @@ export class FakeAria {
         return;
       }
       case "figaro.unfollow":
-        this.reply(c, f.id, { result: { released: c.follows.delete(id) } });
+        this.reply(c, f.id, { result: { released: c.follows.delete(id), figaro_id: id } });
         return;
       case "figaro.read": {
         this.reads.push(f.params);

@@ -73,7 +73,7 @@ passes them, subject to policy.
 | method | params | result | verb the caller needs |
 |---|---|---|---|
 | `figaro.follow` | `{figaro_id, channels: ["transcript"]}` | `{ok, figaro_id}` | listen |
-| `figaro.unfollow` | `{figaro_id}` | `{released}` | listen |
+| `figaro.unfollow` | `{figaro_id}` | `{released, figaro_id}` | listen |
 | `figaro.read` | `{figaro_id, at?, backward?, limit?, floor?}` | a `Page` | read |
 | `figaro.qua` | `{figaro_id, text, images?}` | `{ok, cursor, active?}` | send |
 | `figaro.interrupt` | `{figaro_id, queue: "keep" \| "clear"}` | `{ok, stopped?, cleared?, queue?}` | send |

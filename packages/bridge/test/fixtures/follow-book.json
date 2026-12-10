@@ -75,7 +75,8 @@
       "figaro_id": "0123456789abcdef0123456789abcdef"
      },
      "reply": {
-      "released": true
+      "released": true,
+      "figaro_id": "0123456789abcdef0123456789abcdef"
      }
     }
    ],
@@ -112,7 +113,8 @@
       "figaro_id": "@orders"
      },
      "reply": {
-      "released": true
+      "released": true,
+      "figaro_id": "0123456789abcdef0123456789abcdef"
      }
     }
    ],
@@ -159,7 +161,8 @@
       "figaro_id": "0123456789abcdef0123456789abcdef"
      },
      "reply": {
-      "released": true
+      "released": true,
+      "figaro_id": "0123456789abcdef0123456789abcdef"
      }
     }
    ],
@@ -237,7 +240,8 @@
       "figaro_id": "@orders"
      },
      "reply": {
-      "released": true
+      "released": true,
+      "figaro_id": "@orders"
      }
     }
    ],
@@ -407,7 +411,8 @@
       "figaro_id": "0123456789abcdef0123456789abcdef"
      },
      "reply": {
-      "released": true
+      "released": true,
+      "figaro_id": "0123456789abcdef0123456789abcdef"
      }
     }
    ],
