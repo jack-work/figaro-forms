@@ -329,6 +329,27 @@ describe("upstream handover", () => {
     expect(p.closed).toEqual([]);
   }, 10_000);
 
+  it("follows a form once on the new leg when the follow is answered on the old leg during the move", async () => {
+    const early = "feedfacefeedfacefeedfacefeedface";
+    const late = "deadbeefdeadbeefdeadbeefdeadbeef";
+    const fake = new FakeAria();
+    fake.addForm(early, {});
+    fake.addForm(late, {});
+    const upstream = faultyUpstream(fake, 3_000, true, { followAckMs: 600 });
+    const p = page();
+    const sock = await handoverDial(upstream.dial, { renew: upstream.renew, quietMs: 50 })(p.events);
+    cleanups.push(() => sock.close());
+    sock.send(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "figaro.follow", params: { figaro_id: early } }));
+    await until("the first follow answer", () => p.replies.some((r) => r.id === 1));
+    await until("the new leg following", () => upstream.legs === 2, 4_000);
+    sock.send(JSON.stringify({ jsonrpc: "2.0", id: 2, method: "figaro.follow", params: { figaro_id: late } }));
+    await until("the late follow answer", () => p.replies.some((r) => r.id === 2));
+    await until("the old leg closed", () => fake.conns.filter((c) => c.open).length === 1, 4_000);
+    expect([...fake.conns.filter((c) => c.open)[0]!.follows].sort()).toEqual([early, late].sort());
+    expect(fake.calls.filter((c) => c.method === "figaro.follow" && c.params.figaro_id === late)).toHaveLength(2);
+    expect(p.closed).toEqual([]);
+  }, 10_000);
+
   it("doubles nothing when the new leg's copies arrive after the switch, with repeated identical frames in the stream", async () => {
     const fake = new FakeAria();
     fake.addAria(id);

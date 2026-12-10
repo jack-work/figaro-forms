@@ -397,6 +397,7 @@ class Handover {
   private carry(answered: Leg, method: string, aria: string): void {
     const params = method === "figaro.unfollow" ? JSON.stringify({ figaro_id: aria }) : this.book.held.get(aria);
     if (params === undefined) return;
+    if (method === "figaro.follow" && this.next && this.next !== answered && !this.next.gone) this.movedFollows.add(aria);
     for (const l of [this.current, this.next]) if (l && l !== answered && !l.gone) void this.internal(l, method, params);
   }
 
