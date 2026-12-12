@@ -6,6 +6,7 @@ import { fold, type AttachStore } from "./attach.js";
 import { audioIdPattern } from "./dictation.js";
 import { allowed, forbiddenField, queueDispositions } from "./methods.js";
 import { noSession } from "./session.js";
+import { cutIds } from "./ids.js";
 import { HeldListings, prepareListing, searchOf, searchRows, type Listing, type Search } from "./search.js";
 
 const loggedAria = /^@?[A-Za-z0-9_-]{1,64}$/;
@@ -16,13 +17,8 @@ function refuse(ws: WebSocket, id: unknown, message: string): void {
   ws.send(JSON.stringify({ jsonrpc: "2.0", id, error: { code: -32020, message } }));
 }
 
-export const shortAria = (aria: string): string => aria.slice(0, 8);
-
 export function redact(text: string): string {
-  return text
-    .replace(/(\w+:\/\/)[^@/\s]*@/g, "$1")
-    .replace(/\?[^\s"')]*/g, "")
-    .replace(/\b([0-9a-f]{8})[0-9a-f]{24}\b/g, "$1");
+  return cutIds(text.replace(/(\w+:\/\/)[^@/\s]*@/g, "$1").replace(/\?[^\s"')]*/g, ""));
 }
 
 export function proxyUpstream(ws: WebSocket, dial: Dial, hub: AudioHub | undefined, log: (line: string) => void = () => {}, session: string = noSession, tracer: Tracer = noTracer, attachments?: AttachStore, maxFrame: number = 1 << 20): void {

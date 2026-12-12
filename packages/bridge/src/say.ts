@@ -1,7 +1,7 @@
 import { pcmFormat, type SpeechDial, type SpeechSession } from "./speech.js";
 import { takeSentences } from "./sentences.js";
 import type { SayEnd, SayWatcher } from "./say-window.js";
-import { shortAria } from "./proxy.js";
+import { shortAria } from "./ids.js";
 
 export interface SayListener {
   json(frame: Record<string, unknown>): void;
