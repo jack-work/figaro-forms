@@ -275,7 +275,7 @@ describe("figaro gateway", () => {
 
   it("keeps each socket's listing to itself: a second socket asks again and sees rows the first does not", async () => {
     const { fake, port } = await rig();
-    fake.rows = searchFixture.listing.slice(0, 2) as unknown as typeof fake.rows;
+    fake.rows = searchFixture.listing.filter((r) => r.handle === "lantern-otter" || r.handle === "copper-heron") as unknown as typeof fake.rows;
     const a = await open(`ws://127.0.0.1:${port}/rpc`);
     const gotA = collect(a);
     a.send(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "figaro.list", params: { query: "harbour" } }));

@@ -1,26 +1,50 @@
 {
  "listing": [
   {
-   "id": "a1b2c3d4e5f60718293a4b5c6d7e8f90",
-   "short": "a1b2c",
-   "handle": "lantern-otter",
-   "state": "idle",
-   "kind": "conversation",
-   "mantra": "Tide tables for the harbour",
-   "last_active": 1700000005000
-  },
-  {
-   "id": "a1f00000000000000000000000000001",
-   "short": "a1f0",
-   "handle": "copper-heron",
+   "id": "0a0b0c0d0e0f0a0b0c0d0e0f0a0b0c0d",
+   "short": "0a0b0",
+   "handle": "tidal-wren",
    "state": "dormant",
    "kind": "conversation",
-   "mantra": "Harbour lights audit",
-   "last_active": 1700000004000,
-   "retired_at": 1700000004500,
-   "roles": [
-    "@night-watch"
-   ]
+   "mantra": "Notes on a1b2 checksums",
+   "last_active": 1700000001000
+  },
+  {
+   "id": "f6a7b8c9d0e1f2a3b4c5d6e7f8091a2b",
+   "short": "f6a7b",
+   "handle": "amber-harbour",
+   "state": "active",
+   "kind": "conversation",
+   "mantra": "Quay crane schedule",
+   "last_active": 1700000004000
+  },
+  {
+   "id": "e5e5e5e5",
+   "short": "e5e5e",
+   "handle": "",
+   "state": "anchor",
+   "kind": "null",
+   "last_active": 0
+  },
+  {
+   "id": "@d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+   "short": "@d4d4d",
+   "handle": "@harbour-board",
+   "state": "form",
+   "kind": "form",
+   "mantra": "",
+   "last_active": 1700000002000,
+   "name": "Harbour Board"
+  },
+  {
+   "id": "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0",
+   "short": "c0c0c",
+   "handle": "gone-pelican",
+   "state": "dormant",
+   "kind": "conversation",
+   "mantra": "Harbour ferry times",
+   "last_active": 1700000006000,
+   "reaped_at": 1700000007000
   },
   {
    "id": "b7c8d9e0f1a2b3c4d5e6f708192a3b4c",
@@ -45,50 +69,26 @@
    "created_at": 1699999999000
   },
   {
-   "id": "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0",
-   "short": "c0c0c",
-   "handle": "gone-pelican",
+   "id": "a1f00000000000000000000000000001",
+   "short": "a1f0",
+   "handle": "copper-heron",
    "state": "dormant",
    "kind": "conversation",
-   "mantra": "Harbour ferry times",
-   "last_active": 1700000006000,
-   "reaped_at": 1700000007000
+   "mantra": "Harbour lights audit",
+   "last_active": 1700000004000,
+   "retired_at": 1700000004500,
+   "roles": [
+    "@night-watch"
+   ]
   },
   {
-   "id": "@d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
-   "short": "@d4d4d",
-   "handle": "@harbour-board",
-   "state": "form",
-   "kind": "form",
-   "mantra": "",
-   "last_active": 1700000002000,
-   "name": "Harbour Board"
-  },
-  {
-   "id": "e5e5e5e5",
-   "short": "e5e5e",
-   "handle": "",
-   "state": "anchor",
-   "kind": "null",
-   "last_active": 0
-  },
-  {
-   "id": "f6a7b8c9d0e1f2a3b4c5d6e7f8091a2b",
-   "short": "f6a7b",
-   "handle": "amber-harbour",
-   "state": "active",
+   "id": "a1b2c3d4e5f60718293a4b5c6d7e8f90",
+   "short": "a1b2c",
+   "handle": "lantern-otter",
+   "state": "idle",
    "kind": "conversation",
-   "mantra": "Quay crane schedule",
-   "last_active": 1700000004000
-  },
-  {
-   "id": "0a0b0c0d0e0f0a0b0c0d0e0f0a0b0c0d",
-   "short": "0a0b0",
-   "handle": "tidal-wren",
-   "state": "dormant",
-   "kind": "conversation",
-   "mantra": "Notes on a1b2 checksums",
-   "last_active": 1700000001000
+   "mantra": "Tide tables for the harbour",
+   "last_active": 1700000005000
   }
  ],
  "cases": [
