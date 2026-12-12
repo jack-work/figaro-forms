@@ -41,6 +41,7 @@ interface Row {
   readonly query?: string;
   readonly headers?: Record<string, string>;
   readonly hf?: Record<string, unknown>;
+  readonly codeDefaults?: boolean;
   readonly steps: Step[];
   readonly settleMs?: number;
   readonly expect: {
@@ -108,6 +109,12 @@ function userDial(fake: FakeAria, row: Row, state: { down: boolean; live: Socket
   };
 }
 
+function hfOptions(row: Row, own: FakeAria): Record<string, unknown> {
+  const merged: Record<string, unknown> = { outfit: g.outfit, decideUpstream: () => own.dial, ...g.hf, ...row.hf };
+  if (row.codeDefaults) delete merged.enabled;
+  return merged;
+}
+
 async function run(row: Row) {
   const speech = await startFakeSpeech();
   cleanups.push(() => speech.stop());
@@ -133,7 +140,7 @@ async function run(row: Row) {
     speechSocket: speechPath,
     store: g.store,
     log: (line) => logs.push(line),
-    handsfree: { outfit: g.outfit, decideUpstream: () => own.dial, ...g.hf, ...row.hf } as never,
+    handsfree: hfOptions(row, own) as never,
   });
   cleanups.push(() => gw.close());
   const addr = gw.server.address();

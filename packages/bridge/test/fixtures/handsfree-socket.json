@@ -12,10 +12,55 @@
     "failLimit": 2,
     "threshold": 0.9
    },
-   "openMs": 500
+   "openMs": 500,
+   "enabled": true
   }
  },
  "rows": [
+  {
+   "name": "with the code's default the gateway refuses every hands-free upgrade with disabled, and logs it",
+   "form": {},
+   "decide": {
+    "p": 0.99
+   },
+   "speech": [
+    [
+     [
+      {
+       "type": "partial",
+       "text": "ship it over and out",
+       "offset_ms": 0
+      }
+     ]
+    ]
+   ],
+   "codeDefaults": true,
+   "steps": [
+    {
+     "audio": 1
+    }
+   ],
+   "expect": {
+    "types": [
+     "error"
+    ],
+    "frames": {
+     "error": {
+      "code": "disabled",
+      "text": "hands-free is turned off on this gateway"
+     }
+    },
+    "close": 1008,
+    "reason": "disabled",
+    "logs": [
+     "^handsfree: open aria=01234567 lang=en-US session=-$",
+     "^handsfree: refused code=disabled close=1008 reason=hands-free is turned off on this gateway session=-$"
+    ],
+    "quas": [],
+    "decides": 0,
+    "speechControl": []
+   }
+  },
   {
    "name": "a yes sends by qua as the user, decide runs on the gateway's own connection in the outfit, and end answers done",
    "form": {
