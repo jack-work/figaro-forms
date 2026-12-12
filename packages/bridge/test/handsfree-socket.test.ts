@@ -16,7 +16,8 @@ type Step =
   | { next: true }
   | { dropUser: true }
   | { restoreUser: true }
-  | { speechClosed: "allButLast" };
+  | { speechClosed: "allButLast" }
+  | { endAndClose: true };
 
 interface Gateway {
   readonly secret: string;
@@ -52,6 +53,7 @@ interface Row {
     readonly reason?: string;
     readonly logs?: string[];
     readonly opens?: number;
+    readonly noLog?: string[];
     readonly decideKeys?: string[];
     readonly deadlineMs?: number;
     readonly quas: string[];
@@ -159,6 +161,10 @@ async function run(row: Row) {
       await until(step.until, () => c.got.filter((f) => f.type === type).length >= Number(n ?? 1));
     } else if ("sleep" in step) await tick(step.sleep);
     else if ("text" in step) c.ws.send(JSON.stringify(step.text));
+    else if ("endAndClose" in step) {
+      c.ws.send(JSON.stringify({ type: "end" }));
+      c.ws.close(1000);
+    }
     else if ("second" in step) {
       const second = dial(port, query, {});
       expect((await second.closed).code).toBe(1011);
@@ -195,6 +201,7 @@ describe("WS /stt/handsfree (fixtures/handsfree-socket.json)", () => {
     for (const pattern of row.expect.logs ?? []) expect(got.logs.some((line) => new RegExp(pattern).test(line))).toBe(true);
     expect(got.logs.filter((line) => line.startsWith("handsfree: open "))).toHaveLength(row.expect.opens ?? 1);
     for (const line of got.logs) expect(line).not.toContain(g.aria);
+    for (const pattern of row.expect.noLog ?? []) expect(got.logs.filter((line) => new RegExp(pattern).test(line))).toEqual([]);
     expect(got.quaCalls.map((x) => ({ figaro_id: x.params.figaro_id, text: x.params.text }))).toEqual(row.expect.quas.map((text) => ({ figaro_id: g.aria, text })));
     expect(got.decideCalls).toHaveLength(row.expect.decides);
     expect(got.delegatedDecides).toBe(0);

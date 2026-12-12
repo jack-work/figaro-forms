@@ -1298,6 +1298,57 @@
      ]
     ]
    }
+  },
+  {
+   "name": "end then an immediate close is a clean end: nothing sent, no error logged, speech cancelled not ended",
+   "form": {},
+   "decide": {
+    "p": 0.5
+   },
+   "speech": [
+    [
+     [
+      {
+       "type": "partial",
+       "text": "still talking",
+       "offset_ms": 0
+      }
+     ]
+    ]
+   ],
+   "steps": [
+    {
+     "audio": 1
+    },
+    {
+     "until": "check"
+    },
+    {
+     "endAndClose": true
+    }
+   ],
+   "settleMs": 300,
+   "expect": {
+    "types": [
+     "ready",
+     "partial",
+     "check"
+    ],
+    "close": 1000,
+    "quas": [],
+    "decides": 1,
+    "speechControl": [
+     [
+      {
+       "type": "cancel"
+      }
+     ]
+    ],
+    "noLog": [
+     "^handsfree: error ",
+     "^handsfree: refused "
+    ]
+   }
   }
  ]
 }
