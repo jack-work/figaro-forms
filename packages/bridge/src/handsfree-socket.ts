@@ -3,7 +3,7 @@ import WebSocket from "ws";
 import { noSession, sessionHeader, sessionOf } from "./session.js";
 import { parseTraceparent } from "./trace.js";
 import { ariaParam } from "./stt-stream.js";
-import { DecideLoop, Transcript, defaultKnobs, defaultStop, stopRule, type Clock, type HandsfreeFigaro, type LoopFailure, type LoopKnobs, type SpeechText } from "./handsfree.js";
+import { DecideLoop, defaultKnobs, defaultStop, stopRule, type Budget, type Clock, type HandsfreeFigaro, type LoopFailure, type LoopKnobs, type SpeechText } from "./handsfree.js";
 
 export interface HandsfreeOptions {
   readonly socket: string;
@@ -21,6 +21,7 @@ export interface HandsfreeOptions {
   readonly retireMs?: number;
   readonly settleMs?: number;
   readonly clock?: Clock;
+  readonly budget?: Budget;
   readonly log?: (line: string) => void;
 }
 
@@ -71,14 +72,13 @@ export function attendHandsfree(o: HandsfreeOptions, ws: WebSocket, req: Incomin
   const started = Date.now();
 
   let finished = false;
-  let loop: DecideLoop | undefined;
+  let loop: DecideLoop | undefined = undefined as DecideLoop | undefined;
   let current: Stream | undefined;
   const streams = new Set<Stream>();
   let gen = 0;
   let total = 0;
   let ending = false;
   let stop: ReturnType<typeof stopRule> | undefined;
-  const transcript = new Transcript();
   let closing = false;
 
   const stopTimers = (): void => {
@@ -119,11 +119,11 @@ export function attendHandsfree(o: HandsfreeOptions, ws: WebSocket, req: Incomin
     stopTimers();
     loop?.freeze();
     void settled().then(() => {
-      const kept = transcript.text();
+      const kept = loop?.remainder() ?? "";
       const msg = loop?.message ?? 1;
       log(`handsfree: error code=${code} close=${close} after ${Date.now() - started} ms, msg ${msg}: ${text}`);
       finish();
-      send({ type: "error", code, text, msg, kept });
+      send({ type: "error", code, text, msg, kept, ...(code === "send-unknown" ? { maybe_sent: true } : {}) });
       if (ws.readyState === ws.OPEN) ws.close(close, code);
     });
   };
@@ -163,8 +163,7 @@ export function attendHandsfree(o: HandsfreeOptions, ws: WebSocket, req: Incomin
         return;
       }
       if ((f.type === "partial" || f.type === "final") && typeof f.text === "string" && typeof f.offset_ms === "number") {
-        if (loop) loop.speech(s.gen, f as SpeechText);
-        else transcript.apply(s.gen, f as SpeechText);
+        loop?.speech(s.gen, f as SpeechText);
         const reach = typeof (f as { duration_ms?: unknown }).duration_ms === "number" ? f.offset_ms + ((f as { duration_ms: number }).duration_ms) : f.offset_ms;
         if (f.type === "final" && s.retiring && reach >= s.heard / 32 - retireMarginMs) s.settle?.();
         return;
@@ -190,21 +189,10 @@ export function attendHandsfree(o: HandsfreeOptions, ws: WebSocket, req: Incomin
   let speechReady = false;
   const begin = (): void => {
     speechReady = true;
-    if (!stop || finished || closing) return;
-    loop = new DecideLoop({
-      aria: id,
-      figaro: o.figaro,
-      stop,
-      fallbackStop: fallback,
-      transcript,
-      ...(o.knobs ? { knobs: o.knobs } : {}),
-      ...(o.clock ? { clock: o.clock } : {}),
-          emit: (f) => send(f),
-      fail: (code, text) => fail(code, text),
-      log,
-    });
+    if (!stop || finished || closing || !loop) return;
+    loop.setStop(stop);
     const k = { ...defaultKnobs, ...o.knobs };
-    send({ type: "ready", stop, threshold: k.threshold, gap_ms: k.gapMs });
+    send({ type: "ready", stop: { text: stop.text, source: stop.source, ...(stop.refused !== undefined ? { refused: stop.refused } : {}) }, threshold: k.threshold, gap_ms: k.gapMs });
     log(`handsfree: ready aria=${short} stop=${stop.source}`);
     loop.start();
   };
@@ -225,7 +213,9 @@ export function attendHandsfree(o: HandsfreeOptions, ws: WebSocket, req: Incomin
   const rotate = (): void => {
     const old = current as Stream;
     old.retiring = true;
+    loop?.retire(old.gen, total / 32);
     current = open();
+    loop?.stream(current.gen, total / 32);
     log(`handsfree: speech stream ${old.gen} retired after ${Date.now() - old.opened} ms, ${old.bytes} bytes`);
     retire(old);
   };
@@ -248,6 +238,7 @@ export function attendHandsfree(o: HandsfreeOptions, ws: WebSocket, req: Incomin
         s.up.send(JSON.stringify({ type: "cancel" }));
         s.up.close(1000);
       } else s.up.terminate();
+      if (!finished && !closing) loop?.promote(s.gen);
     };
   };
 
@@ -268,7 +259,20 @@ export function attendHandsfree(o: HandsfreeOptions, ws: WebSocket, req: Incomin
     s.held.push(b);
   };
 
+  loop = new DecideLoop({
+    aria: id,
+    figaro: o.figaro,
+    stop: stopRule({ text: undefined }, fallback),
+    fallbackStop: fallback,
+    ...(o.knobs ? { knobs: o.knobs } : {}),
+    ...(o.clock ? { clock: o.clock } : {}),
+    ...(o.budget ? { budget: o.budget } : {}),
+    emit: (f) => send(f),
+    fail: (code, text) => fail(code, text),
+    log,
+  });
   current = open();
+  loop.stream(current.gen, 0);
 
   ws.on("message", (data, binary) => {
     if (finished || closing) return;
@@ -282,6 +286,7 @@ export function attendHandsfree(o: HandsfreeOptions, ws: WebSocket, req: Incomin
       clearTimeout(idle);
       idle = setTimeout(() => fail("idle", "no audio"), o.idleMs ?? 10_000);
       toSpeech(b);
+      loop?.tick(total / 32);
       return;
     }
     let type: unknown;
@@ -301,7 +306,7 @@ export function attendHandsfree(o: HandsfreeOptions, ws: WebSocket, req: Incomin
       loop?.freeze();
       void settled().then(() => {
         if (finished) return;
-        const text = transcript.text();
+        const text = loop?.remainder() ?? "";
         const msg = loop?.message ?? 1;
         log(`handsfree: ended after ${Date.now() - started} ms, ${total} bytes, msg ${msg}`);
         finish();

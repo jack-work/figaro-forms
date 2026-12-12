@@ -166,7 +166,7 @@ export async function startGateway(o: GatewayOptions): Promise<Gateway> {
       await openWithin(c, hf.openMs ?? 5_000);
       const r = await c.connection.send<{ snapshot?: { system?: { handsfree?: { stop?: unknown } } } } | null>("figaro.form", { figaro_id: aria });
       const v = r?.snapshot?.system?.handsfree?.stop;
-      return typeof v === "string" ? v : undefined;
+      return { text: typeof v === "string" ? v : undefined };
     },
     decide: async (question, context, deadlineMs) => {
       const c = asItself(hf);

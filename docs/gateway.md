@@ -179,28 +179,23 @@ and again after every send; `system.*` never reaches the aria's context.
 Without it the gateway's `--handsfree-stop` applies (default: the speaker ends with the
 words over and out). The threshold and the gap are gateway flags.
 
-The loop: whenever the pending words (every final since the last send, then the
-current partial) change, the gateway calls `figaro.decide` with the whole pending
-transcript as `context`, the question built from the stop rule, and `outfit` set to
-`--handsfree-outfit`. One check at a time: the next check starts `--handsfree-gap-ms`
-after the last answer, and only on words that changed (case and punctuation do not
-count). Never more than one decide call in flight. A check not answered within
-`--handsfree-decide-deadline-ms` (500) is abandoned, but the next check still waits for
-that call to return. Its answer then counts only if the pending transcript is
-byte-identical to the one it was asked on (same session, same message, no send or clear
-since); otherwise it counts for nothing, even a yes, and the words are asked again at
-once. With `--handsfree-send-deadline` the deadline also goes to `figaro.decide` as
-`deadline_ms` (a figaro that knows the field cuts the provider call there), so the wait
-ends at the deadline. Five misses in a row end the session with `decide`; an answer
-resets the count. 0 turns the deadline off. An answer at or over `--handsfree-threshold` for words that have not changed
-since the call sends them with `figaro.qua` as the user, and only while the user's
-upstream connection is open (otherwise the session fails at once with `send` and the
-words are kept; a hand-off is never queued for later). If words were added meanwhile
-nothing is sent and the new words are asked about. Words spoken after the sent ones
-stay pending as the next message: the recognizer's later text for a phrase that was
-partly sent loses as many leading words as were sent, matched word for word when it
-repeats them and counted when it revises them (a number written as digits). A failed decide is retried after the gap times 2,
-4, 8 and so on; the fifth failure in a row ends the session.
+The loop judges only SETTLED text: the consecutive final phrases of the message, once
+the newest is final and the client has sent 500 ms of audio after its end (the session's
+client-audio clock; silence the gateway feeds a retiring stream never counts). A final
+forced by a rotation, or an open phrase promoted when its stream is cancelled, waits
+until the stream now taking audio has reported, or 1.5 s of client audio. A partial is
+never judged. The gateway calls `figaro.decide` with that text as `context` (its last
+`contextChars` characters when that knob is set), the question built from the stop rule
+(passed as quoted data, at most 300 characters), and `outfit` set to
+`--handsfree-outfit`. Never more than one decide call in flight; the next starts
+`--handsfree-gap-ms` after the last answer, and only on settled words that changed. A
+call not answered within `--handsfree-decide-deadline-ms` (500) is abandoned but waited
+out; its answer counts only if the settled text is byte-identical. An answer at or over
+`--handsfree-threshold` sends exactly the judged phrases with `figaro.qua` as the user;
+anything begun after them stays as the next message. Each session may make 1500 decide
+calls and spend 1.5M estimated input tokens; a shared daily budget may refuse a call;
+either ends the session with `budget`. Decide failures, or deadline misses, 5 in a row
+end it with `decide`.
 
 `figaro.decide` is not delegable, so the gateway calls it as its own principal on a
 second upstream connection without `X-Figaro-On-Behalf-Of` (a call waits at most 5 s
@@ -245,8 +240,9 @@ Server to client, text (JSON):
   15 s): if the aria took the words, `sent` comes first and `kept` never holds them;
   if not, `kept` does. Never both. Codes: `bad-request`, `busy`, `idle` (no audio frame
   for 10 s), `too-long` (2 hours, or one message over 40000 characters), `speech`,
-  `unreachable`, `stop` (the form could not be read), `decide`, `send` (the aria
-  refused the prompt), and `bad-aria` (the `aria` query field is not
+  `unreachable`, `stop` (the form could not be read), `decide`, `budget`, `send` (the aria
+  refused the prompt), `send-unknown` (the outcome is unknown: the words may have been
+  sent; `maybe_sent: true`), and `bad-aria` (the `aria` query field is not
   `<store>/<32 hex>` of this gateway's store, or has anything after the id; close
   1008).
 
