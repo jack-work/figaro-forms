@@ -18,6 +18,7 @@ type Event = { at: number } & (
   | { speaking: true }
   | { quiet: true }
   | { say: number }
+  | { sayEnded: "end" | "cancel" | "error" | "left" }
   | { mute: boolean }
 );
 
@@ -156,6 +157,7 @@ async function run(row: Row, d: Defaults) {
     else if ("speaking" in ev) loop.speaking();
     else if ("quiet" in ev) loop.quiet();
     else if ("say" in ev) loop.sayChunk(ev.say);
+    else if ("sayEnded" in ev) loop.sayEnded(ev.sayEnded);
     else if ("mute" in ev) loop.mute(ev.mute);
     else await Promise.race([loop.end(), clock.runUntil(row.until)]);
     await flush();

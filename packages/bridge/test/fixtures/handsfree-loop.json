@@ -14,7 +14,8 @@
    "forcedMs": 1500,
    "contextChars": 0,
    "sessionCalls": 1500,
-   "sessionTokens": 1500000
+   "sessionTokens": 1500000,
+   "silentWindowMs": 10000
   }
  },
  "rows": [
@@ -2425,6 +2426,218 @@
      {
       "at": 1300,
       "text": "Ship it, over and out. ."
+     }
+    ],
+    "failure": null,
+    "remainder": "",
+    "abandoned": []
+   }
+  },
+  {
+   "name": "a window opened by speaking with no reply audio and no quiet ends after 10 s; a final after it is kept and decided",
+   "decide": [
+    {
+     "ms": 300,
+     "p": 0.97
+    }
+   ],
+   "events": [
+    {
+     "at": 1000,
+     "speaking": true
+    },
+    {
+     "at": 12500,
+     "speech": {
+      "type": "final",
+      "text": "My answer, over and out.",
+      "offset_ms": 11500,
+      "duration_ms": 800
+     }
+    }
+   ],
+   "until": 15000,
+   "expect": {
+    "frames": [
+     {
+      "at": 12500,
+      "type": "partial",
+      "msg": 1,
+      "text": "My answer, over and out."
+     },
+     {
+      "at": 13100,
+      "type": "check",
+      "msg": 1,
+      "p": 0.97,
+      "ms": 300
+     },
+     {
+      "at": 13100,
+      "type": "sent",
+      "msg": 1,
+      "text": "My answer, over and out."
+     }
+    ],
+    "decides": [
+     {
+      "at": 12800,
+      "context": "My answer, over and out."
+     }
+    ],
+    "sends": [
+     {
+      "at": 13100,
+      "text": "My answer, over and out."
+     }
+    ],
+    "failure": null,
+    "remainder": "",
+    "abandoned": []
+   }
+  },
+  {
+   "name": "a cancelled say with no quiet ends the window 2 s later, even when its playhead ran far ahead",
+   "decide": [
+    {
+     "ms": 300,
+     "p": 0.97
+    }
+   ],
+   "events": [
+    {
+     "at": 1000,
+     "say": 480000
+    },
+    {
+     "at": 1500,
+     "sayEnded": "cancel"
+    },
+    {
+     "at": 4500,
+     "speech": {
+      "type": "final",
+      "text": "My answer, over and out.",
+      "offset_ms": 3600,
+      "duration_ms": 800
+     }
+    }
+   ],
+   "until": 8000,
+   "expect": {
+    "frames": [
+     {
+      "at": 4500,
+      "type": "partial",
+      "msg": 1,
+      "text": "My answer, over and out."
+     },
+     {
+      "at": 5220,
+      "type": "check",
+      "msg": 1,
+      "p": 0.97,
+      "ms": 300
+     },
+     {
+      "at": 5220,
+      "type": "sent",
+      "msg": 1,
+      "text": "My answer, over and out."
+     }
+    ],
+    "decides": [
+     {
+      "at": 4920,
+      "context": "My answer, over and out."
+     }
+    ],
+    "sends": [
+     {
+      "at": 5220,
+      "text": "My answer, over and out."
+     }
+    ],
+    "failure": null,
+    "remainder": "",
+    "abandoned": []
+   }
+  },
+  {
+   "name": "a say that ended normally keeps the window to its playhead + 2 s",
+   "decide": [
+    {
+     "ms": 300,
+     "p": 0.97
+    }
+   ],
+   "events": [
+    {
+     "at": 1000,
+     "say": 96000
+    },
+    {
+     "at": 1200,
+     "sayEnded": "end"
+    },
+    {
+     "at": 3500,
+     "speech": {
+      "type": "final",
+      "text": "Reply echo.",
+      "offset_ms": 2600,
+      "duration_ms": 300
+     }
+    },
+    {
+     "at": 6000,
+     "speech": {
+      "type": "final",
+      "text": "My answer, over and out.",
+      "offset_ms": 5000,
+      "duration_ms": 500
+     }
+    }
+   ],
+   "until": 9000,
+   "expect": {
+    "frames": [
+     {
+      "at": 3500,
+      "type": "dropped",
+      "msg": 1,
+      "words": 2
+     },
+     {
+      "at": 6000,
+      "type": "partial",
+      "msg": 1,
+      "text": "My answer, over and out."
+     },
+     {
+      "at": 6300,
+      "type": "check",
+      "msg": 1,
+      "p": 0.97,
+      "ms": 300
+     },
+     {
+      "at": 6300,
+      "type": "sent",
+      "msg": 1,
+      "text": "My answer, over and out."
+     }
+    ],
+    "decides": [
+     {
+      "at": 6000,
+      "context": "My answer, over and out."
+     }
+    ],
+    "sends": [
+     {
+      "at": 6300,
+      "text": "My answer, over and out."
      }
     ],
     "failure": null,

@@ -42,6 +42,7 @@ export interface LoopKnobs {
   readonly contextChars: number;
   readonly sessionCalls: number;
   readonly sessionTokens: number;
+  readonly silentWindowMs: number;
 }
 
 export const defaultKnobs: LoopKnobs = {
@@ -55,6 +56,7 @@ export const defaultKnobs: LoopKnobs = {
   contextChars: 0,
   sessionCalls: 1500,
   sessionTokens: 1_500_000,
+  silentWindowMs: 10_000,
 };
 
 export interface Budget {
@@ -324,7 +326,24 @@ export class DecideLoop {
   }
 
   speaking(): void {
-    if (!this.window) this.openWindow();
+    if (this.window) return;
+    this.openWindow();
+    this.closeAt(this.clock.now() + this.knobs.silentWindowMs);
+  }
+
+  sayEnded(why: "end" | "cancel" | "error" | "left"): void {
+    if (!this.window) return;
+    const now = this.clock.now();
+    if (why === "end" && this.playhead > now) return;
+    this.closeAt(now + windowTailMs);
+  }
+
+  private closeAt(at: number): void {
+    this.windowTimer?.();
+    this.windowTimer = this.clock.after(Math.max(0, at - this.clock.now()), () => {
+      this.windowTimer = undefined;
+      if (this.window) this.endWindow();
+    });
   }
 
   quiet(): void {
@@ -335,11 +354,7 @@ export class DecideLoop {
     if (!this.window) this.openWindow();
     const now = this.clock.now();
     this.playhead = Math.max(this.playhead, now) + bytes / playBytesPerMs;
-    this.windowTimer?.();
-    this.windowTimer = this.clock.after(this.playhead + windowTailMs - now, () => {
-      this.windowTimer = undefined;
-      if (this.window) this.endWindow();
-    });
+    this.closeAt(this.playhead + windowTailMs);
   }
 
   private openWindow(): void {

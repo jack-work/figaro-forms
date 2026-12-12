@@ -298,7 +298,7 @@ export function attendHandsfree(o: HandsfreeOptions, ws: WebSocket, req: Incomin
   loop.stream(current.gen, 0);
   if (o.sayRegistry) {
     const l = loop;
-    unwatch = o.sayRegistry.register(session, id, { started: () => undefined, chunk: (_turn, bytes) => l.sayChunk(bytes), ended: () => undefined });
+    unwatch = o.sayRegistry.register(session, id, { started: () => undefined, chunk: (_turn, bytes) => l.sayChunk(bytes), ended: (_turn, why) => l.sayEnded(why) });
   }
 
   ws.on("message", (data, binary) => {

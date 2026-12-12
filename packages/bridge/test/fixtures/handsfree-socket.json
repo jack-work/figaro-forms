@@ -2405,6 +2405,96 @@
     "quas": [],
     "decides": 0
    }
+  },
+  {
+   "name": "a say cancelled with no quiet ends the window from the gateway's side: later words are decided and sent",
+   "form": {},
+   "decide": {
+    "p": 0.99
+   },
+   "speech": [
+    [
+     [],
+     [],
+     [],
+     [],
+     [],
+     [],
+     [],
+     [],
+     [],
+     [],
+     [],
+     [],
+     [],
+     [],
+     [],
+     [],
+     [],
+     [],
+     [],
+     [],
+     [],
+     [],
+     [],
+     [],
+     [],
+     [],
+     [],
+     [],
+     [],
+     [
+      {
+       "type": "final",
+       "text": "send it now, over and out.",
+       "offset_ms": 2900,
+       "duration_ms": 50
+      }
+     ]
+    ]
+   ],
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "say": 96000
+    },
+    {
+     "sayEnded": "cancel"
+    },
+    {
+     "sleep": 2100
+    },
+    {
+     "audio": 30
+    },
+    {
+     "audio": 6
+    },
+    {
+     "until": "sent"
+    },
+    {
+     "text": {
+      "type": "end"
+     }
+    }
+   ],
+   "expect": {
+    "types": null,
+    "frames": {
+     "sent": {
+      "msg": 1,
+      "text": "send it now, over and out."
+     }
+    },
+    "close": 1000,
+    "quas": [
+     "send it now, over and out."
+    ],
+    "decides": 1
+   }
   }
  ]
 }

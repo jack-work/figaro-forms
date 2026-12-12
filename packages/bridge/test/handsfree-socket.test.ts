@@ -19,7 +19,8 @@ type Step =
   | { restoreUser: true }
   | { speechClosed: "allButLast" }
   | { endAndClose: true }
-  | { say: number };
+  | { say: number }
+  | { sayEnded: "end" | "cancel" | "error" | "left" };
 
 interface Gateway {
   readonly secret: string;
@@ -172,6 +173,8 @@ async function run(row: Row) {
     else if ("text" in step) c.ws.send(JSON.stringify(step.text));
     else if ("say" in step) {
       for (const w of sayRegistry.watchers("-", g.aria)) w.chunk(1, step.say, Date.now());
+    } else if ("sayEnded" in step) {
+      for (const w of sayRegistry.watchers("-", g.aria)) w.ended(1, step.sayEnded);
     } else if ("endAndClose" in step) {
       c.ws.send(JSON.stringify({ type: "end" }));
       c.ws.close(1000);
