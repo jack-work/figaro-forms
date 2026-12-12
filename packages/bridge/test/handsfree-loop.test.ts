@@ -142,7 +142,7 @@ describe("hands-free decide loop (fixtures/handsfree-loop.json)", () => {
     expect(got.failure).toEqual(row.expect.failure);
     expect(got.remainder).toBe(row.expect.remainder);
     expect(got.unusedDecides).toBe(0);
-    expect(got.maxInFlight).toBeLessThanOrEqual(got.overlap ? 2 : 1);
+    expect(got.maxInFlight).toBeLessThanOrEqual(1);
     if (row.expect.maxInFlight !== undefined) expect(got.maxInFlight).toBe(row.expect.maxInFlight);
     if (row.expect.abandoned !== undefined) expect(got.logs.filter((l) => l.line.startsWith("handsfree: decide abandoned")).map((l) => l.at)).toEqual(row.expect.abandoned);
     const gap = got.gap;

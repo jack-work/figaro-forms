@@ -60,9 +60,9 @@ Usage: figaro-gateway --upstream-url URL --speech-socket PATH --admin USER --sto
                         user, so the daemon must grant it decide:outfit:NAME
   --handsfree-threshold P  send once the decide model gives "complete" at least P (default 0.9)
   --handsfree-gap-ms N  pause between one decide answer and the next call (default 100)
-  --handsfree-decide-deadline-ms N  a decide call not answered in N ms is abandoned and the words
-                        are asked again at once (default 500; 0 waits for every answer). Never more
-                        than two calls in flight; 5 misses in a row end the session
+  --handsfree-decide-deadline-ms N  a decide call not answered in N ms is abandoned: one call at a
+                        time, so the next check waits for it, and its answer counts only on a
+                        byte-identical transcript (default 500; 0 off); 5 misses in a row end it
   --handsfree-send-deadline  also send the deadline to the daemon as figaro.decide deadline_ms,
                         so it cuts the provider call (needs a figaro that knows the field)
   --handsfree-stop TEXT the stop rule for a figaro whose form has no system.handsfree.stop

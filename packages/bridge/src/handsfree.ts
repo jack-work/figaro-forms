@@ -27,7 +27,7 @@ export interface LoopKnobs {
 
 export const defaultKnobs: LoopKnobs = { threshold: 0.9, gapMs: 100, failLimit: 5, maxChars: 40_000, deadlineMs: 500 };
 
-const maxCalls = 2;
+const maxCalls = 1;
 
 interface Check {
   readonly text: string;
@@ -328,7 +328,8 @@ export class DecideLoop {
 
   private answered(c: Check, p: number): void {
     this.calls--;
-    if (c.stale) return this.poke();
+    if (c.stale && !this.waitedOutStillHolds(c)) return this.poke();
+    c.stale = false;
     this.settle(c);
     this.missed = 0;
     if (this.frozen) return;
@@ -339,6 +340,10 @@ export class DecideLoop {
     const now = this.transcript.text();
     if (p >= this.knobs.threshold && words(now) === c.said) return this.send(now);
     this.poke();
+  }
+
+  private waitedOutStillHolds(c: Check): boolean {
+    return !c.done && !this.frozen && !this.sending && !this.live && c.msg === this.msg && c.rule === this.stop.text && this.transcript.text() === c.text;
   }
 
   private failedCall(c: Check, e: unknown): void {

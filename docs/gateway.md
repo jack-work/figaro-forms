@@ -184,13 +184,15 @@ current partial) change, the gateway calls `figaro.decide` with the whole pendin
 transcript as `context`, the question built from the stop rule, and `outfit` set to
 `--handsfree-outfit`. One check at a time: the next check starts `--handsfree-gap-ms`
 after the last answer, and only on words that changed (case and punctuation do not
-count). A check not answered within `--handsfree-decide-deadline-ms` (500) is abandoned:
-its answer, even a yes, counts for nothing, and the words are asked again at once. The
-abandoned call still runs in the daemon (and is billed) unless `--handsfree-send-deadline`
-passes the deadline to `figaro.decide` as `deadline_ms`, which needs a figaro that knows
-the field. Never more than two calls in flight: a check waits for a slot while an
-abandoned call and a second one are both still running. Five misses in a row end the
-session with `decide`; an answer resets the count. 0 turns the deadline off. An answer at or over `--handsfree-threshold` for words that have not changed
+count). Never more than one decide call in flight. A check not answered within
+`--handsfree-decide-deadline-ms` (500) is abandoned, but the next check still waits for
+that call to return. Its answer then counts only if the pending transcript is
+byte-identical to the one it was asked on (same session, same message, no send or clear
+since); otherwise it counts for nothing, even a yes, and the words are asked again at
+once. With `--handsfree-send-deadline` the deadline also goes to `figaro.decide` as
+`deadline_ms` (a figaro that knows the field cuts the provider call there), so the wait
+ends at the deadline. Five misses in a row end the session with `decide`; an answer
+resets the count. 0 turns the deadline off. An answer at or over `--handsfree-threshold` for words that have not changed
 since the call sends them with `figaro.qua` as the user, and only while the user's
 upstream connection is open (otherwise the session fails at once with `send` and the
 words are kept; a hand-off is never queued for later). If words were added meanwhile

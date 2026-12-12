@@ -1866,356 +1866,6 @@
    }
   },
   {
-   "name": "a check past the 500 ms deadline is abandoned, the same words are asked at once, and its late yes never counts",
-   "knobs": {
-    "deadlineMs": 500
-   },
-   "decide": [
-    {
-     "ms": 2000,
-     "p": 0.99
-    },
-    {
-     "ms": 200,
-     "p": 0.97
-    }
-   ],
-   "events": [
-    {
-     "at": 0,
-     "speech": {
-      "type": "partial",
-      "text": "status report over and out",
-      "offset_ms": 0
-     }
-    }
-   ],
-   "until": 3000,
-   "expect": {
-    "frames": [
-     {
-      "at": 0,
-      "type": "partial",
-      "msg": 1,
-      "text": "status report over and out"
-     },
-     {
-      "at": 700,
-      "type": "check",
-      "msg": 1,
-      "p": 0.97,
-      "ms": 200
-     },
-     {
-      "at": 700,
-      "type": "sent",
-      "msg": 1,
-      "text": "status report over and out"
-     }
-    ],
-    "decides": [
-     {
-      "at": 0,
-      "context": "status report over and out"
-     },
-     {
-      "at": 500,
-      "context": "status report over and out"
-     }
-    ],
-    "sends": [
-     {
-      "at": 700,
-      "text": "status report over and out"
-     }
-    ],
-    "failure": null,
-    "remainder": "",
-    "maxInFlight": 2,
-    "abandoned": [
-     500
-    ]
-   }
-  },
-  {
-   "name": "after an abandoned check the next answer still takes the gap before new words are asked",
-   "knobs": {
-    "deadlineMs": 500
-   },
-   "decide": [
-    {
-     "ms": 3000,
-     "p": 0.1
-    },
-    {
-     "ms": 300,
-     "p": 0.1
-    },
-    {
-     "ms": 200,
-     "p": 0.97
-    }
-   ],
-   "events": [
-    {
-     "at": 0,
-     "speech": {
-      "type": "partial",
-      "text": "ship it over",
-      "offset_ms": 0
-     }
-    },
-    {
-     "at": 600,
-     "speech": {
-      "type": "partial",
-      "text": "ship it over and out",
-      "offset_ms": 0
-     }
-    }
-   ],
-   "until": 4000,
-   "expect": {
-    "frames": [
-     {
-      "at": 0,
-      "type": "partial",
-      "msg": 1,
-      "text": "ship it over"
-     },
-     {
-      "at": 600,
-      "type": "partial",
-      "msg": 1,
-      "text": "ship it over and out"
-     },
-     {
-      "at": 800,
-      "type": "check",
-      "msg": 1,
-      "p": 0.1,
-      "ms": 300
-     },
-     {
-      "at": 1100,
-      "type": "check",
-      "msg": 1,
-      "p": 0.97,
-      "ms": 200
-     },
-     {
-      "at": 1100,
-      "type": "sent",
-      "msg": 1,
-      "text": "ship it over and out"
-     }
-    ],
-    "decides": [
-     {
-      "at": 0,
-      "context": "ship it over"
-     },
-     {
-      "at": 500,
-      "context": "ship it over"
-     },
-     {
-      "at": 900,
-      "context": "ship it over and out"
-     }
-    ],
-    "sends": [
-     {
-      "at": 1100,
-      "text": "ship it over and out"
-     }
-    ],
-    "failure": null,
-    "remainder": "",
-    "maxInFlight": 2,
-    "abandoned": [
-     500
-    ]
-   }
-  },
-  {
-   "name": "never more than two calls: an abandoned call still running and a second past its deadline hold the third",
-   "knobs": {
-    "deadlineMs": 500
-   },
-   "decide": [
-    {
-     "ms": 3000,
-     "p": 0.1
-    },
-    {
-     "ms": 3000,
-     "p": 0.99
-    },
-    {
-     "ms": 200,
-     "p": 0.1
-    }
-   ],
-   "events": [
-    {
-     "at": 0,
-     "speech": {
-      "type": "partial",
-      "text": "first words",
-      "offset_ms": 0
-     }
-    }
-   ],
-   "until": 5000,
-   "expect": {
-    "frames": [
-     {
-      "at": 0,
-      "type": "partial",
-      "msg": 1,
-      "text": "first words"
-     },
-     {
-      "at": 3200,
-      "type": "check",
-      "msg": 1,
-      "p": 0.1,
-      "ms": 200
-     }
-    ],
-    "decides": [
-     {
-      "at": 0,
-      "context": "first words"
-     },
-     {
-      "at": 500,
-      "context": "first words"
-     },
-     {
-      "at": 3000,
-      "context": "first words"
-     }
-    ],
-    "sends": [],
-    "failure": null,
-    "remainder": "first words",
-    "maxInFlight": 2,
-    "abandoned": [
-     500,
-     1000
-    ]
-   }
-  },
-  {
-   "name": "misses in a row up to the fail limit end the session with decide, and an answer in between resets the count",
-   "knobs": {
-    "deadlineMs": 500,
-    "failLimit": 3
-   },
-   "decide": [
-    {
-     "ms": 3000,
-     "p": 0.1
-    },
-    {
-     "ms": 100,
-     "p": 0.1
-    },
-    {
-     "ms": 3000,
-     "p": 0.1
-    },
-    {
-     "ms": 3000,
-     "p": 0.1
-    },
-    {
-     "ms": 3000,
-     "p": 0.1
-    }
-   ],
-   "events": [
-    {
-     "at": 0,
-     "speech": {
-      "type": "partial",
-      "text": "hello there",
-      "offset_ms": 0
-     }
-    },
-    {
-     "at": 1000,
-     "speech": {
-      "type": "partial",
-      "text": "hello there again",
-      "offset_ms": 0
-     }
-    }
-   ],
-   "until": 9000,
-   "expect": {
-    "frames": [
-     {
-      "at": 0,
-      "type": "partial",
-      "msg": 1,
-      "text": "hello there"
-     },
-     {
-      "at": 600,
-      "type": "check",
-      "msg": 1,
-      "p": 0.1,
-      "ms": 100
-     },
-     {
-      "at": 1000,
-      "type": "partial",
-      "msg": 1,
-      "text": "hello there again"
-     }
-    ],
-    "decides": [
-     {
-      "at": 0,
-      "context": "hello there"
-     },
-     {
-      "at": 500,
-      "context": "hello there"
-     },
-     {
-      "at": 1000,
-      "context": "hello there again"
-     },
-     {
-      "at": 3000,
-      "context": "hello there again"
-     },
-     {
-      "at": 4000,
-      "context": "hello there again"
-     }
-    ],
-    "sends": [],
-    "failure": {
-     "at": 4500,
-     "code": "decide",
-     "kept": "hello there again"
-    },
-    "remainder": "hello there again",
-    "maxInFlight": 2,
-    "abandoned": [
-     500,
-     1500,
-     3500,
-     4500
-    ]
-   }
-  },
-  {
    "name": "with the deadline on, an in-time answer starts the next check at answer plus gap, not later",
    "knobs": {
     "deadlineMs": 500
@@ -2293,6 +1943,384 @@
     "remainder": "first words and more",
     "maxInFlight": 1,
     "abandoned": []
+   }
+  },
+  {
+   "name": "a call past the 500 ms deadline is waited out, and its answer counts when the transcript is byte-identical: it sends at the threshold",
+   "knobs": {
+    "deadlineMs": 500
+   },
+   "decide": [
+    {
+     "ms": 2000,
+     "p": 0.97
+    }
+   ],
+   "events": [
+    {
+     "at": 0,
+     "speech": {
+      "type": "partial",
+      "text": "status report over and out",
+      "offset_ms": 0
+     }
+    }
+   ],
+   "until": 3000,
+   "expect": {
+    "frames": [
+     {
+      "at": 0,
+      "type": "partial",
+      "msg": 1,
+      "text": "status report over and out"
+     },
+     {
+      "at": 2000,
+      "type": "check",
+      "msg": 1,
+      "p": 0.97,
+      "ms": 2000
+     },
+     {
+      "at": 2000,
+      "type": "sent",
+      "msg": 1,
+      "text": "status report over and out"
+     }
+    ],
+    "decides": [
+     {
+      "at": 0,
+      "context": "status report over and out"
+     }
+    ],
+    "sends": [
+     {
+      "at": 2000,
+      "text": "status report over and out"
+     }
+    ],
+    "failure": null,
+    "remainder": "",
+    "maxInFlight": 1,
+    "abandoned": [
+     500
+    ]
+   }
+  },
+  {
+   "name": "never two calls in flight after an abandon; words changed by one word make the late yes count for nothing, and they are asked again at once",
+   "knobs": {
+    "deadlineMs": 500
+   },
+   "decide": [
+    {
+     "ms": 2000,
+     "p": 0.99
+    },
+    {
+     "ms": 200,
+     "p": 0.1
+    }
+   ],
+   "events": [
+    {
+     "at": 0,
+     "speech": {
+      "type": "partial",
+      "text": "ship it now",
+      "offset_ms": 0
+     }
+    },
+    {
+     "at": 700,
+     "speech": {
+      "type": "partial",
+      "text": "ship it now over",
+      "offset_ms": 0
+     }
+    }
+   ],
+   "until": 4000,
+   "expect": {
+    "frames": [
+     {
+      "at": 0,
+      "type": "partial",
+      "msg": 1,
+      "text": "ship it now"
+     },
+     {
+      "at": 700,
+      "type": "partial",
+      "msg": 1,
+      "text": "ship it now over"
+     },
+     {
+      "at": 2200,
+      "type": "check",
+      "msg": 1,
+      "p": 0.1,
+      "ms": 200
+     }
+    ],
+    "decides": [
+     {
+      "at": 0,
+      "context": "ship it now"
+     },
+     {
+      "at": 2000,
+      "context": "ship it now over"
+     }
+    ],
+    "sends": [],
+    "failure": null,
+    "remainder": "ship it now over",
+    "maxInFlight": 1,
+    "abandoned": [
+     500
+    ]
+   }
+  },
+  {
+   "name": "a punctuation-only change is not byte-identical: the late answer is discarded and the settled text asked again",
+   "knobs": {
+    "deadlineMs": 500
+   },
+   "decide": [
+    {
+     "ms": 2000,
+     "p": 0.97
+    },
+    {
+     "ms": 200,
+     "p": 0.97
+    }
+   ],
+   "events": [
+    {
+     "at": 0,
+     "speech": {
+      "type": "partial",
+      "text": "ship it over and out",
+      "offset_ms": 0
+     }
+    },
+    {
+     "at": 900,
+     "speech": {
+      "type": "final",
+      "text": "Ship it, over and out.",
+      "offset_ms": 0
+     }
+    }
+   ],
+   "until": 4000,
+   "expect": {
+    "frames": [
+     {
+      "at": 0,
+      "type": "partial",
+      "msg": 1,
+      "text": "ship it over and out"
+     },
+     {
+      "at": 900,
+      "type": "partial",
+      "msg": 1,
+      "text": "Ship it, over and out."
+     },
+     {
+      "at": 2200,
+      "type": "check",
+      "msg": 1,
+      "p": 0.97,
+      "ms": 200
+     },
+     {
+      "at": 2200,
+      "type": "sent",
+      "msg": 1,
+      "text": "Ship it, over and out."
+     }
+    ],
+    "decides": [
+     {
+      "at": 0,
+      "context": "ship it over and out"
+     },
+     {
+      "at": 2000,
+      "context": "Ship it, over and out."
+     }
+    ],
+    "sends": [
+     {
+      "at": 2200,
+      "text": "Ship it, over and out."
+     }
+    ],
+    "failure": null,
+    "remainder": "",
+    "maxInFlight": 1,
+    "abandoned": [
+     500
+    ]
+   }
+  },
+  {
+   "name": "a clear in between discards the late answer even when the same words are heard again",
+   "knobs": {
+    "deadlineMs": 500
+   },
+   "decide": [
+    {
+     "ms": 2000,
+     "p": 0.99
+    },
+    {
+     "ms": 200,
+     "p": 0.1
+    }
+   ],
+   "events": [
+    {
+     "at": 0,
+     "speech": {
+      "type": "partial",
+      "text": "scratch this over and out",
+      "offset_ms": 0
+     }
+    },
+    {
+     "at": 700,
+     "clear": true
+    },
+    {
+     "at": 1200,
+     "speech": {
+      "type": "partial",
+      "text": "scratch this over and out",
+      "offset_ms": 5000
+     }
+    }
+   ],
+   "until": 4000,
+   "expect": {
+    "frames": [
+     {
+      "at": 0,
+      "type": "partial",
+      "msg": 1,
+      "text": "scratch this over and out"
+     },
+     {
+      "at": 1200,
+      "type": "partial",
+      "msg": 2,
+      "text": "scratch this over and out"
+     },
+     {
+      "at": 2200,
+      "type": "check",
+      "msg": 2,
+      "p": 0.1,
+      "ms": 200
+     }
+    ],
+    "decides": [
+     {
+      "at": 0,
+      "context": "scratch this over and out"
+     },
+     {
+      "at": 2000,
+      "context": "scratch this over and out"
+     }
+    ],
+    "sends": [],
+    "failure": null,
+    "remainder": "scratch this over and out",
+    "maxInFlight": 1,
+    "abandoned": [
+     500
+    ]
+   }
+  },
+  {
+   "name": "misses in a row up to the fail limit end the session with decide",
+   "knobs": {
+    "deadlineMs": 500,
+    "failLimit": 2
+   },
+   "decide": [
+    {
+     "ms": 3000,
+     "p": 0.1
+    },
+    {
+     "ms": 3000,
+     "p": 0.1
+    }
+   ],
+   "events": [
+    {
+     "at": 0,
+     "speech": {
+      "type": "partial",
+      "text": "first words",
+      "offset_ms": 0
+     }
+    },
+    {
+     "at": 700,
+     "speech": {
+      "type": "partial",
+      "text": "first words and more",
+      "offset_ms": 0
+     }
+    }
+   ],
+   "until": 9000,
+   "expect": {
+    "frames": [
+     {
+      "at": 0,
+      "type": "partial",
+      "msg": 1,
+      "text": "first words"
+     },
+     {
+      "at": 700,
+      "type": "partial",
+      "msg": 1,
+      "text": "first words and more"
+     }
+    ],
+    "decides": [
+     {
+      "at": 0,
+      "context": "first words"
+     },
+     {
+      "at": 3000,
+      "context": "first words and more"
+     }
+    ],
+    "sends": [],
+    "failure": {
+     "at": 3500,
+     "code": "decide",
+     "kept": "first words and more"
+    },
+    "remainder": "first words and more",
+    "maxInFlight": 1,
+    "abandoned": [
+     500,
+     3500
+    ]
    }
   }
  ]
