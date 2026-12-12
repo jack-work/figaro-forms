@@ -6,21 +6,85 @@
       "defends": "ready says follow say, a say on a running turn reaches the watcher of the same session, and the log carries follow=say and only 8 hex",
       "query": "?follow=say&session=sess-alpha-01",
       "watch": "sess-alpha-01",
-      "expect": { "ready": { "type": "ready", "aria": "0123456789abcdef0123456789abcdef", "store": "gluck", "follow": "say" }, "watcher": ["started 1", "chunk 1", "ended 1 end"], "frames": ["ready", "audio.start", "chunks", "audio.end"], "logHas": ["follow=say"], "logLacks": ["0123456789abcdef0123456789abcdef"] }
+      "expect": {
+        "ready": {
+          "type": "ready",
+          "aria": "0123456789abcdef0123456789abcdef",
+          "store": "gluck",
+          "follow": "say"
+        },
+        "watcher": [
+          "started 1",
+          "chunk 1",
+          "ended 1 end"
+        ],
+        "frames": [
+          "ready",
+          "audio.start",
+          "chunks",
+          "audio.end"
+        ],
+        "logHas": [
+          "follow=say"
+        ],
+        "logLacks": [
+          "0123456789abcdef0123456789abcdef"
+        ],
+        "ttsChars": 18
+      }
     },
     {
       "name": "other session",
       "defends": "a watcher of another figchat session sees nothing of this socket's say",
       "query": "?follow=say&session=sess-alpha-01",
       "watch": "sess-beta-02",
-      "expect": { "watcher": [], "frames": ["ready", "audio.start", "chunks", "audio.end"] }
+      "expect": {
+        "watcher": [],
+        "frames": [
+          "ready",
+          "audio.start",
+          "chunks",
+          "audio.end"
+        ]
+      }
     },
     {
       "name": "plain",
       "defends": "a plain /audio socket keeps the old ready and the old follow mode",
       "query": "",
       "watch": "sess-alpha-01",
-      "expect": { "ready": { "type": "ready", "aria": "0123456789abcdef0123456789abcdef", "store": "gluck" }, "frames": ["ready", "audio.start", "chunks", "audio.end"], "watcher": [] }
+      "expect": {
+        "ready": {
+          "type": "ready",
+          "aria": "0123456789abcdef0123456789abcdef",
+          "store": "gluck"
+        },
+        "frames": [
+          "ready",
+          "audio.start",
+          "chunks",
+          "audio.end"
+        ],
+        "watcher": [],
+        "ttsChars": 18
+      }
+    },
+    {
+      "name": "daily cap",
+      "defends": "the gateway's daily tts-chars counter refuses a say past --say-daily-chars with error budget, and counts nothing it refused",
+      "query": "?follow=say&session=sess-alpha-01",
+      "watch": "sess-alpha-01",
+      "dailyChars": 10,
+      "expect": {
+        "frames": [
+          "ready",
+          "error"
+        ],
+        "watcher": [
+          "ended 1 error"
+        ],
+        "ttsChars": 0
+      }
     }
   ]
 }

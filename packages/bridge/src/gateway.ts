@@ -53,7 +53,7 @@ export interface GatewayOptions {
 
 export interface GatewaySay extends Partial<SayLimits> {
   readonly sessionChars?: number;
-  readonly daily?: Budget;
+  readonly dailyChars?: number;
 }
 
 export type GatewayHandsfree = Omit<HandsfreeOptions, "socket" | "store" | "figaro" | "log"> & {
@@ -149,11 +149,15 @@ export async function startGateway(o: GatewayOptions): Promise<Gateway> {
     else seenSessions[path].add(session);
   };
   const sayRegistry = o.sayRegistry ?? new SayRegistry();
+  const sayDaily = o.say?.dailyChars ?? 200_000;
+  const dailyCounters =
+    o.dailyCounters ?? (o.handsfree || sayDaily > 0 ? new DailyCounters({ ...(process.env.STATE_DIRECTORY ? { path: joinPath(process.env.STATE_DIRECTORY, "handsfree-counters.json") } : {}), log }) : undefined);
+  const ttsChars: Budget | undefined = dailyCounters && sayDaily > 0 ? { take: (amount) => dailyCounters.take([{ name: "tts-chars", amount, limit: sayDaily }]) } : undefined;
   const hub = new AudioHub({
     log,
     registry: sayRegistry,
     sayLimits: { ...(o.say?.maxChars !== undefined ? { maxChars: o.say.maxChars } : {}), ...(o.say?.runIdleMs !== undefined ? { runIdleMs: o.say.runIdleMs } : {}) },
-    ...(o.say?.daily ? { daily: o.say.daily } : {}),
+    ...(ttsChars ? { daily: ttsChars } : {}),
     tracer,
     ...(o.metrics ? { metrics: o.metrics } : {}),
     ...(o.audioLeaveGraceMs !== undefined ? { leaveGraceMs: o.audioLeaveGraceMs } : {}),
@@ -217,8 +221,6 @@ export async function startGateway(o: GatewayOptions): Promise<Gateway> {
       }
     },
   };
-  const dailyCounters =
-    o.dailyCounters ?? (hf ? new DailyCounters({ ...(process.env.STATE_DIRECTORY ? { path: joinPath(process.env.STATE_DIRECTORY, "handsfree-counters.json") } : {}), log }) : undefined);
   const handsfreeSlot = (): (() => void) | undefined => {
     if (handsfreeOpen >= (hf?.maxSessions ?? 2)) return undefined;
     handsfreeOpen++;

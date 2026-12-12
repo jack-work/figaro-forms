@@ -14,6 +14,7 @@ import { startFakeSpeech, type FakeSpeech } from "./fake-speech.js";
 import searchFixture from "./fixtures/search.json" with { type: "json" };
 import sayGateway from "./fixtures/say-gateway.json" with { type: "json" };
 import { SayRegistry } from "../src/say-window.js";
+import { DailyCounters } from "../src/daily-counters.js";
 
 const id = "0123456789abcdef0123456789abcdef";
 const secret = "s".repeat(40);
@@ -643,7 +644,9 @@ describe("/audio?follow=say (fixture rows)", () => {
         }),
       );
       const lines: string[] = [];
-      const { fake, port } = await rig(undefined, { sayRegistry, log: (l) => lines.push(l) });
+      const dailyCounters = new DailyCounters();
+      const say = "dailyChars" in row ? { dailyChars: row.dailyChars as number } : {};
+      const { fake, port } = await rig(undefined, { sayRegistry, dailyCounters, say, log: (l) => lines.push(l) });
       const ws = await open(`ws://127.0.0.1:${port}/audio/${id}${row.query}`);
       const got = collect(ws);
       await until("ready", () => ofType(got, "ready").length === 1);
@@ -653,7 +656,7 @@ describe("/audio?follow=say (fixture rows)", () => {
       fake.update(id, 1, [prose(0, "Linked reply. Rest")]);
       fake.seal(id, 1);
       fake.done(id);
-      await until("end", () => ofType(got, "audio.end").length === 1);
+      await until("end", () => ofType(got, "audio.end").length === 1 || ofType(got, "error").length === 1);
       const shape: string[] = [];
       for (const f of got) {
         const t = Buffer.isBuffer(f) || f.type === "audio.chunk" ? "chunks" : String(f.type);
@@ -664,6 +667,7 @@ describe("/audio?follow=say (fixture rows)", () => {
       expect(watched).toEqual(row.expect.watcher);
       for (const h of ("logHas" in row.expect ? row.expect.logHas : []) as string[]) expect(lines.some((l) => l.includes(h))).toBe(true);
       for (const l of ("logLacks" in row.expect ? row.expect.logLacks : []) as string[]) expect(lines.filter((x) => x.includes(l))).toEqual([]);
+      if ("ttsChars" in row.expect) expect(dailyCounters.used("tts-chars")).toBe(row.expect.ttsChars);
     });
   }
 });

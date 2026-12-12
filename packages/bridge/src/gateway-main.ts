@@ -71,6 +71,8 @@ Usage: figaro-gateway --upstream-url URL --speech-socket PATH --admin USER --sto
   --say-max-chars N     characters one say may send to speech; past them it stops at a
                         sentence end and says the rest is on screen (default 3000; 0 off)
   --say-session-chars N characters one /audio socket may send to speech (default 50000; 0 off)
+  --say-daily-chars N   characters the gateway may send to speech in a day, kept with the
+                        hands-free daily counters (default 200000; 0 off)
   --say-run-idle-ms N   a live say ends its speech session after N ms without new prose,
                         and the next prose opens another (default 20000)
   --otlp-endpoint URL   post spans to URL/v1/traces and figchat.gateway.* metrics to URL/v1/metrics
@@ -104,6 +106,7 @@ const { values } = parseArgs({
     "no-handsfree": { type: "boolean" },
     "say-max-chars": { type: "string" },
     "say-session-chars": { type: "string" },
+    "say-daily-chars": { type: "string" },
     "say-run-idle-ms": { type: "string" },
     "fault-socket": { type: "string" },
     "speech-socket": { type: "string" },
@@ -181,13 +184,14 @@ try {
     return v;
   };
   const deadlineMs = msFlag("handsfree-decide-deadline-ms", 500);
-  const count = (name: "say-max-chars" | "say-session-chars", fallback: number): number => {
+  const count = (name: "say-max-chars" | "say-session-chars" | "say-daily-chars", fallback: number): number => {
     const v = Number(values[name] ?? String(fallback));
     if (!(Number.isInteger(v) && v >= 0 && v <= 10_000_000)) throw new Error(`--${name} must be a whole number from 0 to 10000000`);
     return v;
   };
   const sayMaxChars = count("say-max-chars", 3000);
   const saySessionChars = count("say-session-chars", 50_000);
+  const sayDailyChars = count("say-daily-chars", 200_000);
   const runIdleMs = msFlag("say-run-idle-ms", 20_000);
   const credentials = gatewayCredentials(() => (minter ? bearer(() => (minter as ClientCredentials).token()) : token ? bearer(token) : undefined), { onBehalfOf: values["on-behalf-of"] === true });
   const exporter = values["otlp-endpoint"] ? otlpExporter({ endpoint: values["otlp-endpoint"], service: "figaro-gateway", log: (line) => process.stderr.write(`figaro-gateway: ${line}\n`) }) : undefined;
@@ -216,7 +220,7 @@ try {
     speechSocket: values["speech-socket"],
     store: values.store,
     dictations,
-    say: { maxChars: sayMaxChars > 0 ? sayMaxChars : Number.MAX_SAFE_INTEGER, sessionChars: saySessionChars, runIdleMs },
+    say: { maxChars: sayMaxChars > 0 ? sayMaxChars : Number.MAX_SAFE_INTEGER, sessionChars: saySessionChars, dailyChars: sayDailyChars, runIdleMs },
     ...stt({ socket: values["speech-socket"], store: values.store, dictations, log: (line) => process.stderr.write(`figaro-gateway: ${line}\n`), ...(faults ? { gate: () => (faults as Faults).speechGate() } : {}) }),
     ...(values.origin ? { origins: values.origin } : {}),
     ...(values["no-handsfree"]

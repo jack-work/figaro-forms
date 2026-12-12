@@ -360,10 +360,11 @@ Client to server:
 
 Limits on every say and the live follow, counted as characters written to speech:
 `--say-max-chars` per say (default 3000; past it the cut above),
-`--say-session-chars` per `/audio` socket (default 50000). Past a budget the say
-or turn ends with `error budget`. A say on a plain socket goes through the same
-path and the same cap. A daily total per gateway is not active yet: it comes with
-the gateway's shared daily counters, and no flag sets one until then.
+`--say-session-chars` per `/audio` socket (default 50000) and `--say-daily-chars`
+per gateway per day (default 200000), counted as `tts-chars` in the gateway's daily
+counters (persisted under `$STATE_DIRECTORY` when systemd sets one). Past a budget
+the say or turn ends with `error budget`. A say on a plain socket goes through the
+same path and the same caps.
 
 Prose is fed to speech from the first sentence (a terminator followed by space, a
 newline, or 160 characters), not when a node closes. Thinking, tools, steering
