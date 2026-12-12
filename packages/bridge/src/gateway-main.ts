@@ -68,6 +68,8 @@ Usage: figaro-gateway --upstream-url URL --speech-socket PATH --admin USER --sto
   --handsfree-stop TEXT the stop rule for a figaro whose form has no system.handsfree.stop
                         (default: the speaker ends with the words over and out)
   --no-handsfree        answer /stt/handsfree with 404
+  --say-run-idle-ms N   a live say ends its speech session after N ms without new prose,
+                        and the next prose opens another (default 20000)
   --otlp-endpoint URL   post spans to URL/v1/traces and figchat.gateway.* metrics to URL/v1/metrics
                         as OTLP/HTTP JSON (e.g. http://127.0.0.1:4318);
                         without it the gateway makes no spans and passes traceparent through
@@ -97,6 +99,7 @@ const { values } = parseArgs({
     "handsfree-decide-deadline-ms": { type: "string" },
     "handsfree-send-deadline": { type: "boolean" },
     "no-handsfree": { type: "boolean" },
+    "say-run-idle-ms": { type: "string" },
     "fault-socket": { type: "string" },
     "speech-socket": { type: "string" },
     store: { type: "string" },
@@ -173,6 +176,7 @@ try {
     return v;
   };
   const deadlineMs = msFlag("handsfree-decide-deadline-ms", 500);
+  const runIdleMs = msFlag("say-run-idle-ms", 20_000);
   const credentials = gatewayCredentials(() => (minter ? bearer(() => (minter as ClientCredentials).token()) : token ? bearer(token) : undefined), { onBehalfOf: values["on-behalf-of"] === true });
   const exporter = values["otlp-endpoint"] ? otlpExporter({ endpoint: values["otlp-endpoint"], service: "figaro-gateway", log: (line) => process.stderr.write(`figaro-gateway: ${line}\n`) }) : undefined;
   const attachments = values["no-attach"] ? undefined : new AttachStore({ tools: systemTools() });
@@ -200,6 +204,7 @@ try {
     speechSocket: values["speech-socket"],
     store: values.store,
     dictations,
+    say: { runIdleMs },
     ...stt({ socket: values["speech-socket"], store: values.store, dictations, log: (line) => process.stderr.write(`figaro-gateway: ${line}\n`), ...(faults ? { gate: () => (faults as Faults).speechGate() } : {}) }),
     ...(values.origin ? { origins: values.origin } : {}),
     ...(values["no-handsfree"]

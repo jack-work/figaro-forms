@@ -1,0 +1,26 @@
+{
+  "about": "/audio?follow=say through the real gateway, design 2026/12/12/fig-handsfree-design.md 6.2 and 6.3. Ids, sessions and texts are invented. watch names the figchat session a hands-free watcher registers under; query is the /audio query string.",
+  "rows": [
+    {
+      "name": "follow=say, linked",
+      "defends": "ready says follow say, a say on a running turn reaches the watcher of the same session, and the log carries follow=say and only 8 hex",
+      "query": "?follow=say&session=sess-alpha-01",
+      "watch": "sess-alpha-01",
+      "expect": { "ready": { "type": "ready", "aria": "0123456789abcdef0123456789abcdef", "store": "gluck", "follow": "say" }, "watcher": ["started 1", "chunk 1", "ended 1 end"], "frames": ["ready", "audio.start", "chunks", "audio.end"], "logHas": ["follow=say"], "logLacks": ["0123456789abcdef0123456789abcdef"] }
+    },
+    {
+      "name": "other session",
+      "defends": "a watcher of another figchat session sees nothing of this socket's say",
+      "query": "?follow=say&session=sess-alpha-01",
+      "watch": "sess-beta-02",
+      "expect": { "watcher": [], "frames": ["ready", "audio.start", "chunks", "audio.end"] }
+    },
+    {
+      "name": "plain",
+      "defends": "a plain /audio socket keeps the old ready and the old follow mode",
+      "query": "",
+      "watch": "sess-alpha-01",
+      "expect": { "ready": { "type": "ready", "aria": "0123456789abcdef0123456789abcdef", "store": "gluck" }, "frames": ["ready", "audio.start", "chunks", "audio.end"], "watcher": [] }
+    }
+  ]
+}

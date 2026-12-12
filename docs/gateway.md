@@ -276,9 +276,18 @@ row)`, `handsfree: speech stream N retired after`, and one closing line (`ended`
 
 ## /audio frames
 
+`/audio/<aria>?follow=say` is the hands-free reader. On such a socket nothing is
+spoken unasked: the live follow below never speaks to it, and the gateway
+synthesizes nothing for it until it sends `say`. `ready` then carries
+`follow:"say"`. Its `say` also takes a turn that is still running (below), its
+`cancel` stops only its own say, and a hands-free socket of the same figchat
+session and aria watches its says (started, each chunk relayed, ended) to place
+its speaking window.
+
 Server to client, text (JSON):
 
-- `{type:"ready", aria, store}` once the follow is live. Finished turns are never
+- `{type:"ready", aria, store, follow?}` once the follow is live (`follow:"say"` on a
+  `?follow=say` socket). Finished turns are never
   spoken. A turn already running when the follow starts is spoken **from the join
   point on**: the text its open message holds at that moment counts as heard, and
   what arrives after it is spoken (a sentence cut in half by the join is spoken
@@ -334,6 +343,15 @@ Client to server:
   `open` (still running: live audio covers it), `silent` (no output prose), `busy`
   (a say is already running on this socket), `speech` (synthesis failed), `upstream`
   (the turn could not be read).
+- On a `?follow=say` socket, `say` on a running turn speaks what the turn holds and
+  then follows it live, sentence by sentence, until it seals (`audio.end`), is
+  interrupted (`audio.cancel why:"interrupt"`) or a newer turn opens (it ends).
+  `audio.start` then carries `live:true` and no `key`: a live say is not stored
+  under the turn's key. Each run of prose gets its own speech session: a non-prose
+  node (a tool call) or `--say-run-idle-ms` without new prose ends the run, and the
+  next prose opens the next one, so a long tool run never holds a speech session
+  open. The client still sees one `audio.start`, contiguous offsets and one
+  `audio.end`. A running turn that ends without prose answers `silent`.
 
 Prose is fed to speech from the first sentence (a terminator followed by space, a
 newline, or 160 characters), not when a node closes. Thinking, tools, steering
@@ -344,12 +362,15 @@ other end finishes it. Markdown stripping is the speech service's.
 ## Log
 
 Each `/audio` connection writes to stderr (the journal), never a token or query
-string: `audio: connect aria= user=` (and `store=` when the client named one); `aria=` is
-the first 8 hex of the aria id, and no line carries the full id or the turn key,
+string: `audio: connect aria= user=` (and `store=` when the client named one, `follow=say` on
+a say-only socket); `aria=` is the first 8 hex of the aria id, and no line carries
+the full id or the turn key,
 `audio: dialing the upstream`, `audio: follow ready` or `audio: follow failed code=
 text=` with the refusal verbatim, `turn seen`, `tts open`, `tts done` / `tts error`
 / `turn cancelled` with chunk and byte counts (a say logs `say seen`, `say aria= turn=
-chunks= bytes=`, `say stored`, `say refused ... code=`, `say failed code=speech`), and `audio: closed code= reason=
+chunks= bytes=`, `say stored`, `say refused ... code=`, `say failed code=speech`; a
+follow=say say logs `say seen ... live`, `tts open ... run=`, `say done
+runs= chars= bytes=`, `say cancelled why=` and `say failed code=`), and `audio: closed code= reason=
 json= binary=` with the frame counts sent.
 
 Each `/rpc` socket logs one line per call it passes to the upstream, `upstream: call

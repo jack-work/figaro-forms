@@ -20,6 +20,7 @@ import { SendUnknown, cutIds, type HandsfreeFigaro } from "./handsfree.js";
 import { SayRegistry } from "./say-window.js";
 import { DailyCounters } from "./daily-counters.js";
 import { join as joinPath } from "node:path";
+import type { SayLimits } from "./say.js";
 
 export type GatewayListen = { readonly path: string; readonly mode?: number } | { readonly port: number; readonly host?: string };
 
@@ -47,7 +48,10 @@ export interface GatewayOptions {
   readonly handsfree?: GatewayHandsfree;
   readonly sayRegistry?: SayRegistry;
   readonly dailyCounters?: DailyCounters;
+  readonly say?: GatewaySay;
 }
+
+export type GatewaySay = Partial<SayLimits>;
 
 export type GatewayHandsfree = Omit<HandsfreeOptions, "socket" | "store" | "figaro" | "log"> & {
   readonly outfit: string;
@@ -141,8 +145,11 @@ export async function startGateway(o: GatewayOptions): Promise<Gateway> {
     if (seenSessions[path].has(session)) metrics.count("figchat.gateway.reconnects", { "figchat.session": session, kind: path });
     else seenSessions[path].add(session);
   };
+  const sayRegistry = o.sayRegistry ?? new SayRegistry();
   const hub = new AudioHub({
     log,
+    registry: sayRegistry,
+    sayLimits: { ...(o.say?.runIdleMs !== undefined ? { runIdleMs: o.say.runIdleMs } : {}) },
     tracer,
     ...(o.metrics ? { metrics: o.metrics } : {}),
     ...(o.audioLeaveGraceMs !== undefined ? { leaveGraceMs: o.audioLeaveGraceMs } : {}),
@@ -206,7 +213,6 @@ export async function startGateway(o: GatewayOptions): Promise<Gateway> {
       }
     },
   };
-  const sayRegistry = o.sayRegistry ?? new SayRegistry();
   const dailyCounters =
     o.dailyCounters ?? (hf ? new DailyCounters({ ...(process.env.STATE_DIRECTORY ? { path: joinPath(process.env.STATE_DIRECTORY, "handsfree-counters.json") } : {}), log }) : undefined);
   const handsfreeSlot = (): (() => void) | undefined => {
@@ -304,6 +310,7 @@ export async function startGateway(o: GatewayOptions): Promise<Gateway> {
     }
     const session = sessionOf(req, true);
     const target = /^\/audio\/(?:([^/]+)\/)?([^/]+)$/.exec(path);
+    const sayOnly = new URL(req.url ?? "/", "http://gateway").searchParams.get("follow") === "say";
     const audio = target?.[2];
     const asked = target?.[1];
     let take: ReturnType<GatewaySocket>;
@@ -319,7 +326,7 @@ export async function startGateway(o: GatewayOptions): Promise<Gateway> {
         track(ws);
         o.faults?.page(ws, { session, audio: true });
         reconnect("audio", session);
-        void attend(ws, audio, asked, String(req.headers["remote-user"]), session);
+        void attend(ws, audio, asked, String(req.headers["remote-user"]), session, sayOnly);
       });
     } else if (path === "/stt/handsfree" && hf && handsfreeFigaro && o.speechSocket) {
       const figaro = handsfreeFigaro;
@@ -431,11 +438,12 @@ export async function startGateway(o: GatewayOptions): Promise<Gateway> {
     ws.on("close", () => pings.delete(ws));
   }
 
-  async function attend(ws: WebSocket, aria: string, asked: string | undefined, user: string, session: string): Promise<void> {
+  async function attend(ws: WebSocket, aria: string, asked: string | undefined, user: string, session: string, sayOnly: boolean): Promise<void> {
     let jsonSent = 0;
     let binarySent = 0;
     const listener: AudioListener = {
       session,
+      ...(sayOnly ? { sayOnly: true } : {}),
       json: (f) => {
         if (ws.readyState !== ws.OPEN) return;
         jsonSent += 1;
@@ -454,7 +462,7 @@ export async function startGateway(o: GatewayOptions): Promise<Gateway> {
     };
     let leave: (() => void) | undefined;
     let closed = false;
-    log(`audio: connect aria=${shortAria(aria)} user=${user}${asked !== undefined ? ` store=${asked}` : ""} session=${session}`);
+    log(`audio: connect aria=${shortAria(aria)} user=${user}${asked !== undefined ? ` store=${asked}` : ""}${sayOnly ? " follow=say" : ""} session=${session}`);
     ws.on("close", (code, reason) => {
       closed = true;
       leave?.();
@@ -493,7 +501,7 @@ export async function startGateway(o: GatewayOptions): Promise<Gateway> {
       leave = left;
       ready(true);
       log(`audio: follow ready aria=${shortAria(aria)} session=${session}`);
-      listener.json({ type: "ready", aria, store: o.store });
+      listener.json({ type: "ready", aria, store: o.store, ...(sayOnly ? { follow: "say" } : {}) });
     } catch (err) {
       const text = err instanceof Error ? err.message : String(err);
       log(`audio: follow failed aria=${shortAria(aria)} code=${refusalCode(err)} text=${redact(text)} session=${session}`);

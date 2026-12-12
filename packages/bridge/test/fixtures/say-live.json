@@ -1,0 +1,245 @@
+{
+  "about": "Say on a /audio?follow=say socket, design 2026/12/12/fig-handsfree-design.md 6.2 to 6.7. Every turn, text and id is invented. A step is one of: finished (a sealed turn with prose nodes), open, prose (a node's whole text so far), tool (a non-prose node), seal, done (turn.done reason), say, cancel, leave, until (frame|speech|closed), sleep. frames are each listener's frames in order, audio.chunk and pcm folded into 'chunks'.",
+  "rows": [
+    {
+      "name": "sealed",
+      "defends": "a finished turn is spoken whole in one speech session under its key, and the watcher sees start, chunks and end",
+      "listeners": { "say": "say" },
+      "steps": [
+        { "finished": 1, "prose": ["Hello there. How are you?", "Second node."] },
+        { "say": 1, "as": "say" },
+        { "until": "frame", "of": "say", "type": "audio.end" }
+      ],
+      "expect": {
+        "frames": { "say": ["audio.start 1", "chunks", "audio.end 1"] },
+        "speech": [[{ "text": "Hello there. " }, { "text": "How are you?" }, { "text": "\n\n" }, { "text": "Second node." }, { "end": true }]],
+        "speechUrl": [{ "has": ["key=gluck%2F0123456789abcdef0123456789abcdef%3A1%2Fout"] }],
+        "watcher": ["started 1", "chunk 1", "ended 1 end"],
+        "watcherBytesMatch": true,
+        "contiguous": "say",
+        "logsLack": ["0123456789abcdef0123456789abcdef"]
+      }
+    },
+    {
+      "name": "open turn",
+      "defends": "a say on a running turn speaks the first sentence before the turn ends, follows it live, ends at the seal, and stores no key",
+      "listeners": { "say": "say" },
+      "steps": [
+        { "open": 2 },
+        { "say": 2, "as": "say" },
+        { "prose": "First sentence. Second", "turn": 2, "node": 0 },
+        { "until": "frame", "of": "say", "type": "audio.start" },
+        { "prose": "First sentence. Second sentence.", "turn": 2, "node": 0 },
+        { "seal": 2 },
+        { "done": "stop" },
+        { "until": "frame", "of": "say", "type": "audio.end" }
+      ],
+      "expect": {
+        "frames": { "say": ["audio.start 2 live", "chunks", "audio.end 2"] },
+        "speech": [[{ "text": "First sentence. " }, { "text": "Second sentence." }, { "end": true }]],
+        "speechUrl": [{ "lacks": ["key="] }],
+        "watcher": ["started 2", "chunk 2", "ended 2 end"],
+        "watcherBytesMatch": true,
+        "logsLack": ["0123456789abcdef0123456789abcdef"]
+      }
+    },
+    {
+      "name": "unasked",
+      "defends": "a follow=say socket hears nothing it did not ask for, and nothing is synthesized for it",
+      "listeners": { "say": "say" },
+      "steps": [
+        { "open": 3 },
+        { "prose": "Unasked words. More.", "turn": 3, "node": 0 },
+        { "seal": 3 },
+        { "done": "stop" },
+        { "sleep": 100 }
+      ],
+      "expect": { "frames": { "say": [] }, "speech": [], "watcher": [] }
+    },
+    {
+      "name": "tool gap",
+      "defends": "a tool call ends the prose run's speech session and the next prose opens a new one, under one audio.start and one audio.end with contiguous offsets",
+      "listeners": { "say": "say" },
+      "steps": [
+        { "open": 4 },
+        { "say": 4, "as": "say" },
+        { "prose": "Let me look. ", "turn": 4, "node": 0 },
+        { "tool": 4, "node": 1 },
+        { "until": "closed", "closed": 0 },
+        { "prose": "Found it. Done.", "turn": 4, "node": 2 },
+        { "seal": 4 },
+        { "done": "stop" },
+        { "until": "frame", "of": "say", "type": "audio.end" }
+      ],
+      "expect": {
+        "frames": { "say": ["audio.start 4 live", "chunks", "audio.end 4"] },
+        "speech": [[{ "text": "Let me look. " }, { "end": true }], [{ "text": "\n\n" }, { "text": "Found it. " }, { "text": "Done." }, { "end": true }]],
+        "watcher": ["started 4", "chunk 4", "ended 4 end"],
+        "watcherBytesMatch": true,
+        "contiguous": "say"
+      }
+    },
+    {
+      "name": "idle run",
+      "defends": "a run with no new prose for runIdleMs ends its speech session, and later prose opens a new one",
+      "listeners": { "say": "say" },
+      "runIdleMs": 80,
+      "steps": [
+        { "open": 5 },
+        { "say": 5, "as": "say" },
+        { "prose": "Thinking aloud. ", "turn": 5, "node": 0 },
+        { "until": "speech", "calls": 1 },
+        { "until": "closed", "closed": 0 },
+        { "prose": "Thinking aloud. Then more.", "turn": 5, "node": 0 },
+        { "seal": 5 },
+        { "done": "stop" },
+        { "until": "frame", "of": "say", "type": "audio.end" }
+      ],
+      "expect": {
+        "frames": { "say": ["audio.start 5 live", "chunks", "audio.end 5"] },
+        "speech": [[{ "text": "Thinking aloud. " }, { "end": true }], [{ "text": "Then more." }, { "end": true }]],
+        "contiguous": "say"
+      }
+    },
+    {
+      "name": "scoped cancel",
+      "defends": "cancel on a follow=say socket stops only its own say; a follow listener on the same aria keeps its audio",
+      "listeners": { "say": "say", "live": "follow" },
+      "steps": [
+        { "open": 9 },
+        { "say": 9, "as": "say" },
+        { "prose": "Words for both. Still", "turn": 9, "node": 0 },
+        { "until": "frame", "of": "say", "type": "audio.start" },
+        { "until": "frame", "of": "live", "type": "audio.start" },
+        { "cancel": "say" },
+        { "sleep": 50 },
+        { "prose": "Words for both. Still going.", "turn": 9, "node": 0 },
+        { "seal": 9 },
+        { "done": "stop" },
+        { "until": "frame", "of": "live", "type": "audio.end" }
+      ],
+      "expect": {
+        "frames": { "say": ["audio.start 9 live", "chunks", "audio.cancel 9 client"], "live": ["audio.start 9", "chunks", "audio.end 9"] },
+        "watcher": ["started 9", "chunk 9", "ended 9 cancel"],
+        "logsLack": ["0123456789abcdef0123456789abcdef"]
+      }
+    },
+    {
+      "name": "interrupt",
+      "defends": "an interrupted turn cancels its say and the watcher sees cancel",
+      "listeners": { "say": "say" },
+      "steps": [
+        { "open": 10 },
+        { "say": 10, "as": "say" },
+        { "prose": "Started talking. More", "turn": 10, "node": 0 },
+        { "until": "frame", "of": "say", "type": "audio.start" },
+        { "done": "interrupt" },
+        { "until": "frame", "of": "say", "type": "audio.cancel" },
+        { "until": "closed", "closed": 0 }
+      ],
+      "expect": {
+        "frames": { "say": ["audio.start 10 live", "chunks", "audio.cancel 10 interrupt"] },
+        "watcher": ["started 10", "chunk 10", "ended 10 cancel"],
+        "closed": [true]
+      }
+    },
+    {
+      "name": "leave",
+      "defends": "a socket that leaves stops its speech at once and the watcher sees left",
+      "listeners": { "say": "say" },
+      "steps": [
+        { "open": 11 },
+        { "say": 11, "as": "say" },
+        { "prose": "Leaving soon. More", "turn": 11, "node": 0 },
+        { "until": "frame", "of": "say", "type": "audio.start" },
+        { "leave": "say" },
+        { "until": "closed", "closed": 0 }
+      ],
+      "expect": { "watcher": ["started 11", "chunk 11", "ended 11 left"], "closed": [true] }
+    },
+    {
+      "name": "voice refused",
+      "defends": "a form voice speech refuses is retried once without it",
+      "listeners": { "say": "say" },
+      "voice": "en-US-AvaMultilingualNeural",
+      "rejectVoice": true,
+      "steps": [
+        { "finished": 12, "prose": ["Voice test."] },
+        { "say": 12, "as": "say" },
+        { "until": "frame", "of": "say", "type": "audio.end" }
+      ],
+      "expect": {
+        "frames": { "say": ["audio.start 12", "chunks", "audio.end 12"] },
+        "speechUrl": [{ "lacks": ["voice="] }],
+        "watcher": ["started 12", "chunk 12", "ended 12 end"]
+      }
+    },
+    {
+      "name": "stored",
+      "defends": "a finished turn speech already holds is answered audio.stored with no synthesis and no watcher event",
+      "listeners": { "say": "say" },
+      "stored": true,
+      "steps": [
+        { "finished": 13, "prose": ["Already spoken."] },
+        { "say": 13, "as": "say" },
+        { "sleep": 50 }
+      ],
+      "expect": { "frames": { "say": ["audio.stored 13"] }, "speech": [], "watcher": [] }
+    },
+    {
+      "name": "silent",
+      "defends": "a running turn that ends without prose answers error silent",
+      "listeners": { "say": "say" },
+      "steps": [
+        { "open": 14 },
+        { "say": 14, "as": "say" },
+        { "tool": 14, "node": 0 },
+        { "seal": 14 },
+        { "done": "stop" },
+        { "until": "frame", "of": "say", "type": "error" }
+      ],
+      "expect": { "frames": { "say": ["error 14 silent"] }, "speech": [], "watcher": ["ended 14 end"] }
+    },
+    {
+      "name": "follow mode kept",
+      "defends": "a plain /audio socket still hears every new turn live, and its logs carry 8 hex",
+      "listeners": { "live": "follow" },
+      "steps": [
+        { "open": 15 },
+        { "prose": "Old voice tile. Still", "turn": 15, "node": 0 },
+        { "seal": 15 },
+        { "done": "stop" },
+        { "until": "frame", "of": "live", "type": "audio.end" }
+      ],
+      "expect": { "frames": { "live": ["audio.start 15", "chunks", "audio.end 15"] }, "watcher": [], "logsLack": ["0123456789abcdef0123456789abcdef"] }
+    },
+    {
+      "name": "next turn",
+      "defends": "a newer turn opening ends a live say of the older one",
+      "listeners": { "say": "say" },
+      "steps": [
+        { "open": 16 },
+        { "say": 16, "as": "say" },
+        { "prose": "Reply sixteen. Tail", "turn": 16, "node": 0 },
+        { "until": "frame", "of": "say", "type": "audio.start" },
+        { "open": 17 },
+        { "until": "frame", "of": "say", "type": "audio.end" }
+      ],
+      "expect": {
+        "frames": { "say": ["audio.start 16 live", "chunks", "audio.end 16"] },
+        "speech": [[{ "text": "Reply sixteen. " }, { "text": "Tail" }, { "end": true }]]
+      }
+    },
+    {
+      "name": "busy",
+      "defends": "a second say on one socket while one runs is refused busy",
+      "listeners": { "say": "say" },
+      "steps": [
+        { "open": 18 },
+        { "say": 18, "as": "say" },
+        { "say": 18, "as": "say" }
+      ],
+      "expect": { "frames": { "say": ["error 18 busy"] } }
+    }
+  ]
+}
