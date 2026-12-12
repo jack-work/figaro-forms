@@ -48,6 +48,7 @@ export class FakeAria {
   listRefused = 0;
   answers = new Map<string, Json>();
   holdReads = false;
+  holdLists = false;
   readonly forms = new Map<string, { value: JsonObject; version: number; incarnation: number }>();
   refuseForm = new Map<string, { code: number; message: string }>();
   refuseSet = new Map<string, { code: number; message: string }>();
@@ -59,6 +60,7 @@ export class FakeAria {
 
   release(): void {
     this.holdReads = false;
+    this.holdLists = false;
     for (const fn of this.held.splice(0)) fn();
   }
 
@@ -362,13 +364,16 @@ export class FakeAria {
         const from = typeof f.params.before === "string" ? this.rows.findIndex((r) => r.id === f.params.before) + 1 : 0;
         const page = limit === undefined ? this.rows : this.rows.slice(from, from + limit);
         const more = limit !== undefined && from + limit < this.rows.length;
-        this.reply(c, f.id, {
-          result: {
-            figaros: page,
-            ...(more ? { next_before: String(page[page.length - 1]?.id) } : {}),
-            ...(this.listRefused ? { refused: this.listRefused, refused_why: "policy" } : {}),
-          },
-        });
+        const answer = (): void =>
+          this.reply(c, f.id, {
+            result: {
+              figaros: page,
+              ...(more ? { next_before: String(page[page.length - 1]?.id) } : {}),
+              ...(this.listRefused ? { refused: this.listRefused, refused_why: "policy" } : {}),
+            },
+          });
+        if (this.holdLists) this.held.push(answer);
+        else answer();
         return;
       }
       default: {

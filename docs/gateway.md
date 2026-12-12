@@ -69,23 +69,27 @@ every request needs the edge secret in `X-Figaro-Edge` and the admin in
 `query` (a string, trimmed, 1 to 64 characters), `limit` (1 to 50, default 20),
 `before` (the `next_before` of the previous page) and `global` (also forms); any
 other field, or a value out of range, is refused with an error naming it. The query
-is split on spaces and every term must hit, case-insensitively: a substring of
-`handle`, `mantra`, `name` or one of `roles`, or a prefix of `id` or
-`short` (a leading `@` is ignored on both sides). Reaped and anchor rows never
-match; retired and dormant ones do, with their state. Rows are ordered as the
-daemon pages a list (`last_active` newest first, then `id`), and `before` is the
-daemon's cursor `<last_active>:<id>`. Each row carries only `id`, `short`,
-`handle`, `node`, `name`, `mantra`, `roles`, `state`, `kind`, `last_active`,
-`created_at`, `retired_at`, `parent` and `message_count`, those present.
+is split on spaces into distinct terms, and every term must hit, case-insensitively:
+a substring of `handle`, `mantra`, `name` or one of `roles`, or a prefix of `id` or
+`short` (a leading `@` is ignored on both sides). A term never spans two fields.
+Reaped and anchor rows never match; retired and dormant ones do, with their state.
+Rows are ordered as the daemon pages a list (`last_active` newest first, then
+`id`), and `before` is the daemon's cursor `<last_active>:<id>`. Each row carries
+only `id`, `short`, `handle`, `node`, `name`, `mantra`, `roles`, `state`, `kind`,
+`last_active`, `created_at`, `retired_at`, `parent` and `message_count`, those
+present.
 
 The gateway asks the upstream for the whole listing (`figaro.list`, `{}` or
 `{global: true}`) on the page's own connection, so the daemon's read rules for the
-signed-in user apply, and passes `refused` and `refused_why` on. It keeps that
-listing for 5 s per socket: searching as one types costs one listing. The
-upstream's error is passed to the asker as it came. The gateway's own requests use
-ids counted down from 2^53 - 1; a page uses small ids. The reply is a
-`ListResponse`: `{figaros, next_before?, refused?, refused_why?}`. A `figaro.list`
-without `query` passes through untouched.
+signed-in user apply, and passes `refused` and `refused_why` on. It holds that
+listing, lowercased once, for 5 s per socket, then drops it: searching as one types
+costs one listing. One search waits per socket: a newer search refuses the one still
+waiting on its listing ("superseded"). The upstream's error is passed to the asker
+as it came. The reply is a `ListResponse`: `{figaros, next_before?, refused?,
+refused_why?}`. A `figaro.list` without `query` passes through untouched.
+
+The gateway's own search requests use ids counted down from 2^53 - 1; a page uses
+small ids.
 
 ## POST /stt
 

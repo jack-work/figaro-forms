@@ -6,7 +6,7 @@ import { fold, type AttachStore } from "./attach.js";
 import { audioIdPattern } from "./dictation.js";
 import { allowed, forbiddenField, queueDispositions } from "./methods.js";
 import { noSession } from "./session.js";
-import { searchListingMs, searchOf, searchRows, type Search } from "./search.js";
+import { HeldListings, prepareListing, searchOf, searchRows, type Listing, type Search } from "./search.js";
 
 const loggedAria = /^@?[A-Za-z0-9_-]{1,64}$/;
 const maxPending = 1024;
@@ -42,7 +42,6 @@ export function proxyUpstream(ws: WebSocket, dial: Dial, hub: AudioHub | undefin
   };
   const own = new Map<number, { resolve(v: unknown): void; reject(e: Error): void }>();
   let ownNext = Number.MAX_SAFE_INTEGER;
-  const listings = new Map<boolean, { at: number; rows: Promise<ListReply> }>();
   const ownAnswer = (frame: string): boolean => {
     if (own.size === 0 || ![...own.keys()].some((n) => frame.includes(`"id":${n}`))) return false;
     let f: { id?: unknown; method?: unknown; result?: unknown; error?: { message?: unknown } };
@@ -67,6 +66,7 @@ export function proxyUpstream(ws: WebSocket, dial: Dial, hub: AudioHub | undefin
     pending.clear();
     for (const w of own.values()) w.reject(new Error(why));
     own.clear();
+    listings.clear();
   };
   const forward = (text: string): void => {
     if (!up) {
@@ -81,37 +81,39 @@ export function proxyUpstream(ws: WebSocket, dial: Dial, hub: AudioHub | undefin
       ws.close(1011, "upstream closed");
     }
   };
-  const listing = (global: boolean): Promise<ListReply> => {
-    const held = listings.get(global);
-    if (held && Date.now() - held.at < searchListingMs) return held.rows;
-    const id = ownNext--;
-    const rows = new Promise<unknown>((resolve, reject) => {
-      own.set(id, { resolve, reject });
-      forward(JSON.stringify({ jsonrpc: "2.0", id, method: "figaro.list", params: global ? { global: true } : {} }));
-    }).then((r) => {
-      const reply = r as ListReply | null;
-      if (!reply || !Array.isArray(reply.figaros)) throw new Error("figaro.list answered without figaros");
-      return reply;
-    });
-    listings.set(global, { at: Date.now(), rows });
-    rows.catch(() => {
-      if (listings.get(global)?.rows === rows) listings.delete(global);
-    });
-    return rows;
-  };
+  const listings = new HeldListings(
+    (global) =>
+      new Promise<unknown>((resolve, reject) => {
+        const id = ownNext--;
+        own.set(id, { resolve, reject });
+        forward(JSON.stringify({ jsonrpc: "2.0", id, method: "figaro.list", params: global ? { global: true } : {} }));
+      }).then((r): Listing => {
+        const reply = r as ListReply | null;
+        if (!reply || !Array.isArray(reply.figaros)) throw new Error("figaro.list answered without figaros");
+        return prepareListing(reply);
+      }),
+  );
+  let waiting: { asked: unknown } | undefined;
   const search = (asked: unknown, s: Search): void => {
     const started = Date.now();
-    listing(s.global).then(
-      (reply) => {
-        const found = searchRows(reply.figaros, s);
-        log(`upstream: search terms=${s.terms.length} rows=${reply.figaros.length} found=${found.figaros.length} ms=${Date.now() - started} session=${session}`);
+    if (waiting) refuse(ws, waiting.asked, "gateway: figaro.list search superseded by a newer one on this socket");
+    const mine = { asked };
+    waiting = mine;
+    listings.get(s.global).then(
+      (listing) => {
+        if (waiting !== mine) return;
+        waiting = undefined;
+        const found = searchRows(listing, s);
+        log(`upstream: search terms=${s.terms.length} rows=${listing.rows} found=${found.figaros.length} ms=${Date.now() - started} session=${session}`);
         if (gone) return;
         const result: Record<string, unknown> = { ...found };
-        if (typeof reply.refused === "number" && reply.refused > 0) result.refused = reply.refused;
-        if (typeof reply.refused_why === "string" && reply.refused_why !== "") result.refused_why = reply.refused_why;
+        if (listing.refused !== undefined) result.refused = listing.refused;
+        if (listing.refused_why !== undefined) result.refused_why = listing.refused_why;
         ws.send(JSON.stringify({ jsonrpc: "2.0", id: asked, result }));
       },
       (e: unknown) => {
+        if (waiting !== mine) return;
+        waiting = undefined;
         if (gone) return;
         const error = e instanceof UpstreamError ? e.error : { code: -32603, message: `gateway: search: ${e instanceof Error ? e.message : String(e)}` };
         ws.send(JSON.stringify({ jsonrpc: "2.0", id: asked, error }));

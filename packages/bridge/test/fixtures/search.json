@@ -277,6 +277,34 @@
     "global": "yes"
    },
    "refused": "global must be a boolean"
+  },
+  {
+   "name": "a repeated term counts once",
+   "params": {
+    "query": "harbour harbour HARBOUR"
+   },
+   "ids": [
+    "a1b2c3d4e5f60718293a4b5c6d7e8f90",
+    "a1f00000000000000000000000000001",
+    "f6a7b8c9d0e1f2a3b4c5d6e7f8091a2b"
+   ],
+   "terms": [
+    "harbour"
+   ]
+  },
+  {
+   "name": "a query of only @ is refused",
+   "params": {
+    "query": "@"
+   },
+   "refused": "query has no term but @"
+  },
+  {
+   "name": "a term never spans two fields",
+   "params": {
+    "query": "ottertide"
+   },
+   "ids": []
   }
  ]
 }

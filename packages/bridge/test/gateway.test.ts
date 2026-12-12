@@ -273,6 +273,46 @@ describe("figaro gateway", () => {
     expect(fake.calls.filter((c) => c.method === "figaro.list")).toHaveLength(2);
   });
 
+  it("keeps each socket's listing to itself: a second socket asks again and sees rows the first does not", async () => {
+    const { fake, port } = await rig();
+    fake.rows = searchFixture.listing.slice(0, 2) as unknown as typeof fake.rows;
+    const a = await open(`ws://127.0.0.1:${port}/rpc`);
+    const gotA = collect(a);
+    a.send(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "figaro.list", params: { query: "harbour" } }));
+    await until("the first answer", () => gotA.length === 1);
+    fake.rows = searchFixture.listing as unknown as typeof fake.rows;
+    const b = await open(`ws://127.0.0.1:${port}/rpc`);
+    const gotB = collect(b);
+    b.send(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "figaro.list", params: { query: "harbour" } }));
+    await until("the second socket's answer", () => gotB.length === 1);
+    a.send(JSON.stringify({ jsonrpc: "2.0", id: 2, method: "figaro.list", params: { query: "harbour" } }));
+    await until("the first socket's second answer", () => gotA.length === 2);
+    const ids = (f: unknown) => (f as { result: { figaros: { id: string }[] } }).result.figaros.map((r) => r.id);
+    expect(ids(gotA[0])).toEqual(["a1b2c3d4e5f60718293a4b5c6d7e8f90", "a1f00000000000000000000000000001"]);
+    expect(ids(gotA[1])).toEqual(ids(gotA[0]));
+    expect(ids(gotB[0])).toEqual(["a1b2c3d4e5f60718293a4b5c6d7e8f90", "a1f00000000000000000000000000001", "f6a7b8c9d0e1f2a3b4c5d6e7f8091a2b"]);
+    expect(fake.calls.filter((c) => c.method === "figaro.list")).toHaveLength(2);
+  });
+
+  it("answers only the newest of searches waiting on one listing, and refuses the ones it supersedes", async () => {
+    const { fake, port } = await rig();
+    fake.rows = searchFixture.listing as unknown as typeof fake.rows;
+    fake.holdLists = true;
+    const ws = await open(`ws://127.0.0.1:${port}/rpc`);
+    const got = collect(ws);
+    ws.send(JSON.stringify({ jsonrpc: "2.0", id: 720, method: "figaro.list", params: { query: "harb" } }));
+    ws.send(JSON.stringify({ jsonrpc: "2.0", id: 721, method: "figaro.list", params: { query: "harbo" } }));
+    ws.send(JSON.stringify({ jsonrpc: "2.0", id: 722, method: "figaro.list", params: { query: "velvet" } }));
+    await until("the superseded two", () => got.length === 2);
+    fake.release();
+    await until("three answers", () => got.length === 3);
+    const reply = (n: number) => got.find((g) => (g as { id: number }).id === n) as { result?: { figaros: { id: string }[] }; error?: { message: string } };
+    expect(reply(720).error?.message).toContain("superseded");
+    expect(reply(721).error?.message).toContain("superseded");
+    expect(reply(722).result?.figaros.map((r) => r.id)).toEqual(["b7c8d9e0f1a2b3c4d5e6f708192a3b4c"]);
+    expect(fake.calls.filter((c) => c.method === "figaro.list")).toHaveLength(1);
+  });
+
   it("passes an interrupt that keeps or clears the queue as asked, and nothing else", async () => {
     const { fake, port } = await rig();
     fake.answers.set("figaro.interrupt", { ok: true, queue: [] });

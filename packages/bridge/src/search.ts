@@ -14,6 +14,22 @@ export interface Search {
 
 type Row = Readonly<Record<string, unknown>>;
 
+interface Entry {
+  readonly row: Row;
+  readonly ids: readonly string[];
+  readonly words: string;
+  readonly form: boolean;
+  readonly millis: number;
+  readonly id: string;
+}
+
+export interface Listing {
+  readonly entries: readonly Entry[];
+  readonly rows: number;
+  readonly refused?: number;
+  readonly refused_why?: string;
+}
+
 const searchFields = new Set(["query", "limit", "before", "global"]);
 
 export function searchOf(params: unknown): Search | string {
@@ -37,38 +53,45 @@ export function searchOf(params: unknown): Search | string {
     before = { millis: Number(m[1]), id: m[2] as string };
   }
   if (p.global !== undefined && typeof p.global !== "boolean") return "global must be a boolean";
-  return { terms: query.toLowerCase().split(/\s+/), limit, global: p.global === true, ...(before ? { before } : {}) };
+  const terms = [...new Set(query.toLowerCase().split(/\s+/).map(bare))].filter((t) => t !== "");
+  if (terms.length === 0) return "query has no term but @";
+  return { terms, limit, global: p.global === true, ...(before ? { before } : {}) };
 }
 
 const bare = (s: string): string => (s.startsWith("@") ? s.slice(1) : s);
-const text = (v: unknown): string => (typeof v === "string" ? v.toLowerCase() : "");
-const millisOf = (r: Row): number => (typeof r.last_active === "number" ? r.last_active : 0);
-const idOf = (r: Row): string => (typeof r.id === "string" ? r.id : "");
+const text = (v: unknown): string => (typeof v === "string" ? bare(v.toLowerCase()) : "");
 
-function hits(r: Row, term: string): boolean {
-  const t = bare(term);
-  if (t === "") return false;
-  if (bare(text(r.id)).startsWith(t) || bare(text(r.short)).startsWith(t)) return true;
-  const words = [r.handle, r.mantra, r.name].map(text).map(bare);
-  if (Array.isArray(r.roles)) for (const role of r.roles) words.push(bare(text(role)));
-  return words.some((w) => w.includes(t));
+export function prepareListing(reply: { readonly figaros: readonly unknown[]; readonly refused?: unknown; readonly refused_why?: unknown }): Listing {
+  const entries: Entry[] = [];
+  for (const r of reply.figaros) {
+    if (typeof r !== "object" || r === null || Array.isArray(r)) continue;
+    const row = r as Row;
+    if (typeof row.id !== "string" || row.reaped_at || row.state === "anchor") continue;
+    const words = [row.handle, row.mantra, row.name, ...(Array.isArray(row.roles) ? row.roles : [])].map(text);
+    entries.push({
+      row,
+      ids: [text(row.id), text(row.short)],
+      words: words.join("\n"),
+      form: row.kind === "form" || (row.kind === undefined && row.state === "form"),
+      millis: typeof row.last_active === "number" ? row.last_active : 0,
+      id: row.id,
+    });
+  }
+  entries.sort(order);
+  return {
+    entries,
+    rows: reply.figaros.length,
+    ...(typeof reply.refused === "number" && reply.refused > 0 ? { refused: reply.refused } : {}),
+    ...(typeof reply.refused_why === "string" && reply.refused_why !== "" ? { refused_why: reply.refused_why } : {}),
+  };
 }
 
-function listed(r: Row, global: boolean): boolean {
-  if (r.reaped_at) return false;
-  if (r.state === "anchor") return false;
-  const form = r.kind === "form" || (r.kind === undefined && r.state === "form");
-  return global || !form;
+function order(a: { millis: number; id: string }, b: { millis: number; id: string }): number {
+  if (a.millis !== b.millis) return b.millis - a.millis;
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 }
 
-function order(a: Row, b: Row): number {
-  const ma = millisOf(a);
-  const mb = millisOf(b);
-  if (ma !== mb) return mb - ma;
-  const ia = idOf(a);
-  const ib = idOf(b);
-  return ia < ib ? -1 : ia > ib ? 1 : 0;
-}
+const hits = (e: Entry, t: string): boolean => e.ids.some((i) => i.startsWith(t)) || e.words.includes(t);
 
 function project(row: Row): Row {
   const out: Record<string, unknown> = {};
@@ -76,17 +99,57 @@ function project(row: Row): Row {
   return out;
 }
 
-export function searchRows(rows: readonly unknown[], s: Search): { figaros: Row[]; next_before?: string } {
-  let found = rows
-    .filter((r): r is Row => typeof r === "object" && r !== null && !Array.isArray(r) && typeof (r as Row).id === "string")
-    .filter((r) => listed(r, s.global) && s.terms.every((t) => hits(r, t)))
-    .sort(order);
-  if (s.before) {
-    const cursor = { last_active: s.before.millis, id: s.before.id };
-    found = found.filter((r) => order(r, cursor) > 0);
+export function searchRows(listing: Listing, s: Search): { figaros: Row[]; next_before?: string } {
+  const after = s.before ? { millis: s.before.millis, id: s.before.id } : undefined;
+  const page: Entry[] = [];
+  let more = false;
+  for (const e of listing.entries) {
+    if (e.form && !s.global) continue;
+    if (after && order(e, after) <= 0) continue;
+    if (!s.terms.every((t) => hits(e, t))) continue;
+    if (page.length === s.limit) {
+      more = true;
+      break;
+    }
+    page.push(e);
   }
-  if (found.length <= s.limit) return { figaros: found.map(project) };
-  const page = found.slice(0, s.limit);
-  const last = page[page.length - 1] as Row;
-  return { figaros: page.map(project), next_before: `${millisOf(last)}:${idOf(last)}` };
+  const figaros = page.map((e) => project(e.row));
+  const last = page[page.length - 1];
+  return more && last ? { figaros, next_before: `${last.millis}:${last.id}` } : { figaros };
+}
+
+export class HeldListings {
+  private readonly held = new Map<boolean, { rows: Promise<Listing>; timer: ReturnType<typeof setTimeout> }>();
+
+  constructor(
+    private readonly fetch: (global: boolean) => Promise<Listing>,
+    private readonly ms: number = searchListingMs,
+  ) {}
+
+  get(global: boolean): Promise<Listing> {
+    const held = this.held.get(global);
+    if (held) return held.rows;
+    const rows = this.fetch(global);
+    const timer = setTimeout(() => this.drop(global, rows), this.ms);
+    timer.unref?.();
+    this.held.set(global, { rows, timer });
+    rows.catch(() => this.drop(global, rows));
+    return rows;
+  }
+
+  get size(): number {
+    return this.held.size;
+  }
+
+  clear(): void {
+    for (const h of this.held.values()) clearTimeout(h.timer);
+    this.held.clear();
+  }
+
+  private drop(global: boolean, rows: Promise<Listing>): void {
+    const held = this.held.get(global);
+    if (held?.rows !== rows) return;
+    clearTimeout(held.timer);
+    this.held.delete(global);
+  }
 }
