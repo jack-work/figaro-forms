@@ -320,7 +320,12 @@ Server to client, text (JSON):
   key answers 404 until something speaks the whole turn; ask with `say`.
 - `{type:"audio.cancel", turn, key, why}`; `why` is `new-turn`, `interrupt` or
   `client`. No `audio.end` follows.
+- `{type:"audio.end", turn, key?, cut:true, ...}` when a say passed its character
+  cap: the gateway stopped at the last sentence end before it, spoke "The rest is
+  on screen.", and sent nothing after the cut to speech.
 - `{type:"error", turn?, code, text}`: `code` is `speech` (that turn's audio is over),
+  `budget` (this socket's or the gateway's daily character budget is spent; nothing
+  more is synthesized for it),
   or on attach `aria_gone`, `denied`, `unavailable`, or `store` for a store this
   gateway does not serve, after which the socket closes.
 
@@ -353,6 +358,11 @@ Client to server:
   open. The client still sees one `audio.start`, contiguous offsets and one
   `audio.end`. A running turn that ends without prose answers `silent`.
 
+Limits on every say and the live follow, counted as characters written to speech:
+`--say-max-chars` per say (default 3000; past it the cut above),
+`--say-session-chars` per `/audio` socket (default 50000) and a daily total per
+gateway. Past a budget the say or turn ends with `error budget`.
+
 Prose is fed to speech from the first sentence (a terminator followed by space, a
 newline, or 160 characters), not when a node closes. Thinking, tools, steering
 (role `input`) and the question are never spoken. A turn's end comes from the
@@ -369,7 +379,7 @@ the full id or the turn key,
 text=` with the refusal verbatim, `turn seen`, `tts open`, `tts done` / `tts error`
 / `turn cancelled` with chunk and byte counts (a say logs `say seen`, `say aria= turn=
 chunks= bytes=`, `say stored`, `say refused ... code=`, `say failed code=speech`; a
-follow=say say logs `say seen ... live`, `tts open ... run=`, `say done
+follow=say say logs `say seen ... live`, `tts open ... run=`, `say cut`, `say done
 runs= chars= bytes=`, `say cancelled why=` and `say failed code=`), and `audio: closed code= reason=
 json= binary=` with the frame counts sent.
 

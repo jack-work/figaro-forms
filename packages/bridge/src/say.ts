@@ -8,11 +8,18 @@ export interface SayListener {
   binary(pcm: Buffer): void;
 }
 
+export interface Budget {
+  take(chars: number): boolean;
+}
+
 export interface SayLimits {
+  readonly maxChars: number;
   readonly runIdleMs: number;
 }
 
-export const defaultSayLimits: SayLimits = { runIdleMs: 20_000 };
+export const defaultSayLimits: SayLimits = { maxChars: 3000, runIdleMs: 20_000 };
+
+export const cutLine = "The rest is on screen.";
 
 export type SayStop = "interrupt" | "new-turn" | "client" | "reaped" | "left";
 
@@ -26,6 +33,7 @@ export interface SayOptions {
   readonly voice: Promise<string | undefined>;
   readonly sessions: readonly string[];
   readonly limits: SayLimits;
+  readonly budgets: readonly Budget[];
   readonly watchers: () => readonly SayWatcher[];
   readonly cursor: () => number;
   readonly log: (line: string) => void;
@@ -33,11 +41,29 @@ export interface SayOptions {
   readonly traceparent?: string;
 }
 
+const sentence = /[^]*?(?:[.!?…]["')\]*_]*\s+|\n)/y;
+
+export function sentencesOf(text: string): string[] {
+  const out: string[] = [];
+  sentence.lastIndex = 0;
+  let at = 0;
+  for (;;) {
+    sentence.lastIndex = at;
+    const m = sentence.exec(text);
+    if (!m || m[0] === "") break;
+    out.push(m[0]);
+    at += m[0].length;
+  }
+  if (at < text.length) out.push(text.slice(at));
+  return out;
+}
+
 export class Say {
   private readonly heard = new Map<number, number>();
   private node = -1;
   private buf = "";
   private fed = 0;
+  private cut = false;
   private ended = false;
   private dead = false;
   private run: SpeechSession | undefined;
@@ -124,9 +150,34 @@ export class Say {
   }
 
   private feed(text: string): void {
-    if (text === "" || this.dead) return;
-    this.fed += text.length;
+    if (text === "" || this.dead || this.cut) return;
+    if (this.fed + text.length > this.o.limits.maxChars) {
+      const pieces = sentencesOf(text);
+      if (pieces.length > 1) {
+        for (const p of pieces) this.feed(p);
+        return;
+      }
+      this.cut = true;
+      this.o.log(`say cut aria=${shortAria(this.o.aria)} turn=${this.o.turn} at ${this.fed} chars`);
+      if (!this.charge(cutLine.length + 1)) return;
+      this.write(`${this.fed > 0 ? " " : ""}${cutLine}`);
+      this.ended = true;
+      this.clearIdle();
+      if (this.run || this.opening) this.endRun();
+      return;
+    }
+    if (!this.charge(text.length)) return;
     this.write(text);
+  }
+
+  private charge(chars: number): boolean {
+    for (const b of this.o.budgets) {
+      if (b.take(chars)) continue;
+      this.fail("budget", "the read-aloud character budget is spent");
+      return false;
+    }
+    this.fed += chars;
+    return true;
   }
 
   private write(text: string): void {
@@ -260,9 +311,9 @@ export class Say {
     if (this.fed === 0) {
       this.o.listener.json({ type: "error", turn: this.o.turn, code: "silent", text: `turn ${this.o.turn} has no output prose` });
     } else {
-      this.o.log(`say done aria=${shortAria(this.o.aria)} turn=${this.o.turn} runs=${this.runs} chars=${this.fed} bytes=${this.offset}`);
+      this.o.log(`say done aria=${shortAria(this.o.aria)} turn=${this.o.turn} runs=${this.runs} chars=${this.fed} bytes=${this.offset}${this.cut ? " cut" : ""}`);
       const id = this.o.key !== undefined && this.runs === 1 && this.audioId !== undefined ? { audio_id: this.audioId } : {};
-      this.o.listener.json({ type: "audio.end", turn: this.o.turn, ...(this.o.key ? { key: this.o.key } : {}), ...id });
+      this.o.listener.json({ type: "audio.end", turn: this.o.turn, ...(this.o.key ? { key: this.o.key } : {}), ...(this.cut ? { cut: true } : {}), ...id });
     }
     this.notifyEnd("end");
     this.o.settled();
@@ -282,5 +333,16 @@ export class Say {
 
   private notifyEnd(why: SayEnd): void {
     for (const w of this.o.watchers()) w.ended(this.o.turn, why);
+  }
+}
+
+export class CharBudget implements Budget {
+  private used = 0;
+  constructor(private readonly limit: number) {}
+  take(chars: number): boolean {
+    if (this.limit <= 0) return true;
+    if (this.used + chars > this.limit) return false;
+    this.used += chars;
+    return true;
   }
 }

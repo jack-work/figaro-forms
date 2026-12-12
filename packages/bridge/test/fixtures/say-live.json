@@ -102,6 +102,61 @@
       }
     },
     {
+      "name": "cap",
+      "defends": "past maxChars the say stops at a sentence end, speaks the cut line, ends with cut, and nothing after the cut reaches speech",
+      "listeners": { "say": "say" },
+      "maxChars": 30,
+      "steps": [
+        { "finished": 6, "prose": ["First sentence here. Second sentence is long. Third."] },
+        { "say": 6, "as": "say" },
+        { "until": "frame", "of": "say", "type": "audio.end" }
+      ],
+      "expect": {
+        "frames": { "say": ["audio.start 6", "chunks", "audio.end 6 cut"] },
+        "speech": [[{ "text": "First sentence here. " }, { "text": " The rest is on screen." }, { "end": true }]],
+        "watcher": ["started 6", "chunk 6", "ended 6 end"]
+      }
+    },
+    {
+      "name": "session budget",
+      "defends": "a socket over its character budget gets error budget and nothing is synthesized",
+      "listeners": { "say": "say" },
+      "sessionChars": 20,
+      "steps": [
+        { "finished": 7, "prose": ["First sentence here. Second one."] },
+        { "say": 7, "as": "say" },
+        { "until": "frame", "of": "say", "type": "error" },
+        { "sleep": 50 }
+      ],
+      "expect": { "frames": { "say": ["error 7 budget"] }, "speech": [], "watcher": ["ended 7 error"] }
+    },
+    {
+      "name": "daily budget",
+      "defends": "the gateway's daily character budget refuses a say the same way",
+      "listeners": { "say": "say" },
+      "dailyChars": 20,
+      "steps": [
+        { "finished": 8, "prose": ["First sentence here. Second one."] },
+        { "say": 8, "as": "say" },
+        { "until": "frame", "of": "say", "type": "error" },
+        { "sleep": 50 }
+      ],
+      "expect": { "frames": { "say": ["error 8 budget"] }, "speech": [] }
+    },
+    {
+      "name": "daily budget, follow mode",
+      "defends": "follow-mode synthesis counts against the daily budget too",
+      "listeners": { "live": "follow" },
+      "dailyChars": 20,
+      "steps": [
+        { "open": 19 },
+        { "prose": "First sentence here. Second", "turn": 19, "node": 0 },
+        { "until": "frame", "of": "live", "type": "error" },
+        { "sleep": 50 }
+      ],
+      "expect": { "frames": { "live": ["error 19 budget"] }, "speech": [] }
+    },
+    {
       "name": "scoped cancel",
       "defends": "cancel on a follow=say socket stops only its own say; a follow listener on the same aria keeps its audio",
       "listeners": { "say": "say", "live": "follow" },

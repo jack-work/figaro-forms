@@ -5,12 +5,13 @@ import { redact, shortAria } from "./proxy.js";
 import { sessionField, sessionList } from "./session.js";
 import { noTracer, type Span, type SpanContext, type Tracer } from "./trace.js";
 import type { Metrics } from "./metrics.js";
-import { Say as LiveSay, defaultSayLimits, type SayLimits, type SayStop } from "./say.js";
+import { Say as LiveSay, defaultSayLimits, type Budget, type SayLimits, type SayStop } from "./say.js";
 import type { SayRegistry } from "./say-window.js";
 
 export interface AudioListener {
   readonly session?: string;
   readonly sayOnly?: boolean;
+  readonly budget?: Budget;
   json(frame: Record<string, unknown>): void;
   binary(pcm: Buffer): void;
 }
@@ -27,6 +28,7 @@ export interface AudioHubOptions {
   readonly leaveGraceMs?: number;
   readonly registry?: SayRegistry;
   readonly sayLimits?: Partial<SayLimits>;
+  readonly daily?: Budget;
 }
 
 const traceJoinMs = 120_000;
@@ -94,6 +96,7 @@ class Follower {
   private readonly says = new Map<AudioListener, Say>();
   private readonly lives = new Map<AudioListener, LiveSay>();
   private readonly pending = new Map<AudioListener, Pending>();
+  private readonly capped = new Set<AudioListener>();
 
   constructor(
     readonly aria: string,
@@ -258,6 +261,7 @@ class Follower {
       voice: (o.voiceOf?.(this.aria) ?? Promise.resolve(undefined)).catch(() => undefined),
       sessions: this.sessions([listener]),
       limits: { ...defaultSayLimits, ...o.sayLimits },
+      budgets: [listener.budget, o.daily].filter((b): b is Budget => b !== undefined),
       watchers: () => o.registry?.watchers(listener.session ?? "", this.aria) ?? [],
       cursor: () => this.cursor(),
       log: (line) => this.log(line, [listener]),
@@ -323,7 +327,7 @@ class Follower {
   }
 
   private live(): AudioListener[] {
-    return [...this.listeners].filter((l) => !l.sayOnly);
+    return [...this.listeners].filter((l) => !l.sayOnly && !this.capped.has(l));
   }
 
   private cursor(): number {
@@ -481,11 +485,43 @@ class Follower {
 
   private feed(a: Active, text: string, node: number, chars: number): void {
     if (text === "" || a.dead) return;
+    if (!this.charge(a, text.length)) return;
     a.fedNode = node;
     a.fedChars = chars;
     a.written.push(text);
     if (a.speech) a.speech.write(text);
     else this.startSpeech(a);
+  }
+
+  private charge(a: Active, n: number): boolean {
+    const daily = this.hub.options.daily;
+    if (daily && !daily.take(n)) {
+      this.budgetSpent(a);
+      return false;
+    }
+    for (const l of this.heard(a)) {
+      if (!l.budget || l.budget.take(n)) continue;
+      if (a.only) {
+        this.budgetSpent(a);
+        return false;
+      }
+      this.capped.add(l);
+      l.json({ type: "error", turn: a.turn, code: "budget", text: "the read-aloud character budget for this socket is spent" });
+    }
+    if (!a.only && this.live().length === 0) {
+      this.cancel("left", false);
+      return false;
+    }
+    return true;
+  }
+
+  private budgetSpent(a: Active): void {
+    this.settle(a);
+    a.dead = true;
+    a.speech?.cancel();
+    a.span?.end();
+    this.log(`say failed code=budget aria=${shortAria(this.aria)} turn=${a.turn}`, this.heard(a));
+    this.tell(a, { type: "error", turn: a.turn, code: "budget", text: "the read-aloud character budget is spent" });
   }
 
   private startSpeech(a: Active): void {

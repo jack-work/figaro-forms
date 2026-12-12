@@ -20,7 +20,7 @@ import { SendUnknown, cutIds, type HandsfreeFigaro } from "./handsfree.js";
 import { SayRegistry } from "./say-window.js";
 import { DailyCounters } from "./daily-counters.js";
 import { join as joinPath } from "node:path";
-import type { SayLimits } from "./say.js";
+import { CharBudget, type Budget, type SayLimits } from "./say.js";
 
 export type GatewayListen = { readonly path: string; readonly mode?: number } | { readonly port: number; readonly host?: string };
 
@@ -51,7 +51,10 @@ export interface GatewayOptions {
   readonly say?: GatewaySay;
 }
 
-export type GatewaySay = Partial<SayLimits>;
+export interface GatewaySay extends Partial<SayLimits> {
+  readonly sessionChars?: number;
+  readonly daily?: Budget;
+}
 
 export type GatewayHandsfree = Omit<HandsfreeOptions, "socket" | "store" | "figaro" | "log"> & {
   readonly outfit: string;
@@ -149,7 +152,8 @@ export async function startGateway(o: GatewayOptions): Promise<Gateway> {
   const hub = new AudioHub({
     log,
     registry: sayRegistry,
-    sayLimits: { ...(o.say?.runIdleMs !== undefined ? { runIdleMs: o.say.runIdleMs } : {}) },
+    sayLimits: { ...(o.say?.maxChars !== undefined ? { maxChars: o.say.maxChars } : {}), ...(o.say?.runIdleMs !== undefined ? { runIdleMs: o.say.runIdleMs } : {}) },
+    ...(o.say?.daily ? { daily: o.say.daily } : {}),
     tracer,
     ...(o.metrics ? { metrics: o.metrics } : {}),
     ...(o.audioLeaveGraceMs !== undefined ? { leaveGraceMs: o.audioLeaveGraceMs } : {}),
@@ -444,6 +448,7 @@ export async function startGateway(o: GatewayOptions): Promise<Gateway> {
     const listener: AudioListener = {
       session,
       ...(sayOnly ? { sayOnly: true } : {}),
+      budget: new CharBudget(o.say?.sessionChars ?? 50_000),
       json: (f) => {
         if (ws.readyState !== ws.OPEN) return;
         jsonSent += 1;

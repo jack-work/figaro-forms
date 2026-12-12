@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { AriaClient } from "figaro-forms/aria";
 import { FakeAria, tick } from "../../figaro-forms/test/aria/fake-aria.js";
 import { AudioHub, type AudioListener } from "../src/audio.js";
+import { CharBudget } from "../src/say.js";
 import { SayRegistry, type SayWatcher } from "../src/say-window.js";
 import { speechOverSocket } from "../src/speech.js";
 import { startFakeSpeech } from "./fake-speech.js";
@@ -24,7 +25,10 @@ interface Row {
   readonly name: string;
   readonly defends: string;
   readonly listeners: Record<string, "say" | "follow">;
+  readonly maxChars?: number;
   readonly runIdleMs?: number;
+  readonly sessionChars?: number;
+  readonly dailyChars?: number;
   readonly voice?: string;
   readonly rejectVoice?: boolean;
   readonly stored?: boolean;
@@ -49,6 +53,7 @@ class Tap implements AudioListener {
   constructor(
     readonly session: string,
     readonly sayOnly: boolean,
+    readonly budget: CharBudget,
   ) {}
   json(f: Record<string, unknown>): void {
     this.frames.push(f);
@@ -114,7 +119,8 @@ describe("say on a follow=say socket (fixture rows)", () => {
         store: "gluck",
         registry,
         log: (l) => logs.push(l),
-        sayLimits: { runIdleMs: row.runIdleMs ?? 60_000 },
+        sayLimits: { ...(row.maxChars !== undefined ? { maxChars: row.maxChars } : {}), runIdleMs: row.runIdleMs ?? 60_000 },
+        ...(row.dailyChars !== undefined ? { daily: new CharBudget(row.dailyChars) } : {}),
         ...(row.voice ? { voiceOf: async () => row.voice } : {}),
         ...(row.stored ? { stored: async () => true } : {}),
       });
@@ -122,7 +128,7 @@ describe("say on a follow=say socket (fixture rows)", () => {
       const taps = new Map<string, Tap>();
       const leaves = new Map<string, () => void>();
       for (const [name, kind] of Object.entries(row.listeners)) {
-        const tap = new Tap(name === "say" ? "s-1" : `s-${name}`, kind === "say");
+        const tap = new Tap(name === "say" ? "s-1" : `s-${name}`, kind === "say", new CharBudget(row.sessionChars ?? 50_000));
         taps.set(name, tap);
         leaves.set(name, await hub.join(aria, tap));
       }
