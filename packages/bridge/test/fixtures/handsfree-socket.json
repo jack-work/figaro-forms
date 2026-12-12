@@ -10,7 +10,9 @@
    "knobs": {
     "gapMs": 10,
     "failLimit": 2,
-    "threshold": 0.9
+    "threshold": 0.9,
+    "supersedeMs": 700,
+    "hedgeMs": 600
    },
    "openMs": 500,
    "enabled": true

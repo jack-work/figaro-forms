@@ -23,6 +23,7 @@ interface Row {
     readonly sends: { at: number; text: string }[];
     readonly failure: { at: number; code: string; kept: string } | null;
     readonly remainder: string;
+    readonly maxInFlight?: number;
   };
 }
 
@@ -121,7 +122,7 @@ async function run(row: Row, d: Defaults) {
     await flush();
   }
   await clock.runUntil(row.until);
-  return { frames, decides, sends, failure, remainder: loop.remainder(), maxInFlight, answered, unusedDecides: decideAnswers.length, gap: knobs.gapMs as number };
+  return { frames, decides, sends, failure, remainder: loop.remainder(), maxInFlight, answered, unusedDecides: decideAnswers.length, gap: knobs.gapMs as number, overlap: (knobs.supersedeMs as number) > 0 || (knobs.hedgeMs as number) > 0 };
 }
 
 const fixture = JSON.parse(readFileSync(new URL("./fixtures/handsfree-loop.json", import.meta.url), "utf8")) as { defaults: Defaults; rows: Row[] };
@@ -138,13 +139,14 @@ describe("hands-free decide loop (fixtures/handsfree-loop.json)", () => {
     expect(got.failure).toEqual(row.expect.failure);
     expect(got.remainder).toBe(row.expect.remainder);
     expect(got.unusedDecides).toBe(0);
-    expect(got.maxInFlight).toBeLessThanOrEqual(1);
+    expect(got.maxInFlight).toBeLessThanOrEqual(got.overlap ? 2 : 1);
+    if (row.expect.maxInFlight !== undefined) expect(got.maxInFlight).toBe(row.expect.maxInFlight);
     const gap = got.gap;
     const msgs = got.frames.filter((f) => f.type === "partial").map((f) => (f as { msg: number }).msg);
     for (const [i, m] of msgs.entries()) if (i > 0) expect(m).toBeGreaterThanOrEqual(msgs[i - 1] as number);
     const failed = got.failure as { kept: string } | null;
     if (failed) for (const f of got.frames) if (f.type === "sent") expect(failed.kept.includes(f.text)).toBe(false);
-    for (const [i, d] of got.decides.entries()) if (i > 0) expect(d.at - (got.answered[i - 1] as number)).toBeGreaterThanOrEqual(gap);
+    if (!got.overlap) for (const [i, d] of got.decides.entries()) if (i > 0) expect(d.at - (got.answered[i - 1] as number)).toBeGreaterThanOrEqual(gap);
   });
 });
 

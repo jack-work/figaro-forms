@@ -22,9 +22,26 @@ export interface LoopKnobs {
   readonly gapMs: number;
   readonly failLimit: number;
   readonly maxChars: number;
+  readonly supersedeMs: number;
+  readonly hedgeMs: number;
 }
 
-export const defaultKnobs: LoopKnobs = { threshold: 0.9, gapMs: 100, failLimit: 5, maxChars: 40_000 };
+export const defaultKnobs: LoopKnobs = { threshold: 0.9, gapMs: 100, failLimit: 5, maxChars: 40_000, supersedeMs: 700, hedgeMs: 600 };
+
+const maxCalls = 2;
+
+interface Check {
+  readonly text: string;
+  readonly said: string;
+  readonly msg: number;
+  readonly rule: string;
+  readonly started: number;
+  calls: number;
+  failed: number;
+  done: boolean;
+  stale: boolean;
+  hedge: (() => void) | undefined;
+}
 
 export const defaultStop = "the speaker ends with the words over and out";
 
@@ -177,7 +194,8 @@ export class DecideLoop {
   private msg = 1;
   private shown = { text: "", msg: 1 };
   private judged: string | undefined;
-  private checking = false;
+  private live: Check | undefined;
+  private calls = 0;
   private sending: Promise<void> | undefined;
   private failures = 0;
   private answeredAt = Number.NEGATIVE_INFINITY;
@@ -258,54 +276,107 @@ export class DecideLoop {
   }
 
   private poke(): void {
-    if (this.frozen || this.checking || this.sending || this.waiting) return;
+    if (this.frozen || this.sending || this.waiting) return;
     const text = this.transcript.text();
     const said = words(text);
     if (said === "" || said === this.judged) return;
+    const live = this.live;
+    if (live) {
+      if (live.said === said && live.msg === this.msg && live.rule === this.stop.text) return;
+      if (this.knobs.supersedeMs <= 0) return;
+      const age = this.clock.now() - live.started;
+      if (age < this.knobs.supersedeMs) {
+        this.later(this.knobs.supersedeMs - age);
+        return;
+      }
+      if (this.calls >= maxCalls) return;
+      this.drop(live);
+      this.launch(text, said);
+      return;
+    }
     const backoff = this.failures === 0 ? this.knobs.gapMs : this.knobs.gapMs * 2 ** this.failures;
     const wait = this.answeredAt + backoff - this.clock.now();
     if (wait > 0) {
-      this.waiting = this.clock.after(wait, () => {
-        this.waiting = undefined;
-        this.poke();
-      });
+      this.later(wait);
       return;
     }
-    this.check(text, said);
+    if (this.calls >= maxCalls) return;
+    this.launch(text, said);
   }
 
-  private check(text: string, said: string): void {
-    this.checking = true;
-    const msg = this.msg;
-    const rule = this.stop.text;
-    const started = this.clock.now();
-    this.o.figaro.decide(question(rule), text).then(
-      (p) => {
-        this.checking = false;
-        this.answeredAt = this.clock.now();
-        if (this.frozen) return;
-        this.failures = 0;
-        if (msg !== this.msg || rule !== this.stop.text) return this.poke();
-        this.judged = said;
-        this.o.emit({ type: "check", msg, p, ms: this.answeredAt - started });
-        const now = this.transcript.text();
-        if (p >= this.knobs.threshold && words(now) === said) return this.send(now);
-        this.poke();
-      },
-      (e: unknown) => {
-        this.checking = false;
-        this.answeredAt = this.clock.now();
-        if (this.frozen) return;
-        this.failures++;
-        this.o.log?.(`handsfree: decide failed (${this.failures} in a row): ${e instanceof Error ? e.message : String(e)}`);
-        if (this.failures >= this.knobs.failLimit) {
-          this.freeze();
-          this.o.fail("decide", `the decide model failed ${this.failures} times in a row`);
-          return;
-        }
-        this.poke();
-      },
+  private later(ms: number): void {
+    this.waiting = this.clock.after(ms, () => {
+      this.waiting = undefined;
+      this.poke();
+    });
+  }
+
+  private drop(c: Check): void {
+    c.stale = true;
+    c.hedge?.();
+    c.hedge = undefined;
+    if (this.live === c) this.live = undefined;
+  }
+
+  private launch(text: string, said: string): void {
+    const c: Check = { text, said, msg: this.msg, rule: this.stop.text, started: this.clock.now(), calls: 0, failed: 0, done: false, stale: false, hedge: undefined };
+    this.live = c;
+    this.call(c);
+    if (this.knobs.hedgeMs > 0)
+      c.hedge = this.clock.after(this.knobs.hedgeMs, () => {
+        c.hedge = undefined;
+        if (c.done || c.stale || this.frozen || this.sending || this.calls >= maxCalls) return;
+        if (words(this.transcript.text()) !== c.said) return;
+        this.call(c);
+      });
+  }
+
+  private call(c: Check): void {
+    c.calls++;
+    this.calls++;
+    this.o.figaro.decide(question(c.rule), c.text).then(
+      (p) => this.answered(c, p),
+      (e: unknown) => this.failedCall(c, e),
     );
+  }
+
+  private settle(c: Check): void {
+    c.done = true;
+    c.hedge?.();
+    c.hedge = undefined;
+    if (this.live === c) this.live = undefined;
+    this.answeredAt = this.clock.now();
+  }
+
+  private answered(c: Check, p: number): void {
+    this.calls--;
+    if (c.done || c.stale) return this.poke();
+    this.settle(c);
+    if (this.frozen) return;
+    this.failures = 0;
+    if (c.msg !== this.msg || c.rule !== this.stop.text) return this.poke();
+    this.judged = c.said;
+    this.o.emit({ type: "check", msg: c.msg, p, ms: this.answeredAt - c.started });
+    const now = this.transcript.text();
+    if (p >= this.knobs.threshold && words(now) === c.said) return this.send(now);
+    this.poke();
+  }
+
+  private failedCall(c: Check, e: unknown): void {
+    this.calls--;
+    c.failed++;
+    if (c.done || c.stale) return this.poke();
+    if (c.failed < c.calls) return;
+    this.settle(c);
+    if (this.frozen) return;
+    this.failures++;
+    this.o.log?.(`handsfree: decide failed (${this.failures} in a row): ${e instanceof Error ? e.message : String(e)}`);
+    if (this.failures >= this.knobs.failLimit) {
+      this.freeze();
+      this.o.fail("decide", `the decide model failed ${this.failures} times in a row`);
+      return;
+    }
+    this.poke();
   }
 
   private send(text: string): void {

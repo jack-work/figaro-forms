@@ -182,9 +182,14 @@ words over and out). The threshold and the gap are gateway flags.
 The loop: whenever the pending words (every final since the last send, then the
 current partial) change, the gateway calls `figaro.decide` with the whole pending
 transcript as `context`, the question built from the stop rule, and `outfit` set to
-`--handsfree-outfit`. One call at a time, never two; the next starts `--handsfree-gap-ms`
-after the last answer, and only on words that changed (case and punctuation do not
-count). An answer at or over `--handsfree-threshold` for words that have not changed
+`--handsfree-outfit`. One check at a time, and at most two calls in flight: the next
+check starts `--handsfree-gap-ms` after the last answer, and only on words that changed
+(case and punctuation do not count). Two knobs trade a call for latency, because the
+decide model's time to first byte has a long tail: when the words change under a check
+older than `--handsfree-supersede-ms` (700), that check is dropped (its answer, even a
+yes, counts for nothing) and the new words are asked at once; a check not answered in
+`--handsfree-hedge-ms` (600) is asked a second time, and the first answer counts, once.
+0 turns either off. A dropped or duplicate call still runs to its end in the daemon. An answer at or over `--handsfree-threshold` for words that have not changed
 since the call sends them with `figaro.qua` as the user, and only while the user's
 upstream connection is open (otherwise the session fails at once with `send` and the
 words are kept; a hand-off is never queued for later). If words were added meanwhile
