@@ -15,6 +15,8 @@ import { handoverDial } from "./handover.js";
 import type { Faults, Who } from "./faults.js";
 import { noMetrics, type Metrics } from "./metrics.js";
 import type { Dictations } from "./dictation.js";
+import { attendHandsfree, type HandsfreeOptions } from "./handsfree-socket.js";
+import type { HandsfreeFigaro } from "./handsfree.js";
 
 export type GatewayListen = { readonly path: string; readonly mode?: number } | { readonly port: number; readonly host?: string };
 
@@ -39,7 +41,14 @@ export interface GatewayOptions {
   readonly metrics?: Metrics;
   readonly audioLeaveGraceMs?: number;
   readonly dictations?: Dictations;
+  readonly handsfree?: GatewayHandsfree;
 }
+
+export type GatewayHandsfree = Omit<HandsfreeOptions, "socket" | "store" | "figaro" | "log"> & {
+  readonly outfit: string;
+  readonly decideUpstream: () => Dial;
+  readonly maxSessions?: number;
+};
 
 export type GatewayRoute = (req: IncomingMessage, res: ServerResponse, path: string, user: string) => boolean;
 
@@ -91,8 +100,9 @@ export async function startGateway(o: GatewayOptions): Promise<Gateway> {
 
   const log = o.log ?? ((line: string) => process.stderr.write(`figaro-gateway: ${line}\n`));
   const renew = o.faults ? o.faults.renew(o.renew) : o.renew;
-  const upstreamFor = (user: string, session: string, who: Who): Dial => {
-    const base = o.faults ? o.faults.upstream(o.upstream(user, session), who) : o.upstream(user, session);
+  const upstreamFor = (user: string, session: string, who: Who, own?: Dial): Dial => {
+    const raw = own ?? o.upstream(user, session);
+    const base = o.faults ? o.faults.upstream(raw, who) : raw;
     let legs = 0;
     const dial: Dial = async (events) => {
       const kind = legs++ === 0 ? (who.audio ? "audio" : "page") : "handover";
@@ -141,6 +151,39 @@ export async function startGateway(o: GatewayOptions): Promise<Gateway> {
       return typeof v === "string" && v !== "" ? v : undefined;
     },
   });
+
+  let handsfreeAs: AriaClient | undefined;
+  let handsfreeOwn: AriaClient | undefined;
+  let handsfreeOpen = 0;
+  const hf = o.handsfree;
+  const handsfreeFigaro: HandsfreeFigaro | undefined = hf && {
+    stop: async (aria) => {
+      handsfreeAs ??= new AriaClient({ dial: upstreamFor(e.admin, noSession, { session: noSession, audio: false }) });
+      const r = await handsfreeAs.connection.call<{ snapshot?: { system?: { handsfree?: { stop?: unknown } } } } | null>("figaro.form", { figaro_id: aria });
+      const v = r?.snapshot?.system?.handsfree?.stop;
+      return typeof v === "string" ? v : undefined;
+    },
+    decide: async (question, context) => {
+      handsfreeOwn ??= new AriaClient({ dial: upstreamFor("", noSession, { session: noSession, audio: false }, hf.decideUpstream()) });
+      const r = await handsfreeOwn.connection.call<{ rows?: { option?: unknown; probability?: unknown }[] } | null>("figaro.decide", { outfit: hf.outfit, question, context });
+      const yes = r?.rows?.find((row) => row.option === "yes")?.probability;
+      if (typeof yes !== "number") throw new Error("decide answered without a yes row");
+      return yes;
+    },
+    send: async (aria, text) => {
+      handsfreeAs ??= new AriaClient({ dial: upstreamFor(e.admin, noSession, { session: noSession, audio: false }) });
+      await handsfreeAs.qua(aria, text);
+    },
+  };
+  const handsfreeSlot = (): (() => void) | undefined => {
+    if (handsfreeOpen >= (hf?.maxSessions ?? 2)) return undefined;
+    handsfreeOpen++;
+    let held = true;
+    return () => {
+      if (held) handsfreeOpen--;
+      held = false;
+    };
+  };
 
   const attach = o.attachments ? attachRoute(o.attachments, log, (req) => sessionOf(req, false)) : undefined;
   const server = createServer((req, res) => {
@@ -243,6 +286,14 @@ export async function startGateway(o: GatewayOptions): Promise<Gateway> {
         o.faults?.page(ws, { session, audio: true });
         reconnect("audio", session);
         void attend(ws, audio, asked, String(req.headers["remote-user"]), session);
+      });
+    } else if (path === "/stt/handsfree" && hf && handsfreeFigaro && o.speechSocket) {
+      const figaro = handsfreeFigaro;
+      const speechSocket = o.speechSocket;
+      wss.handleUpgrade(req, sock, head, (ws) => {
+        track(ws);
+        const { outfit: _outfit, decideUpstream: _dial, maxSessions: _max, ...rest } = hf;
+        attendHandsfree({ ...rest, socket: speechSocket, store: o.store, figaro, log }, ws, req, handsfreeSlot);
       });
     } else if ((take = o.sockets?.(path))) {
       const attend = take;
@@ -434,6 +485,8 @@ export async function startGateway(o: GatewayOptions): Promise<Gateway> {
       new Promise<void>((ok) => {
         clearInterval(beat);
         hub.close();
+        handsfreeAs?.close();
+        handsfreeOwn?.close();
         for (const c of wss.clients) c.terminate();
         wss.close();
         server.close(() => ok());

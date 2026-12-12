@@ -1,0 +1,268 @@
+import type { IncomingMessage } from "node:http";
+import WebSocket from "ws";
+import { noSession, sessionHeader, sessionOf } from "./session.js";
+import { parseTraceparent } from "./trace.js";
+import { ariaParam } from "./stt-stream.js";
+import { DecideLoop, defaultKnobs, defaultStop, stopRule, type Clock, type HandsfreeFigaro, type LoopFailure, type LoopKnobs, type SpeechText } from "./handsfree.js";
+
+export interface HandsfreeOptions {
+  readonly socket: string;
+  readonly store: string;
+  readonly figaro: HandsfreeFigaro;
+  readonly knobs?: Partial<LoopKnobs>;
+  readonly defaultStop?: string;
+  readonly idleMs?: number;
+  readonly maxSessionMs?: number;
+  readonly rotateMs?: number;
+  readonly rotateBytes?: number;
+  readonly clock?: Clock;
+  readonly log?: (line: string) => void;
+}
+
+const langParam = /^[a-z]{2,3}(-[A-Z]{2})?$/;
+const maxFrameBytes = 6400;
+const maxHeldBytes = 64000;
+
+type Code = LoopFailure | "bad-request" | "busy" | "idle" | "speech" | "unreachable" | "stop";
+
+interface Stream {
+  readonly gen: number;
+  readonly up: WebSocket;
+  readonly opened: number;
+  ready: boolean;
+  bytes: number;
+  held: Buffer[];
+  heldBytes: number;
+  retiring: boolean;
+}
+
+export function attendHandsfree(o: HandsfreeOptions, ws: WebSocket, req: IncomingMessage, admit: () => (() => void) | undefined): void {
+  const session = sessionOf(req, true);
+  const log = (line: string): void => o.log?.(`${line} session=${session}`);
+  const q = new URL(req.url ?? "/", "http://gateway").searchParams;
+  const aria = ariaParam.exec(q.get("aria") ?? "");
+  const lang = q.get("lang") ?? "en-US";
+  const send = (f: Record<string, unknown>): void => {
+    if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(f));
+  };
+  const refuse = (code: Code, text: string, close: number): void => {
+    send({ type: "error", code, text });
+    ws.close(close);
+  };
+  if (!aria || aria[1] !== o.store) return refuse("bad-request", `aria must be ${o.store}/<32 hex>`, 1008);
+  if (!langParam.test(lang)) return refuse("bad-request", "lang must look like en-US", 1008);
+  const release = admit();
+  if (!release) return refuse("busy", "too many hands-free sessions", 1011);
+  const id = aria[0].split("/")[1] as string;
+  const fallback = o.defaultStop ?? defaultStop;
+  const traceparent = parseTraceparent(req.headers.traceparent as string | undefined) ? (req.headers.traceparent as string) : undefined;
+  const started = Date.now();
+
+  let finished = false;
+  let loop: DecideLoop | undefined;
+  let current: Stream | undefined;
+  const streams = new Set<Stream>();
+  let gen = 0;
+  let total = 0;
+  let ending = false;
+  let stop: ReturnType<typeof stopRule> | undefined;
+  const early: [number, SpeechText][] = [];
+
+  const stopTimers = (): void => {
+    clearTimeout(idle);
+    clearTimeout(longest);
+  };
+  const dropStreams = (): void => {
+    for (const s of streams) {
+      s.up.removeAllListeners("message");
+      if (s.ready && s.up.readyState === s.up.OPEN) {
+        s.up.send(JSON.stringify({ type: "cancel" }));
+        s.up.close(1000);
+      } else s.up.terminate();
+    }
+    streams.clear();
+  };
+  const finish = (): void => {
+    if (finished) return;
+    finished = true;
+    stopTimers();
+    loop?.freeze();
+    dropStreams();
+    release();
+  };
+  const fail = (code: Code, text: string, close = 1011): void => {
+    if (finished) return;
+    const kept = loop?.remainder() ?? "";
+    const msg = loop?.message ?? 1;
+    log(`handsfree: ${code} after ${Date.now() - started} ms, msg ${msg}: ${text}`);
+    finish();
+    send({ type: "error", code, text, msg, kept });
+    if (ws.readyState === ws.OPEN) ws.close(close);
+  };
+
+  let idle = setTimeout(() => fail("idle", "no audio"), o.idleMs ?? 10_000);
+  const longest = setTimeout(() => fail("too-long", "session over its time limit"), o.maxSessionMs ?? 2 * 60 * 60_000);
+
+  const open = (): Stream => {
+    const s: Stream = {
+      gen: ++gen,
+      up: new WebSocket(`ws+unix://${o.socket}:/stt/stream?${new URLSearchParams({ lang })}`, {
+        headers: { ...(session !== noSession ? { [sessionHeader]: session } : {}), ...(traceparent ? { traceparent } : {}) },
+      }),
+      opened: Date.now(),
+      ready: false,
+      bytes: 0,
+      held: [],
+      heldBytes: 0,
+      retiring: false,
+    };
+    streams.add(s);
+    s.up.on("message", (data, binary) => {
+      if (finished || binary) return;
+      let f: { type?: unknown; text?: unknown; offset_ms?: unknown };
+      try {
+        f = JSON.parse(data.toString()) as typeof f;
+      } catch {
+        return fail("speech", "speech sent a frame that is not JSON");
+      }
+      if (f.type === "ready" && !s.ready) {
+        s.ready = true;
+        for (const b of s.held.splice(0)) s.up.send(b, { binary: true });
+        s.heldBytes = 0;
+        if (s.gen === 1) begin();
+        return;
+      }
+      if ((f.type === "partial" || f.type === "final") && typeof f.text === "string" && typeof f.offset_ms === "number") {
+        if (loop) loop.speech(s.gen, f as SpeechText);
+        else early.push([s.gen, f as SpeechText]);
+        return;
+      }
+      if (f.type === "done" && s.retiring) {
+        streams.delete(s);
+        s.up.close(1000);
+        return;
+      }
+      if (f.type === "error" && s.retiring) {
+        log(`handsfree: a retired speech stream failed: ${String((f as { text?: unknown }).text)}`);
+        streams.delete(s);
+        return;
+      }
+      fail("speech", f.type === "error" ? `speech: ${String((f as { text?: unknown }).text)}` : "speech ended the stream");
+    });
+    s.up.once("error", (e) => {
+      if (s.retiring) return void streams.delete(s);
+      fail("unreachable", `speech unreachable: ${e.message}`);
+    });
+    s.up.once("close", () => {
+      if (!streams.delete(s) || s.retiring) return;
+      fail("speech", "speech closed the stream");
+    });
+    return s;
+  };
+
+  let speechReady = false;
+  const begin = (): void => {
+    speechReady = true;
+    if (!stop || finished) return;
+    loop = new DecideLoop({
+      aria: id,
+      figaro: o.figaro,
+      stop,
+      fallbackStop: fallback,
+      ...(o.knobs ? { knobs: o.knobs } : {}),
+      ...(o.clock ? { clock: o.clock } : {}),
+          emit: (f) => send(f),
+      fail: (code, text) => fail(code, text),
+      log,
+    });
+    const k = { ...defaultKnobs, ...o.knobs };
+    send({ type: "ready", stop, threshold: k.threshold, gap_ms: k.gapMs });
+    log(`handsfree: ready aria=${id} stop=${stop.source}`);
+    for (const [g, f] of early.splice(0)) loop.speech(g, f);
+  };
+  o.figaro.stop(id).then(
+    (v) => {
+      stop = stopRule(v, fallback);
+      if (speechReady) begin();
+    },
+    (e: unknown) => fail("stop", `could not read the figaro's form: ${e instanceof Error ? e.message : String(e)}`),
+  );
+
+  const rotate = (): void => {
+    const old = current as Stream;
+    old.retiring = true;
+    if (old.up.readyState === old.up.OPEN) old.up.send(JSON.stringify({ type: "end" }));
+    current = open();
+    log(`handsfree: speech stream ${old.gen} retired after ${Date.now() - old.opened} ms, ${old.bytes} bytes`);
+  };
+
+  const toSpeech = (b: Buffer): void => {
+    let s = current as Stream;
+    if (s.ready && (Date.now() - s.opened >= (o.rotateMs ?? 270_000) || s.bytes + b.length > (o.rotateBytes ?? 8_640_000))) {
+      rotate();
+      s = current as Stream;
+    }
+    s.bytes += b.length;
+    if (s.ready) {
+      s.up.send(b, { binary: true });
+      return;
+    }
+    s.heldBytes += b.length;
+    if (s.heldBytes > maxHeldBytes) return fail("unreachable", "speech not ready within 2 s of audio");
+    s.held.push(b);
+  };
+
+  current = open();
+
+  ws.on("message", (data, binary) => {
+    if (finished) return;
+    const b = Buffer.isBuffer(data) ? data : Buffer.concat(data as Buffer[]);
+    if (binary) {
+      if (ending) return;
+      if (b.length === 0 || b.length % 2 !== 0 || b.length > maxFrameBytes) return fail("bad-request", `audio frames are 2 to ${maxFrameBytes} bytes of s16le`, 1008);
+      total += b.length;
+      clearTimeout(idle);
+      idle = setTimeout(() => fail("idle", "no audio"), o.idleMs ?? 10_000);
+      toSpeech(b);
+      return;
+    }
+    let type: unknown;
+    try {
+      type = (JSON.parse(b.toString()) as { type?: unknown }).type;
+    } catch {
+      return fail("bad-request", "text frames are JSON", 1008);
+    }
+    if (type === "clear") {
+      loop?.clear();
+      return;
+    }
+    if (type === "end") {
+      if (ending) return;
+      ending = true;
+      const l = loop;
+      stopTimers();
+      void (l ? l.end() : Promise.resolve()).then(() => {
+        if (finished) return;
+        const text = l?.remainder() ?? "";
+        const msg = l?.message ?? 1;
+        log(`handsfree: ended after ${Date.now() - started} ms, ${total} bytes, msg ${msg}`);
+        finish();
+        send({ type: "done", msg, text });
+        if (ws.readyState === ws.OPEN) ws.close(1000);
+      });
+      return;
+    }
+    if (type === "cancel") {
+      log(`handsfree: cancelled after ${Date.now() - started} ms, ${total} bytes`);
+      finish();
+      ws.close(1000);
+      return;
+    }
+    fail("bad-request", "text frames are {type:end}, {type:cancel} or {type:clear}", 1008);
+  });
+  ws.once("close", () => {
+    if (finished) return;
+    log(`handsfree: client left after ${Date.now() - started} ms, ${total} bytes`);
+    finish();
+  });
+}

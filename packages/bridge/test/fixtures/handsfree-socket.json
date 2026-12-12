@@ -1,0 +1,481 @@
+{
+ "defends": "WS /stt/handsfree as the gateway serves it: the ready frame and its stop rule, decide on the gateway's own connection in the configured outfit and never on the user's, the send by figaro.qua as the user, end, cancel, the session limit, speech stream rotation, and every error code with the words kept. Every id, word and form is invented.",
+ "rows": [
+  {
+   "name": "a yes sends by qua as the user, decide runs on the gateway's own connection in the outfit, and end answers done",
+   "form": {
+    "stop": "I say send it"
+   },
+   "decide": {
+    "p": 0.97
+   },
+   "speech": [
+    [
+     [
+      {
+       "type": "partial",
+       "text": "fix the bug send it",
+       "offset_ms": 0
+      }
+     ]
+    ]
+   ],
+   "steps": [
+    {
+     "audio": 1
+    },
+    {
+     "until": "sent"
+    },
+    {
+     "text": {
+      "type": "end"
+     }
+    }
+   ],
+   "expect": {
+    "types": [
+     "ready",
+     "partial",
+     "check",
+     "sent",
+     "done"
+    ],
+    "frames": {
+     "ready": {
+      "stop": {
+       "text": "I say send it",
+       "source": "form"
+      },
+      "threshold": 0.9,
+      "gap_ms": 10
+     },
+     "partial": {
+      "msg": 1,
+      "text": "fix the bug send it"
+     },
+     "check": {
+      "msg": 1,
+      "p": 0.97
+     },
+     "sent": {
+      "msg": 1,
+      "text": "fix the bug send it"
+     },
+     "done": {
+      "msg": 2,
+      "text": ""
+     }
+    },
+    "close": 1000,
+    "quas": [
+     "fix the bug send it"
+    ],
+    "decides": 1,
+    "speechControl": [
+     [
+      {
+       "type": "cancel"
+      }
+     ]
+    ]
+   }
+  },
+  {
+   "name": "a form without the key gets the default rule, and doubt sends nothing",
+   "form": {},
+   "decide": {
+    "p": 0.5
+   },
+   "speech": [
+    [
+     [
+      {
+       "type": "partial",
+       "text": "still talking",
+       "offset_ms": 0
+      }
+     ]
+    ]
+   ],
+   "steps": [
+    {
+     "audio": 1
+    },
+    {
+     "until": "check"
+    },
+    {
+     "text": {
+      "type": "end"
+     }
+    }
+   ],
+   "expect": {
+    "types": [
+     "ready",
+     "partial",
+     "check",
+     "done"
+    ],
+    "frames": {
+     "ready": {
+      "stop": {
+       "text": "the speaker ends with the words over and out",
+       "source": "default"
+      }
+     },
+     "done": {
+      "msg": 1,
+      "text": "still talking"
+     }
+    },
+    "close": 1000,
+    "quas": [],
+    "decides": 1
+   }
+  },
+  {
+   "name": "an aria of another store is refused with bad-request and 1008, before speech or the form",
+   "form": {},
+   "decide": {
+    "p": 0.5
+   },
+   "speech": [],
+   "query": "?aria=other%2F0123456789abcdef0123456789abcdef",
+   "steps": [],
+   "expect": {
+    "types": [
+     "error"
+    ],
+    "frames": {
+     "error": {
+      "code": "bad-request"
+     }
+    },
+    "close": 1008,
+    "quas": [],
+    "decides": 0
+   }
+  },
+  {
+   "name": "a form the gateway may not read fails the session with stop",
+   "form": "refused",
+   "decide": {
+    "p": 0.5
+   },
+   "speech": [
+    []
+   ],
+   "steps": [],
+   "expect": {
+    "types": [
+     "error"
+    ],
+    "frames": {
+     "error": {
+      "code": "stop",
+      "msg": 1,
+      "kept": ""
+     }
+    },
+    "close": 1011,
+    "quas": [],
+    "decides": 0
+   }
+  },
+  {
+   "name": "the figaro refusing the message fails with send and keeps the words",
+   "form": {},
+   "decide": {
+    "p": 0.99
+   },
+   "qua": "refused",
+   "speech": [
+    [
+     [
+      {
+       "type": "partial",
+       "text": "do it now over and out",
+       "offset_ms": 0
+      }
+     ]
+    ]
+   ],
+   "steps": [
+    {
+     "audio": 1
+    }
+   ],
+   "expect": {
+    "types": [
+     "ready",
+     "partial",
+     "check",
+     "error"
+    ],
+    "frames": {
+     "error": {
+      "code": "send",
+      "msg": 1,
+      "kept": "do it now over and out"
+     }
+    },
+    "close": 1011,
+    "quas": [
+     "do it now over and out"
+    ],
+    "decides": 1
+   }
+  },
+  {
+   "name": "decide failing twice in a row fails with decide and keeps the words",
+   "form": {},
+   "decide": {
+    "error": "no answer canned"
+   },
+   "speech": [
+    [
+     [
+      {
+       "type": "partial",
+       "text": "hello there",
+       "offset_ms": 0
+      }
+     ]
+    ]
+   ],
+   "steps": [
+    {
+     "audio": 1
+    }
+   ],
+   "expect": {
+    "types": [
+     "ready",
+     "partial",
+     "error"
+    ],
+    "frames": {
+     "error": {
+      "code": "decide",
+      "msg": 1,
+      "kept": "hello there"
+     }
+    },
+    "close": 1011,
+    "quas": [],
+    "decides": 2
+   }
+  },
+  {
+   "name": "speech failing mid-session fails with speech and keeps the words",
+   "form": {},
+   "decide": {
+    "p": 0.1
+   },
+   "speech": [
+    [
+     [
+      {
+       "type": "partial",
+       "text": "keep these words",
+       "offset_ms": 0
+      }
+     ]
+    ]
+   ],
+   "speechFailAfter": 2,
+   "steps": [
+    {
+     "audio": 1
+    },
+    {
+     "until": "check"
+    },
+    {
+     "audio": 1
+    }
+   ],
+   "expect": {
+    "types": [
+     "ready",
+     "partial",
+     "check",
+     "error"
+    ],
+    "frames": {
+     "error": {
+      "code": "speech",
+      "msg": 1,
+      "kept": "keep these words"
+     }
+    },
+    "close": 1011,
+    "quas": [],
+    "decides": 1
+   }
+  },
+  {
+   "name": "cancel closes 1000, sends nothing, and cancels speech",
+   "form": {},
+   "decide": {
+    "p": 0.1
+   },
+   "speech": [
+    [
+     [
+      {
+       "type": "partial",
+       "text": "never mind",
+       "offset_ms": 0
+      }
+     ]
+    ]
+   ],
+   "steps": [
+    {
+     "audio": 1
+    },
+    {
+     "until": "check"
+    },
+    {
+     "text": {
+      "type": "cancel"
+     }
+    }
+   ],
+   "expect": {
+    "types": [
+     "ready",
+     "partial",
+     "check"
+    ],
+    "close": 1000,
+    "quas": [],
+    "decides": 1,
+    "speechControl": [
+     [
+      {
+       "type": "cancel"
+      }
+     ]
+    ]
+   }
+  },
+  {
+   "name": "a session over the limit is answered busy",
+   "form": {},
+   "decide": {
+    "p": 0.1
+   },
+   "speech": [
+    []
+   ],
+   "maxSessions": 1,
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "second": "busy"
+    },
+    {
+     "text": {
+      "type": "cancel"
+     }
+    }
+   ],
+   "expect": {
+    "types": [
+     "ready"
+    ],
+    "close": 1000,
+    "quas": [],
+    "decides": 0
+   }
+  },
+  {
+   "name": "a speech stream past its age is ended and a new one opened, and the words of both make one message",
+   "form": {},
+   "decide": {
+    "p": 0.1
+   },
+   "rotateMs": 50,
+   "speech": [
+    [
+     [
+      {
+       "type": "partial",
+       "text": "first part",
+       "offset_ms": 0
+      }
+     ]
+    ],
+    [
+     [
+      {
+       "type": "partial",
+       "text": "second part",
+       "offset_ms": 0
+      }
+     ]
+    ]
+   ],
+   "steps": [
+    {
+     "audio": 1
+    },
+    {
+     "until": "check"
+    },
+    {
+     "sleep": 80
+    },
+    {
+     "audio": 1
+    },
+    {
+     "until": "check#2"
+    },
+    {
+     "text": {
+      "type": "end"
+     }
+    }
+   ],
+   "expect": {
+    "types": [
+     "ready",
+     "partial",
+     "check",
+     "partial",
+     "check",
+     "done"
+    ],
+    "frames": {
+     "done": {
+      "msg": 1,
+      "text": "first part second part"
+     }
+    },
+    "close": 1000,
+    "quas": [],
+    "decides": 2,
+    "speechControl": [
+     [
+      {
+       "type": "end"
+      }
+     ],
+     [
+      {
+       "type": "cancel"
+      }
+     ]
+    ]
+   }
+  }
+ ]
+}

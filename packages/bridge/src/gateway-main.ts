@@ -24,6 +24,8 @@ Usage: figaro-gateway --upstream-url URL --speech-socket PATH --admin USER --sto
                        [--edge-secret-file PATH] [--origin URL]...
                        [--upstream-token-file PATH | --token-url URL --client-id ID --client-secret-file PATH [--audience URL]]
                        [--otlp-endpoint URL] [--no-attach] [--no-deflate] [--fault-socket PATH]
+                       [--handsfree-outfit NAME] [--handsfree-threshold P] [--handsfree-gap-ms N]
+                       [--handsfree-stop TEXT] [--no-handsfree]
 
   --upstream-url URL     the figaro daemon's endpoint, e.g. wss://gluck.tailnet.ts.net:7445/door
                         (ws+unix://PATH:/door for a daemon's web socket)
@@ -52,6 +54,14 @@ Usage: figaro-gateway --upstream-url URL --speech-socket PATH --admin USER --sto
   --no-deflate          do not offer permessage-deflate on /rpc and /audio (default: offer it)
   --no-attach           refuse POST /attach and qua attachments (default: take them; needs
                         magick, pdfinfo, pdftotext and pdftoppm on PATH)
+  --handsfree-outfit NAME  the outfit /stt/handsfree decides in (default handsfree-decide); the
+                        gateway calls figaro.decide as its own principal, not on behalf of the
+                        user, so the daemon must grant it decide:outfit:NAME
+  --handsfree-threshold P  send once the decide model gives "complete" at least P (default 0.9)
+  --handsfree-gap-ms N  pause between one decide answer and the next call (default 100)
+  --handsfree-stop TEXT the stop rule for a figaro whose form has no system.handsfree.stop
+                        (default: the speaker ends with the words over and out)
+  --no-handsfree        answer /stt/handsfree with 404
   --otlp-endpoint URL   post spans to URL/v1/traces and figchat.gateway.* metrics to URL/v1/metrics
                         as OTLP/HTTP JSON (e.g. http://127.0.0.1:4318);
                         without it the gateway makes no spans and passes traceparent through
@@ -59,6 +69,7 @@ Usage: figaro-gateway --upstream-url URL --speech-socket PATH --admin USER --sto
 Routes behind the edge gate: /rpc (WebSocket, JSON-RPC, aria methods), /audio/<aria>
 (WebSocket, audio frames), GET /audio/key/<key> (replay from the speech service), POST /stt?aria=<store>/<aria>
 (a recording in, {text, duration_ms, audio_id} out), POST /stt/key/<key> (re-transcribe a stored clip),
+/stt/stream and /stt/handsfree (WebSocket, live dictation; hands-free sends to the figaro on its own),
 POST /attach (an image or pdf in, an id out for the next figaro.qua's attachments).`;
 
 const { values } = parseArgs({
@@ -73,6 +84,11 @@ const { values } = parseArgs({
     "otlp-endpoint": { type: "string" },
     "no-attach": { type: "boolean" },
     "no-deflate": { type: "boolean" },
+    "handsfree-outfit": { type: "string" },
+    "handsfree-threshold": { type: "string" },
+    "handsfree-gap-ms": { type: "string" },
+    "handsfree-stop": { type: "string" },
+    "no-handsfree": { type: "boolean" },
     "fault-socket": { type: "string" },
     "speech-socket": { type: "string" },
     store: { type: "string" },
@@ -139,6 +155,11 @@ try {
     if (refusal) throw new Error(refusal);
     faults = new Faults(say);
   }
+  const threshold = Number(values["handsfree-threshold"] ?? "0.9");
+  if (!(threshold > 0 && threshold <= 1)) throw new Error("--handsfree-threshold must be above 0 and at most 1");
+  const gapMs = Number(values["handsfree-gap-ms"] ?? "100");
+  if (!(Number.isInteger(gapMs) && gapMs >= 0 && gapMs <= 60_000)) throw new Error("--handsfree-gap-ms must be a whole number of ms from 0 to 60000");
+  const ownCredential = (): Credential | undefined => (minter ? bearer(() => (minter as ClientCredentials).token()) : token ? bearer(token) : undefined);
   const exporter = values["otlp-endpoint"] ? otlpExporter({ endpoint: values["otlp-endpoint"], service: "figaro-gateway", log: (line) => process.stderr.write(`figaro-gateway: ${line}\n`) }) : undefined;
   const attachments = values["no-attach"] ? undefined : new AttachStore({ tools: systemTools() });
   const dictations = new Dictations({ socket: values["speech-socket"], store: values.store, log: say });
@@ -168,6 +189,24 @@ try {
     dictations,
     ...stt({ socket: values["speech-socket"], store: values.store, dictations, log: (line) => process.stderr.write(`figaro-gateway: ${line}\n`), ...(faults ? { gate: () => (faults as Faults).speechGate() } : {}) }),
     ...(values.origin ? { origins: values.origin } : {}),
+    ...(values["no-handsfree"]
+      ? {}
+      : {
+          handsfree: {
+            outfit: values["handsfree-outfit"] ?? "handsfree-decide",
+            knobs: { threshold, gapMs },
+            ...(values["handsfree-stop"] ? { defaultStop: values["handsfree-stop"] } : {}),
+            decideUpstream: () => {
+              const credential = ownCredential();
+              const dial = webSocketDial({
+                url,
+                ...(credential ? { credential } : {}),
+                WebSocket: WebSocket as unknown as NonNullable<Parameters<typeof webSocketDial>[0]["WebSocket"]>,
+              });
+              return minter ? redialAfterRejection(dial, (g) => (minter as ClientCredentials).rejected(g), () => (minter as ClientCredentials).generation) : dial;
+            },
+          },
+        }),
   });
   process.stderr.write(`figaro-gateway: listening on ${g.address}, upstream ${redact(url)}\n`);
   if (faults) await faultSocket(values["fault-socket"] as string, faults, say);

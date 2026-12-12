@@ -58,6 +58,8 @@ every request needs the edge secret in `X-Figaro-Edge` and the admin in
 - `POST /stt?aria=<store>/<aria>`: dictation. See below.
 - `POST /stt/key/<store>/<aria>:<turn>/in`: re-transcribe a stored clip. See below.
 - `/stt/stream?aria=<store>/<aria>&lang=<bcp47>` (WebSocket): live dictation. See below.
+- `/stt/handsfree?aria=<store>/<aria>&lang=<bcp47>` (WebSocket): hands-free dictation that
+  sends to the figaro on its own when the words meet its stop rule. See below.
 - Anything else goes to `GatewayOptions.routes` (HTTP) or `GatewayOptions.sockets`
   (upgrades), else 404. `figaro-gateway` mounts `stt({socket, store})` on both.
 
@@ -151,6 +153,68 @@ Server to client, text (JSON):
   closed early), `unreachable` (speech socket down, or not ready within 2 s of audio).
 
 A client that drops mid-stream cancels recognition upstream.
+
+## /stt/handsfree
+
+Hands-free: the client streams audio as on `/stt/stream`; the gateway transcribes it,
+shows the words, and decides on its own when the message is complete, then sends it
+to the aria as a prompt. The wire contract is the one `/stt/stream` uses for the query
+(`aria`, `lang`, `session`) and the audio frames (PCM s16le, 16 kHz, mono, 2 to 6400
+bytes, even). At most 2 hands-free sockets at once, apart from the clip slots
+(`busy` beyond).
+
+The stop rule is the aria's form key `system.handsfree.stop`, read as the user when the
+socket opens and again after every send; `system.*` never reaches the aria's context.
+Without it the gateway's `--handsfree-stop` applies (default: the speaker ends with the
+words over and out). The threshold and the gap are gateway flags.
+
+The loop: whenever the pending words (every final since the last send, then the
+current partial) change, the gateway calls `figaro.decide` with the whole pending
+transcript as `context`, the question built from the stop rule, and `outfit` set to
+`--handsfree-outfit`. One call at a time, never two; the next starts `--handsfree-gap-ms`
+after the last answer, and only on words that changed (case and punctuation do not
+count). An answer at or over `--handsfree-threshold` for words that have not changed
+since the call sends them with `figaro.qua` as the user; if words were added meanwhile
+nothing is sent and the new words are asked about. Words spoken after the sent ones
+stay pending as the next message. A failed decide is retried after the gap times 2,
+4, 8 and so on; the fifth failure in a row ends the session.
+
+`figaro.decide` is not delegable, so the gateway calls it as its own principal on a
+second upstream connection without `X-Figaro-On-Behalf-Of`. The daemon must grant that
+principal `decide:outfit:<name>` and nothing more is needed; such a caller may not
+choose the provider or model, the outfit's `[system.decide]` does.
+
+Speech streams last at most 5 minutes, so the gateway ends its stream after 4.5
+minutes (or 8.64 MB) and opens the next one first; the old stream's last words still
+land, before the new stream's. The client sees one stream.
+
+Client to server, text: `{"type":"end"}` (stop listening, send nothing more; a send
+already in flight finishes and reports `sent`; then `done`, close 1000),
+`{"type":"cancel"}` (close 1000, nothing more), `{"type":"clear"}` (drop the pending
+words and keep listening; the next partial carries the next message number).
+
+Server to client, text (JSON):
+
+- `{type:"ready", stop:{text, source:"form"|"default"}, threshold, gap_ms}`.
+- `{type:"partial", msg, text}`: the whole pending transcript of message `msg`
+  (from 1, only grows); each replaces the last for the same `msg`.
+- `{type:"check", msg, p, ms}`: one decide answer (the probability of complete, the
+  call's round trip). A client may ignore it.
+- `{type:"sent", msg, text}`: the aria took `text` as a prompt. No partial of `msg`
+  follows it.
+- `{type:"stop", text, source}`: the rule changed on the form since the last read.
+- `{type:"done", msg, text}`: after `end`; `text` is the unsent remainder. Close 1000.
+- `{type:"error", code, text, msg, kept}`, then close 1011 (1008 for `bad-request`);
+  `kept` is the unsent remainder. Codes: `bad-request`, `busy`, `idle` (no audio frame
+  for 10 s), `too-long` (2 hours, or one message over 40000 characters), `speech`,
+  `unreachable`, `stop` (the form could not be read), `decide`, `send` (the aria
+  refused the prompt).
+
+A socket is one session: a client that reconnects starts again at message 1.
+
+Log lines: `handsfree: ready aria= stop=form|default`, `handsfree: decide failed (N in a
+row)`, `handsfree: speech stream N retired after`, and one closing line (`ended`,
+`cancelled`, `client left`, or the error code), each with `session=`; no words.
 
 ## /audio frames
 
