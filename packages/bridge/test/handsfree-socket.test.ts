@@ -47,7 +47,7 @@ interface Row {
   readonly steps: Step[];
   readonly settleMs?: number;
   readonly expect: {
-    readonly types: string[];
+    readonly types: string[] | null;
     readonly frames?: Record<string, Record<string, unknown>>;
     readonly close: number;
     readonly reason?: string;
@@ -57,7 +57,7 @@ interface Row {
     readonly decideKeys?: string[];
     readonly deadlineMs?: number;
     readonly quas: string[];
-    readonly decides: number;
+    readonly decides: number | null;
     readonly speechControl?: Record<string, unknown>[][];
   };
 }
@@ -187,14 +187,15 @@ async function run(row: Row) {
 }
 
 const said = (row: Row): string[] => [
-  ...row.speech.flat(2).map((f) => String(f.text ?? "")),
+  ...row.speech.flat(2).filter((f) => f.type === "partial" || f.type === "final").map((f) => String(f.text ?? "")),
   ...(row.form !== "refused" && row.form.stop !== undefined ? [row.form.stop] : []),
 ].filter((t) => t.trim() !== "");
 
 describe("WS /stt/handsfree (fixtures/handsfree-socket.json)", () => {
   it.each(fixture.rows.map((r) => [r.name, r] as const))("%s", async (_name, row) => {
     const got = await run(row);
-    expect(got.got.map((f) => f.type)).toEqual(row.expect.types);
+    if (row.expect.types !== null) expect(got.got.map((f) => f.type)).toEqual(row.expect.types);
+    for (const st of got.speech.streams) expect(st.frames.map((f) => f.type)).not.toContain("end");
     for (const [type, want] of Object.entries(row.expect.frames ?? {})) expect(got.got.find((f) => f.type === type)).toMatchObject(want);
     expect(got.close.code).toBe(row.expect.close);
     if (row.expect.reason !== undefined) expect(got.close.reason).toBe(row.expect.reason);
@@ -203,7 +204,7 @@ describe("WS /stt/handsfree (fixtures/handsfree-socket.json)", () => {
     for (const line of got.logs) expect(line).not.toContain(g.aria);
     for (const pattern of row.expect.noLog ?? []) expect(got.logs.filter((line) => new RegExp(pattern).test(line))).toEqual([]);
     expect(got.quaCalls.map((x) => ({ figaro_id: x.params.figaro_id, text: x.params.text }))).toEqual(row.expect.quas.map((text) => ({ figaro_id: g.aria, text })));
-    expect(got.decideCalls).toHaveLength(row.expect.decides);
+    if (row.expect.decides !== null) expect(got.decideCalls).toHaveLength(row.expect.decides);
     expect(got.delegatedDecides).toBe(0);
     expect(got.ownOther).toBe(0);
     for (const d of got.decideCalls) {

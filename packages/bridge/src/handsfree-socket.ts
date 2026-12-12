@@ -27,6 +27,7 @@ export interface HandsfreeOptions {
 const langParam = /^[a-z]{2,3}(-[A-Z]{2})?$/;
 const maxFrameBytes = 6400;
 const maxHeldBytes = 64000;
+const retireMarginMs = 300;
 
 type Code = LoopFailure | "disabled" | "bad-aria" | "bad-request" | "busy" | "idle" | "speech" | "unreachable" | "stop";
 
@@ -39,7 +40,7 @@ interface Stream {
   held: Buffer[];
   heldBytes: number;
   retiring: boolean;
-  unsettled: boolean;
+  heard: number;
   settle: (() => void) | undefined;
 }
 
@@ -142,7 +143,7 @@ export function attendHandsfree(o: HandsfreeOptions, ws: WebSocket, req: Incomin
       held: [],
       heldBytes: 0,
       retiring: false,
-      unsettled: false,
+      heard: 0,
       settle: undefined,
     };
     streams.add(s);
@@ -164,18 +165,13 @@ export function attendHandsfree(o: HandsfreeOptions, ws: WebSocket, req: Incomin
       if ((f.type === "partial" || f.type === "final") && typeof f.text === "string" && typeof f.offset_ms === "number") {
         if (loop) loop.speech(s.gen, f as SpeechText);
         else transcript.apply(s.gen, f as SpeechText);
-        s.unsettled = f.type === "partial";
-        if (!s.unsettled) s.settle?.();
-        return;
-      }
-      if (f.type === "done" && s.retiring) {
-        streams.delete(s);
-        s.up.close(1000);
+        const reach = typeof (f as { duration_ms?: unknown }).duration_ms === "number" ? f.offset_ms + ((f as { duration_ms: number }).duration_ms) : f.offset_ms;
+        if (f.type === "final" && s.retiring && reach >= s.heard / 32 - retireMarginMs) s.settle?.();
         return;
       }
       if (f.type === "error" && s.retiring) {
         log(`handsfree: a retired speech stream failed: ${String((f as { text?: unknown }).text)}`);
-        streams.delete(s);
+        s.settle?.();
         return;
       }
       fail("speech", f.type === "error" ? `speech: ${String((f as { text?: unknown }).text)}` : "speech ended the stream");
@@ -235,6 +231,7 @@ export function attendHandsfree(o: HandsfreeOptions, ws: WebSocket, req: Incomin
   };
 
   const retire = (s: Stream): void => {
+    s.heard = s.bytes;
     const silence = Buffer.alloc(3200);
     let fed = 0;
     const feed = setInterval(() => {
@@ -252,7 +249,6 @@ export function attendHandsfree(o: HandsfreeOptions, ws: WebSocket, req: Incomin
         s.up.close(1000);
       } else s.up.terminate();
     };
-    if (!s.unsettled) s.settle();
   };
 
   const toSpeech = (b: Buffer): void => {
