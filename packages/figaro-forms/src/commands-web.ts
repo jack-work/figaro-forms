@@ -14,7 +14,8 @@ export type GatewayMethod =
   | "figaro.fork"
   | "figaro.list"
   | "figaro.create"
-  | "figaro.set";
+  | "figaro.set"
+  | "figaro.models.pick";
 
 export type WebRoute =
   | { readonly on: "gateway"; readonly methods: readonly GatewayMethod[]; readonly form?: string; readonly limits?: string }
@@ -45,7 +46,7 @@ export const webCommands: { readonly [name in CommandName]: WebRoute } = {
   list: viaGateway(["figaro.form"], { form: "@troupe" }),
   lsh: viaGateway(["figaro.form"], { form: "@troupe" }),
   recent: viaGateway(["figaro.form"], { form: "@recent" }),
-  models: viaGateway(["figaro.form"], { form: "@models" }),
+  models: viaGateway(["figaro.form", "figaro.models.pick"], { form: "@models", limits: "a pick sets only the aria's provider and model, to a pair @models lists; the daemon allows it for the owner, or for a provider the aria's box lists" }),
   reaped: viaGateway(["figaro.form"], { form: "@reaped", limits: "the list only; restore and purge are refused (" + delegated + ")" }),
   troupe: viaGateway(["figaro.form"], { form: "@troupe", limits: "the bare view only; login, join, leave and the root's verbs are refused (" + delegated + ")" }),
   state: viaGateway(["figaro.form", "figaro.set"], { limits: "show, listen, set, delete and unset; new, fork, rm, outfit and apply are refused (form.create is not passed, and " + delegated + ")" }),
