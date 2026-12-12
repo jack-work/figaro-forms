@@ -2633,6 +2633,46 @@
     ],
     "decides": 1
    }
+  },
+  {
+   "name": "with no threshold configured, ready carries the code default (0.95 until the real-speech re-measure)",
+   "form": {},
+   "decide": {
+    "p": 0.5
+   },
+   "speech": [
+    []
+   ],
+   "hf": {
+    "knobs": {
+     "gapMs": 10,
+     "failLimit": 2
+    }
+   },
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "text": {
+      "type": "end"
+     }
+    }
+   ],
+   "expect": {
+    "types": [
+     "ready",
+     "done"
+    ],
+    "frames": {
+     "ready": {
+      "threshold": 0.95
+     }
+    },
+    "close": 1000,
+    "quas": [],
+    "decides": 0
+   }
   }
  ]
 }

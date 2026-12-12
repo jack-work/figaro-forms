@@ -174,8 +174,8 @@ try {
     if (refusal) throw new Error(refusal);
     faults = new Faults(say);
   }
-  const threshold = Number(values["handsfree-threshold"] ?? "0.95");
-  if (!(threshold > 0 && threshold <= 1)) throw new Error("--handsfree-threshold must be above 0 and at most 1");
+  const threshold = values["handsfree-threshold"] === undefined ? undefined : Number(values["handsfree-threshold"]);
+  if (threshold !== undefined && !(threshold > 0 && threshold <= 1)) throw new Error("--handsfree-threshold must be above 0 and at most 1");
   const gapMs = Number(values["handsfree-gap-ms"] ?? "100");
   if (!(Number.isInteger(gapMs) && gapMs >= 0 && gapMs <= 60_000)) throw new Error("--handsfree-gap-ms must be a whole number of ms from 0 to 60000");
   const msFlag = (name: string, fallback: number): number => {
@@ -228,7 +228,7 @@ try {
       : {
           handsfree: {
             outfit: values["handsfree-outfit"] ?? "handsfree-decide",
-            knobs: { threshold, gapMs, deadlineMs },
+            knobs: { ...(threshold !== undefined ? { threshold } : {}), gapMs, deadlineMs },
             sendDeadline: values["handsfree-send-deadline"] === true,
             ...(values["handsfree-stop"] ? { defaultStop: values["handsfree-stop"] } : {}),
             decideUpstream: () => {

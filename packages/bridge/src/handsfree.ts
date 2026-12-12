@@ -46,7 +46,7 @@ export interface LoopKnobs {
 }
 
 export const defaultKnobs: LoopKnobs = {
-  threshold: 0.9,
+  threshold: 0.95,
   gapMs: 100,
   failLimit: 5,
   maxChars: 40_000,
