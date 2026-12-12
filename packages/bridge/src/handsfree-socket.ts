@@ -26,7 +26,7 @@ const langParam = /^[a-z]{2,3}(-[A-Z]{2})?$/;
 const maxFrameBytes = 6400;
 const maxHeldBytes = 64000;
 
-type Code = LoopFailure | "bad-request" | "busy" | "idle" | "speech" | "unreachable" | "stop";
+type Code = LoopFailure | "bad-aria" | "bad-request" | "busy" | "idle" | "speech" | "unreachable" | "stop";
 
 interface Stream {
   readonly gen: number;
@@ -48,12 +48,15 @@ export function attendHandsfree(o: HandsfreeOptions, ws: WebSocket, req: Incomin
   const send = (f: Record<string, unknown>): void => {
     if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(f));
   };
+  const short = aria ? (aria[0].split("/")[1] as string).slice(0, 8) : "invalid";
+  log(`handsfree: open aria=${short} lang=${langParam.test(lang) ? lang : "invalid"}`);
   const refuse = (code: Code, text: string, close: number): void => {
+    log(`handsfree: refused code=${code} close=${close} reason=${text}`);
     send({ type: "error", code, text });
-    ws.close(close);
+    ws.close(close, code);
   };
-  if (!aria || aria[1] !== o.store) return refuse("bad-request", `aria must be ${o.store}/<32 hex>`, 1008);
-  if (!langParam.test(lang)) return refuse("bad-request", "lang must look like en-US", 1008);
+  if (!aria || aria[1] !== o.store) return refuse("bad-aria", `the aria query field must be ${o.store}/<32 hex>, with nothing after it`, 1008);
+  if (!langParam.test(lang)) return refuse("bad-request", "the lang query field must look like en-US", 1008);
   const release = admit();
   if (!release) return refuse("busy", "too many hands-free sessions", 1011);
   const id = aria[0].split("/")[1] as string;
@@ -108,10 +111,10 @@ export function attendHandsfree(o: HandsfreeOptions, ws: WebSocket, req: Incomin
     void settled().then(() => {
       const kept = transcript.text();
       const msg = loop?.message ?? 1;
-      log(`handsfree: ${code} after ${Date.now() - started} ms, msg ${msg}: ${text}`);
+      log(`handsfree: error code=${code} close=${close} after ${Date.now() - started} ms, msg ${msg}: ${text}`);
       finish();
       send({ type: "error", code, text, msg, kept });
-      if (ws.readyState === ws.OPEN) ws.close(close);
+      if (ws.readyState === ws.OPEN) ws.close(close, code);
     });
   };
 
@@ -193,7 +196,7 @@ export function attendHandsfree(o: HandsfreeOptions, ws: WebSocket, req: Incomin
     });
     const k = { ...defaultKnobs, ...o.knobs };
     send({ type: "ready", stop, threshold: k.threshold, gap_ms: k.gapMs });
-    log(`handsfree: ready aria=${id} stop=${stop.source}`);
+    log(`handsfree: ready aria=${short} stop=${stop.source}`);
     loop.start();
   };
   const stopLate = setTimeout(() => fail("stop", "the figaro's form did not answer in time"), o.stopReadMs ?? 5_000);

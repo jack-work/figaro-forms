@@ -47,6 +47,9 @@ interface Row {
     readonly types: string[];
     readonly frames?: Record<string, Record<string, unknown>>;
     readonly close: number;
+    readonly reason?: string;
+    readonly logs?: string[];
+    readonly opens?: number;
     readonly quas: string[];
     readonly decides: number;
     readonly speechControl?: Record<string, unknown>[][];
@@ -75,7 +78,7 @@ function dial(port: number, query: string, headers: Record<string, string>) {
   ws.on("message", (d, binary) => {
     if (!binary) got.push(JSON.parse(d.toString()) as Record<string, unknown>);
   });
-  const closed = new Promise<number>((ok) => ws.once("close", (code) => ok(code)));
+  const closed = new Promise<{ code: number; reason: string }>((ok) => ws.once("close", (code, reason) => ok({ code, reason: reason.toString() })));
   const opened = new Promise<void>((ok) => ws.once("open", () => ok()));
   return { ws, got, closed, opened };
 }
@@ -147,7 +150,7 @@ async function run(row: Row) {
     else if ("text" in step) c.ws.send(JSON.stringify(step.text));
     else if ("second" in step) {
       const second = dial(port, query, {});
-      expect(await second.closed).toBe(1011);
+      expect((await second.closed).code).toBe(1011);
       expect(second.got.map((f) => f.code)).toEqual([step.second]);
     } else if ("next" in step) {
       await c.closed;
@@ -176,7 +179,11 @@ describe("WS /stt/handsfree (fixtures/handsfree-socket.json)", () => {
     const got = await run(row);
     expect(got.got.map((f) => f.type)).toEqual(row.expect.types);
     for (const [type, want] of Object.entries(row.expect.frames ?? {})) expect(got.got.find((f) => f.type === type)).toMatchObject(want);
-    expect(got.close).toBe(row.expect.close);
+    expect(got.close.code).toBe(row.expect.close);
+    if (row.expect.reason !== undefined) expect(got.close.reason).toBe(row.expect.reason);
+    for (const pattern of row.expect.logs ?? []) expect(got.logs.some((line) => new RegExp(pattern).test(line))).toBe(true);
+    expect(got.logs.filter((line) => line.startsWith("handsfree: open "))).toHaveLength(row.expect.opens ?? 1);
+    for (const line of got.logs) expect(line).not.toContain(g.aria);
     expect(got.quaCalls.map((x) => ({ figaro_id: x.params.figaro_id, text: x.params.text }))).toEqual(row.expect.quas.map((text) => ({ figaro_id: g.aria, text })));
     expect(got.decideCalls).toHaveLength(row.expect.decides);
     expect(got.delegatedDecides).toBe(0);

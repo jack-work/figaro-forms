@@ -229,16 +229,21 @@ Server to client, text (JSON):
 - `{type:"stop", text, source}`: the rule changed on the form since the last read.
 - `{type:"done", msg, text}`: after `end`; `text` is the unsent remainder. Close 1000.
 - `{type:"error", code, text, msg, kept}`, then close 1011 (1008 for `bad-request`);
-  `kept` is the unsent remainder. A failure during a hand-off waits for it (at most
+  `kept` is the unsent remainder; the close reason is the code. A failure during a hand-off waits for it (at most
   15 s): if the aria took the words, `sent` comes first and `kept` never holds them;
   if not, `kept` does. Never both. Codes: `bad-request`, `busy`, `idle` (no audio frame
   for 10 s), `too-long` (2 hours, or one message over 40000 characters), `speech`,
   `unreachable`, `stop` (the form could not be read), `decide`, `send` (the aria
-  refused the prompt).
+  refused the prompt), and `bad-aria` (the `aria` query field is not
+  `<store>/<32 hex>` of this gateway's store, or has anything after the id; close
+  1008).
 
 A socket is one session: a client that reconnects starts again at message 1.
 
-Log lines: `handsfree: ready aria= stop=form|default`, `handsfree: decide failed (N in a
+Log lines: `handsfree: open aria= lang=` for every upgrade (the aria's first 8 hex, or
+`invalid`), `handsfree: refused code= close= reason=` for every refusal before the
+session starts, `handsfree: error code= close= after ...` for every failure,
+`handsfree: ready aria= stop=form|default`, `handsfree: decide failed (N in a
 row)`, `handsfree: speech stream N retired after`, and one closing line (`ended`,
 `cancelled`, `client left`, or the error code), each with `session=`; no words.
 

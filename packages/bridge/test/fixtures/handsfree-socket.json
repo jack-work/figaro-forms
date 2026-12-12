@@ -93,6 +93,10 @@
        "type": "cancel"
       }
      ]
+    ],
+    "logs": [
+     "^handsfree: open aria=01234567 lang=en-US session=-$",
+     "^handsfree: ready aria=01234567 stop=form session=-$"
     ]
    }
   },
@@ -207,7 +211,7 @@
    }
   },
   {
-   "name": "an aria of another store is refused with bad-request and 1008, before speech or the form",
+   "name": "an aria of another store is refused with bad-aria and 1008, before speech or the form, and logged",
    "form": {},
    "decide": {
     "p": 0.5
@@ -221,10 +225,73 @@
     ],
     "frames": {
      "error": {
-      "code": "bad-request"
+      "code": "bad-aria"
      }
     },
     "close": 1008,
+    "quas": [],
+    "decides": 0,
+    "reason": "bad-aria",
+    "logs": [
+     "^handsfree: open aria=01234567 lang=en-US session=-$",
+     "^handsfree: refused code=bad-aria close=1008 reason="
+    ]
+   }
+  },
+  {
+   "name": "an aria id with the page's query stuck to it is refused with bad-aria naming the field, and logged without the id",
+   "form": {},
+   "decide": {
+    "p": 0.5
+   },
+   "speech": [],
+   "query": "?aria=sample%2F0123456789abcdef0123456789abcdef%3Frev%3De79a9e25",
+   "steps": [],
+   "expect": {
+    "types": [
+     "error"
+    ],
+    "frames": {
+     "error": {
+      "code": "bad-aria",
+      "text": "the aria query field must be sample/<32 hex>, with nothing after it"
+     }
+    },
+    "close": 1008,
+    "reason": "bad-aria",
+    "logs": [
+     "^handsfree: open aria=invalid lang=en-US session=-$",
+     "^handsfree: refused code=bad-aria close=1008 reason=the aria query field"
+    ],
+    "quas": [],
+    "decides": 0
+   }
+  },
+  {
+   "name": "a malformed lang is refused with bad-request naming the field",
+   "form": {},
+   "decide": {
+    "p": 0.5
+   },
+   "speech": [],
+   "query": "?aria=sample%2F0123456789abcdef0123456789abcdef&lang=english",
+   "steps": [],
+   "expect": {
+    "types": [
+     "error"
+    ],
+    "frames": {
+     "error": {
+      "code": "bad-request",
+      "text": "the lang query field must look like en-US"
+     }
+    },
+    "close": 1008,
+    "reason": "bad-request",
+    "logs": [
+     "^handsfree: open aria=01234567 lang=invalid session=-$",
+     "^handsfree: refused code=bad-request close=1008"
+    ],
     "quas": [],
     "decides": 0
    }
@@ -375,7 +442,11 @@
     "quas": [
      "do it now over and out"
     ],
-    "decides": 1
+    "decides": 1,
+    "logs": [
+     "^handsfree: error code=send close=1011 after "
+    ],
+    "reason": "send"
    }
   },
   {
@@ -867,7 +938,11 @@
     ],
     "close": 1000,
     "quas": [],
-    "decides": 0
+    "decides": 0,
+    "opens": 3,
+    "logs": [
+     "^handsfree: refused code=busy close=1011 reason="
+    ]
    }
   },
   {
