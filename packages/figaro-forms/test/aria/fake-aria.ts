@@ -356,6 +356,8 @@ export class FakeAria {
         return;
       }
       case "figaro.list": {
+        const refusedList = this.refuseMethod.get(f.method);
+        if (refusedList) return err(refusedList.message, refusedList.code);
         const limit = typeof f.params.limit === "number" ? f.params.limit : undefined;
         const from = typeof f.params.before === "string" ? this.rows.findIndex((r) => r.id === f.params.before) + 1 : 0;
         const page = limit === undefined ? this.rows : this.rows.slice(from, from + limit);

@@ -1,0 +1,263 @@
+{
+ "listing": [
+  {
+   "id": "a1b2c3d4e5f60718293a4b5c6d7e8f90",
+   "short": "a1b2c",
+   "handle": "lantern-otter",
+   "display": "lantern-otter",
+   "state": "idle",
+   "kind": "conversation",
+   "mantra": "Tide tables for the harbour",
+   "last_active": 1700000005000
+  },
+  {
+   "id": "a1f00000000000000000000000000001",
+   "short": "a1f0",
+   "handle": "copper-heron",
+   "display": "copper-heron",
+   "state": "dormant",
+   "kind": "conversation",
+   "mantra": "Harbour lights audit",
+   "last_active": 1700000004000,
+   "retired_at": 1700000004500,
+   "roles": [
+    "@night-watch"
+   ]
+  },
+  {
+   "id": "b7c8d9e0f1a2b3c4d5e6f708192a3b4c",
+   "short": "b7c8d",
+   "handle": "velvet-quarry",
+   "display": "velvet-quarry",
+   "state": "dormant",
+   "kind": "conversation",
+   "mantra": "",
+   "last_active": 1700000003000
+  },
+  {
+   "id": "c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0",
+   "short": "c0c0c",
+   "handle": "gone-pelican",
+   "display": "gone-pelican",
+   "state": "dormant",
+   "kind": "conversation",
+   "mantra": "Harbour ferry times",
+   "last_active": 1700000006000,
+   "reaped_at": 1700000007000
+  },
+  {
+   "id": "@d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+   "short": "@d4d4d",
+   "handle": "@harbour-board",
+   "display": "@harbour-board",
+   "state": "form",
+   "kind": "form",
+   "mantra": "",
+   "last_active": 1700000002000,
+   "name": "Harbour Board"
+  },
+  {
+   "id": "e5e5e5e5",
+   "short": "e5e5e",
+   "handle": "",
+   "state": "anchor",
+   "kind": "null",
+   "last_active": 0
+  },
+  {
+   "id": "f6a7b8c9d0e1f2a3b4c5d6e7f8091a2b",
+   "short": "f6a7b",
+   "handle": "amber-harbour",
+   "display": "amber-harbour",
+   "state": "active",
+   "kind": "conversation",
+   "mantra": "Quay crane schedule",
+   "last_active": 1700000004000
+  },
+  {
+   "id": "0a0b0c0d0e0f0a0b0c0d0e0f0a0b0c0d",
+   "short": "0a0b0",
+   "handle": "tidal-wren",
+   "display": "tidal-wren",
+   "state": "dormant",
+   "kind": "conversation",
+   "mantra": "Notes on a1b2 checksums",
+   "last_active": 1700000001000
+  }
+ ],
+ "cases": [
+  {
+   "name": "a mantra word matches across case",
+   "params": {
+    "query": "HARBOUR"
+   },
+   "ids": [
+    "a1b2c3d4e5f60718293a4b5c6d7e8f90",
+    "a1f00000000000000000000000000001",
+    "f6a7b8c9d0e1f2a3b4c5d6e7f8091a2b"
+   ]
+  },
+  {
+   "name": "every term must hit, each in any field",
+   "params": {
+    "query": "harbour heron"
+   },
+   "ids": [
+    "a1f00000000000000000000000000001"
+   ]
+  },
+  {
+   "name": "a handle substring matches",
+   "params": {
+    "query": "quarr"
+   },
+   "ids": [
+    "b7c8d9e0f1a2b3c4d5e6f708192a3b4c"
+   ]
+  },
+  {
+   "name": "an id prefix matches, an id substring does not",
+   "params": {
+    "query": "a1b2"
+   },
+   "ids": [
+    "a1b2c3d4e5f60718293a4b5c6d7e8f90",
+    "0a0b0c0d0e0f0a0b0c0d0e0f0a0b0c0d"
+   ],
+   "note": "tidal-wren hits by its mantra, not by an id substring"
+  },
+  {
+   "name": "an id in the middle does not match",
+   "params": {
+    "query": "5e6f708"
+   },
+   "ids": []
+  },
+  {
+   "name": "a role handle matches with or without its @",
+   "params": {
+    "query": "@night"
+   },
+   "ids": [
+    "a1f00000000000000000000000000001"
+   ]
+  },
+  {
+   "name": "reaped and anchor rows never come back",
+   "params": {
+    "query": "pelican"
+   },
+   "ids": []
+  },
+  {
+   "name": "forms only when global",
+   "params": {
+    "query": "board"
+   },
+   "ids": []
+  },
+  {
+   "name": "a form by name when global",
+   "params": {
+    "query": "harbour board",
+    "global": true
+   },
+   "ids": [
+    "@d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4"
+   ]
+  },
+  {
+   "name": "a page ends with a cursor",
+   "params": {
+    "query": "harbour",
+    "limit": 2
+   },
+   "ids": [
+    "a1b2c3d4e5f60718293a4b5c6d7e8f90",
+    "a1f00000000000000000000000000001"
+   ],
+   "next_before": "1700000004000:a1f00000000000000000000000000001"
+  },
+  {
+   "name": "the cursor opens the next page",
+   "params": {
+    "query": "harbour",
+    "limit": 2,
+    "before": "1700000004000:a1f00000000000000000000000000001"
+   },
+   "ids": [
+    "f6a7b8c9d0e1f2a3b4c5d6e7f8091a2b"
+   ]
+  },
+  {
+   "name": "surrounding space is trimmed",
+   "params": {
+    "query": "  velvet  "
+   },
+   "ids": [
+    "b7c8d9e0f1a2b3c4d5e6f708192a3b4c"
+   ]
+  },
+  {
+   "name": "an empty query is refused",
+   "params": {
+    "query": "   "
+   },
+   "refused": "query is empty"
+  },
+  {
+   "name": "a query over 64 characters is refused",
+   "params": {
+    "query": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   },
+   "refused": "query is over 64 characters"
+  },
+  {
+   "name": "a query that is not a string is refused",
+   "params": {
+    "query": 7
+   },
+   "refused": "query must be a string"
+  },
+  {
+   "name": "a limit over 50 is refused",
+   "params": {
+    "query": "harbour",
+    "limit": 51
+   },
+   "refused": "limit is over 50"
+  },
+  {
+   "name": "a limit of zero is refused",
+   "params": {
+    "query": "harbour",
+    "limit": 0
+   },
+   "refused": "limit must be a positive integer"
+  },
+  {
+   "name": "a malformed cursor is refused",
+   "params": {
+    "query": "harbour",
+    "before": "yesterday"
+   },
+   "refused": "before must be a cursor"
+  },
+  {
+   "name": "an extra field is refused by name",
+   "params": {
+    "query": "harbour",
+    "ids_only": true
+   },
+   "refused": "may not carry ids_only"
+  },
+  {
+   "name": "global must be a boolean",
+   "params": {
+    "query": "harbour",
+    "global": "yes"
+   },
+   "refused": "global must be a boolean"
+  }
+ ]
+}

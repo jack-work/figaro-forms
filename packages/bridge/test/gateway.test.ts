@@ -11,6 +11,7 @@ import { FakeAria, tick } from "../../figaro-forms/test/aria/fake-aria.js";
 import { startGateway, type Gateway } from "../src/gateway.js";
 import { speechOverSocket } from "../src/speech.js";
 import { startFakeSpeech, type FakeSpeech } from "./fake-speech.js";
+import searchFixture from "./fixtures/search.json" with { type: "json" };
 
 const id = "0123456789abcdef0123456789abcdef";
 const secret = "s".repeat(40);
@@ -232,6 +233,44 @@ describe("figaro gateway", () => {
       else expect(reply.error?.message, field).toContain(`may not carry ${field}`);
     });
     expect(fake.calls.filter((c) => c.method === "figaro.models.pick").map((c) => c.params)).toEqual([{ figaro_id: id, provider: "acme", model: "quill-1" }]);
+  });
+
+  it("answers a figaro.list with a query itself from one upstream listing, and passes a plain list through", async () => {
+    const { fake, port } = await rig();
+    fake.rows = searchFixture.listing as unknown as typeof fake.rows;
+    fake.listRefused = 2;
+    const ws = await open(`ws://127.0.0.1:${port}/rpc`);
+    const got = collect(ws);
+    ws.send(JSON.stringify({ jsonrpc: "2.0", id: 700, method: "figaro.list", params: { query: "harbour", limit: 2 } }));
+    ws.send(JSON.stringify({ jsonrpc: "2.0", id: 701, method: "figaro.list", params: { query: "velvet" } }));
+    ws.send(JSON.stringify({ jsonrpc: "2.0", id: 702, method: "figaro.list", params: { query: "" } }));
+    ws.send(JSON.stringify({ jsonrpc: "2.0", id: 703, method: "figaro.list", params: { limit: 1 } }));
+    await until("every answer", () => got.length === 4);
+    const reply = (n: number) => got.find((g) => (g as { id: number }).id === n) as { result?: { figaros: { id: string }[]; next_before?: string; refused?: number; refused_why?: string }; error?: { message: string } };
+    expect(reply(700).result?.figaros.map((r) => r.id)).toEqual(["a1b2c3d4e5f60718293a4b5c6d7e8f90", "a1f00000000000000000000000000001"]);
+    expect(reply(700).result?.next_before).toBe("1700000004000:a1f00000000000000000000000000001");
+    expect(reply(700).result?.refused).toBe(2);
+    expect(reply(700).result?.refused_why).toBe("policy");
+    expect(reply(701).result?.figaros.map((r) => r.id)).toEqual(["b7c8d9e0f1a2b3c4d5e6f708192a3b4c"]);
+    expect(reply(702).error?.message).toContain("query is empty");
+    expect(reply(703).result?.figaros).toHaveLength(1);
+    expect(fake.calls.filter((c) => c.method === "figaro.list").map((c) => c.params)).toEqual([{}, { limit: 1 }]);
+  });
+
+  it("passes the upstream's refusal of a search to the asker, and asks again on the next search", async () => {
+    const { fake, port } = await rig();
+    fake.rows = searchFixture.listing as unknown as typeof fake.rows;
+    fake.refuseMethod.set("figaro.list", { code: -32020, message: "figaro.list: not allowed for this caller" });
+    const ws = await open(`ws://127.0.0.1:${port}/rpc`);
+    const got = collect(ws);
+    ws.send(JSON.stringify({ jsonrpc: "2.0", id: 710, method: "figaro.list", params: { query: "harbour" } }));
+    await until("the refusal", () => got.length === 1);
+    expect(got[0]).toMatchObject({ id: 710, error: { code: -32020, message: "figaro.list: not allowed for this caller" } });
+    fake.refuseMethod.delete("figaro.list");
+    ws.send(JSON.stringify({ jsonrpc: "2.0", id: 711, method: "figaro.list", params: { query: "velvet" } }));
+    await until("the answer", () => got.length === 2);
+    expect((got[1] as { result?: { figaros: { id: string }[] } }).result?.figaros.map((r) => r.id)).toEqual(["b7c8d9e0f1a2b3c4d5e6f708192a3b4c"]);
+    expect(fake.calls.filter((c) => c.method === "figaro.list")).toHaveLength(2);
   });
 
   it("passes an interrupt that keeps or clears the queue as asked, and nothing else", async () => {

@@ -6,6 +6,7 @@ import { fold, type AttachStore } from "./attach.js";
 import { audioIdPattern } from "./dictation.js";
 import { allowed, forbiddenField, queueDispositions } from "./methods.js";
 import { noSession } from "./session.js";
+import { searchListingMs, searchOf, searchRows, type Search } from "./search.js";
 
 const loggedAria = /^@?[A-Za-z0-9_-]{1,64}$/;
 const maxPending = 1024;
@@ -39,15 +40,87 @@ export function proxyUpstream(ws: WebSocket, dial: Dial, hub: AudioHub | undefin
     if (f.error) sp.fail(typeof f.error.message === "string" ? redact(f.error.message).slice(0, 200) : "error");
     sp.end();
   };
+  const own = new Map<number, { resolve(v: unknown): void; reject(e: Error): void }>();
+  let ownNext = Number.MAX_SAFE_INTEGER;
+  const listings = new Map<boolean, { at: number; rows: Promise<ListReply> }>();
+  const ownAnswer = (frame: string): boolean => {
+    if (own.size === 0 || ![...own.keys()].some((n) => frame.includes(`"id":${n}`))) return false;
+    let f: { id?: unknown; method?: unknown; result?: unknown; error?: { message?: unknown } };
+    try {
+      f = JSON.parse(frame) as typeof f;
+    } catch {
+      return false;
+    }
+    if (f.method !== undefined || typeof f.id !== "number") return false;
+    const waiting = own.get(f.id);
+    if (!waiting) return false;
+    own.delete(f.id);
+    if (f.error) waiting.reject(new UpstreamError(f.error));
+    else waiting.resolve(f.result);
+    return true;
+  };
   const abandon = (why: string): void => {
     for (const sp of pending.values()) {
       sp.fail(why);
       sp.end();
     }
     pending.clear();
+    for (const w of own.values()) w.reject(new Error(why));
+    own.clear();
+  };
+  const forward = (text: string): void => {
+    if (!up) {
+      queue.push(text);
+      return;
+    }
+    try {
+      up.send(text);
+    } catch (e) {
+      log(`upstream send failed: ${redact(e instanceof Error ? e.message : String(e))} session=${session}`);
+      gone = true;
+      ws.close(1011, "upstream closed");
+    }
+  };
+  const listing = (global: boolean): Promise<ListReply> => {
+    const held = listings.get(global);
+    if (held && Date.now() - held.at < searchListingMs) return held.rows;
+    const id = ownNext--;
+    const rows = new Promise<unknown>((resolve, reject) => {
+      own.set(id, { resolve, reject });
+      forward(JSON.stringify({ jsonrpc: "2.0", id, method: "figaro.list", params: global ? { global: true } : {} }));
+    }).then((r) => {
+      const reply = r as ListReply | null;
+      if (!reply || !Array.isArray(reply.figaros)) throw new Error("figaro.list answered without figaros");
+      return reply;
+    });
+    listings.set(global, { at: Date.now(), rows });
+    rows.catch(() => {
+      if (listings.get(global)?.rows === rows) listings.delete(global);
+    });
+    return rows;
+  };
+  const search = (asked: unknown, s: Search): void => {
+    const started = Date.now();
+    listing(s.global).then(
+      (reply) => {
+        const found = searchRows(reply.figaros, s);
+        log(`upstream: search terms=${s.terms.length} rows=${reply.figaros.length} found=${found.figaros.length} ms=${Date.now() - started} session=${session}`);
+        if (gone) return;
+        const result: Record<string, unknown> = { ...found };
+        if (typeof reply.refused === "number" && reply.refused > 0) result.refused = reply.refused;
+        if (typeof reply.refused_why === "string" && reply.refused_why !== "") result.refused_why = reply.refused_why;
+        ws.send(JSON.stringify({ jsonrpc: "2.0", id: asked, result }));
+      },
+      (e: unknown) => {
+        if (gone) return;
+        const error = e instanceof UpstreamError ? e.error : { code: -32603, message: `gateway: search: ${e instanceof Error ? e.message : String(e)}` };
+        ws.send(JSON.stringify({ jsonrpc: "2.0", id: asked, error }));
+      },
+    );
   };
   dial({
     message: (frame) => {
+      if (ownAnswer(frame)) return;
       answered(frame);
       if (!gone) ws.send(frame);
     },
@@ -119,6 +192,12 @@ export function proxyUpstream(ws: WebSocket, dial: Dial, hub: AudioHub | undefin
       return;
     }
     const params = frame.params as { figaro_id?: unknown; traceparent?: unknown; queue?: unknown } | null | undefined;
+    if (frame.method === "figaro.list" && typeof params === "object" && params !== null && "query" in params) {
+      const s = searchOf(params);
+      if (typeof s === "string") refuse(ws, frame.id ?? null, `gateway: figaro.list ${s}`);
+      else search(frame.id ?? null, s);
+      return;
+    }
     if (frame.method === "figaro.interrupt" && !queueDispositions.has(params?.queue)) {
       refuse(ws, frame.id ?? null, `gateway: figaro.interrupt queue must be "keep" or "clear"`);
       return;
@@ -183,17 +262,18 @@ export function proxyUpstream(ws: WebSocket, dial: Dial, hub: AudioHub | undefin
       if (params && (frame.method === "figaro.qua" || asked !== undefined)) params.traceparent = sp.traceparent;
       if (frame.method === "figaro.qua" && typeof aria === "string") hub?.noteTrace(aria, sp.context);
     }
-    const text = JSON.stringify(frame);
-    if (!up) {
-      queue.push(text);
-      return;
-    }
-    try {
-      up.send(text);
-    } catch (e) {
-      log(`upstream send failed: ${redact(e instanceof Error ? e.message : String(e))} session=${session}`);
-      gone = true;
-      ws.close(1011, "upstream closed");
-    }
+    forward(JSON.stringify(frame));
   });
+}
+
+interface ListReply {
+  readonly figaros: readonly unknown[];
+  readonly refused?: unknown;
+  readonly refused_why?: unknown;
+}
+
+class UpstreamError extends Error {
+  constructor(readonly error: { message?: unknown }) {
+    super(typeof error.message === "string" ? error.message : "upstream error");
+  }
 }

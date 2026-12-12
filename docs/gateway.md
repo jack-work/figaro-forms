@@ -16,7 +16,8 @@ every request needs the edge secret in `X-Figaro-Edge` and the admin in
   `figaro.form`, `figaro.read`, `figaro.qua`, `figaro.interrupt`, `figaro.queued`,
   `figaro.queue.delete`, `figaro.queue.update`, `figaro.fork`,
   `figaro.list`, `figaro.create`, `figaro.set`, `figaro.models.pick`.
-  Everything else (form.create, kill) is refused. `figaro.qua` may carry only
+  Everything else (form.create, kill) is refused. A `figaro.list` carrying `query`
+  is answered by the gateway itself (see Search). `figaro.qua` may carry only
   `figaro_id`, `text`, `images`, `traceparent` (W3C only, else refused), `attachments` and
   `dictation` (an `audio_id`, else refused; the gateway keeps it), `figaro.fork` only `figaro_id`, `at_turn` and
   `at_lt`, `figaro.create` only `outfits` (no patch, no cwd), `angelus.outfits` only
@@ -59,6 +60,28 @@ every request needs the edge secret in `X-Figaro-Edge` and the admin in
 - `/stt/stream?aria=<store>/<aria>&lang=<bcp47>` (WebSocket): live dictation. See below.
 - Anything else goes to `GatewayOptions.routes` (HTTP) or `GatewayOptions.sockets`
   (upgrades), else 404. `figaro-gateway` mounts `stt({socket, store})` on both.
+
+## Search
+
+`figaro.list` with `query` on `/rpc` finds arias by name, mantra and id. Params:
+`query` (a string, trimmed, 1 to 64 characters), `limit` (1 to 50, default 20),
+`before` (the `next_before` of the previous page) and `global` (also forms); any
+other field, or a value out of range, is refused with an error naming it. The query
+is split on spaces and every term must hit, case-insensitively: a substring of
+`handle`, `display`, `mantra`, `name` or one of `roles`, or a prefix of `id` or
+`short` (a leading `@` is ignored on both sides). Reaped and anchor rows never
+match; retired and dormant ones do, with their state. Rows are ordered as the
+daemon pages a list (`last_active` newest first, then `id`), and `before` is the
+daemon's cursor `<last_active>:<id>`.
+
+The gateway asks the upstream for the whole listing (`figaro.list`, `{}` or
+`{global: true}`) on the page's own connection, so the daemon's read rules for the
+signed-in user apply, and passes `refused` and `refused_why` on. It keeps that
+listing for 5 s per socket: searching as one types costs one listing. The
+upstream's error is passed to the asker as it came. The gateway's own requests use
+ids counted down from 2^53 - 1; a page uses small ids. The reply is a
+`ListResponse`: `{figaros, next_before?, refused?, refused_why?}`. A `figaro.list`
+without `query` passes through untouched.
 
 ## POST /stt
 
