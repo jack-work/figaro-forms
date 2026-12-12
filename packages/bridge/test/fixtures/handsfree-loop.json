@@ -1251,6 +1251,739 @@
     "remainder": "Send it, over and out.",
     "abandoned": []
    }
+  },
+  {
+   "name": "a configured gap of 500 ms holds the next check 500 ms after the last answer",
+   "decide": [
+    {
+     "ms": 100,
+     "p": 0.1
+    },
+    {
+     "ms": 100,
+     "p": 0.1
+    }
+   ],
+   "events": [
+    {
+     "at": 600,
+     "speech": {
+      "type": "final",
+      "text": "First.",
+      "offset_ms": 0,
+      "duration_ms": 500
+     }
+    },
+    {
+     "at": 1100,
+     "speech": {
+      "type": "final",
+      "text": "Second.",
+      "offset_ms": 1000,
+      "duration_ms": 50
+     }
+    }
+   ],
+   "until": 3000,
+   "expect": {
+    "frames": [
+     {
+      "at": 600,
+      "type": "partial",
+      "msg": 1,
+      "text": "First."
+     },
+     {
+      "at": 1100,
+      "type": "check",
+      "msg": 1,
+      "p": 0.1,
+      "ms": 100
+     },
+     {
+      "at": 1100,
+      "type": "partial",
+      "msg": 1,
+      "text": "First. Second."
+     },
+     {
+      "at": 1700,
+      "type": "check",
+      "msg": 1,
+      "p": 0.1,
+      "ms": 100
+     }
+    ],
+    "decides": [
+     {
+      "at": 1000,
+      "context": "First."
+     },
+     {
+      "at": 1600,
+      "context": "First. Second."
+     }
+    ],
+    "sends": [],
+    "failure": null,
+    "remainder": "First. Second.",
+    "abandoned": []
+   },
+   "knobs": {
+    "gapMs": 500
+   }
+  },
+  {
+   "name": "a higher configured threshold holds a 0.93 back",
+   "decide": [
+    {
+     "ms": 300,
+     "p": 0.93
+    }
+   ],
+   "events": [
+    {
+     "at": 600,
+     "speech": {
+      "type": "final",
+      "text": "Send it, over and out.",
+      "offset_ms": 0,
+      "duration_ms": 500
+     }
+    }
+   ],
+   "until": 3000,
+   "expect": {
+    "frames": [
+     {
+      "at": 600,
+      "type": "partial",
+      "msg": 1,
+      "text": "Send it, over and out."
+     },
+     {
+      "at": 1300,
+      "type": "check",
+      "msg": 1,
+      "p": 0.93,
+      "ms": 300
+     }
+    ],
+    "decides": [
+     {
+      "at": 1000,
+      "context": "Send it, over and out."
+     }
+    ],
+    "sends": [],
+    "failure": null,
+    "remainder": "Send it, over and out.",
+    "abandoned": []
+   },
+   "knobs": {
+    "threshold": 0.95
+   }
+  },
+  {
+   "name": "a yes on settled text that grew while the check ran is not sent; the new text is checked",
+   "decide": [
+    {
+     "ms": 300,
+     "p": 0.97
+    },
+    {
+     "ms": 300,
+     "p": 0.1
+    }
+   ],
+   "events": [
+    {
+     "at": 600,
+     "speech": {
+      "type": "final",
+      "text": "Ship it, over and out.",
+      "offset_ms": 0,
+      "duration_ms": 500
+     }
+    },
+    {
+     "at": 1200,
+     "speech": {
+      "type": "final",
+      "text": "Of the window.",
+      "offset_ms": 600,
+      "duration_ms": 100
+     }
+    }
+   ],
+   "until": 3000,
+   "expect": {
+    "frames": [
+     {
+      "at": 600,
+      "type": "partial",
+      "msg": 1,
+      "text": "Ship it, over and out."
+     },
+     {
+      "at": 1200,
+      "type": "partial",
+      "msg": 1,
+      "text": "Ship it, over and out. Of the window."
+     },
+     {
+      "at": 1300,
+      "type": "check",
+      "msg": 1,
+      "p": 0.97,
+      "ms": 300
+     },
+     {
+      "at": 1700,
+      "type": "check",
+      "msg": 1,
+      "p": 0.1,
+      "ms": 300
+     }
+    ],
+    "decides": [
+     {
+      "at": 1000,
+      "context": "Ship it, over and out."
+     },
+     {
+      "at": 1400,
+      "context": "Ship it, over and out. Of the window."
+     }
+    ],
+    "sends": [],
+    "failure": null,
+    "remainder": "Ship it, over and out. Of the window.",
+    "abandoned": []
+   }
+  },
+  {
+   "name": "one decide error, then a yes, still sends",
+   "decide": [
+    {
+     "ms": 50,
+     "error": "provider 502"
+    },
+    {
+     "ms": 300,
+     "p": 0.95
+    }
+   ],
+   "events": [
+    {
+     "at": 600,
+     "speech": {
+      "type": "final",
+      "text": "Go ahead, over and out.",
+      "offset_ms": 0,
+      "duration_ms": 500
+     }
+    }
+   ],
+   "until": 3000,
+   "expect": {
+    "frames": [
+     {
+      "at": 600,
+      "type": "partial",
+      "msg": 1,
+      "text": "Go ahead, over and out."
+     },
+     {
+      "at": 1550,
+      "type": "check",
+      "msg": 1,
+      "p": 0.95,
+      "ms": 300
+     },
+     {
+      "at": 1550,
+      "type": "sent",
+      "msg": 1,
+      "text": "Go ahead, over and out."
+     }
+    ],
+    "decides": [
+     {
+      "at": 1000,
+      "context": "Go ahead, over and out."
+     },
+     {
+      "at": 1250,
+      "context": "Go ahead, over and out."
+     }
+    ],
+    "sends": [
+     {
+      "at": 1550,
+      "text": "Go ahead, over and out."
+     }
+    ],
+    "failure": null,
+    "remainder": "",
+    "abandoned": []
+   }
+  },
+  {
+   "name": "end during a check drops its answer: no check frame, nothing sent",
+   "decide": [
+    {
+     "ms": 300,
+     "p": 0.99
+    }
+   ],
+   "events": [
+    {
+     "at": 600,
+     "speech": {
+      "type": "final",
+      "text": "Almost done, over and out.",
+      "offset_ms": 0,
+      "duration_ms": 500
+     }
+    },
+    {
+     "at": 1100,
+     "end": true
+    }
+   ],
+   "until": 3000,
+   "expect": {
+    "frames": [
+     {
+      "at": 600,
+      "type": "partial",
+      "msg": 1,
+      "text": "Almost done, over and out."
+     }
+    ],
+    "decides": [
+     {
+      "at": 1000,
+      "context": "Almost done, over and out."
+     }
+    ],
+    "sends": [],
+    "failure": null,
+    "remainder": "Almost done, over and out.",
+    "abandoned": []
+   }
+  },
+  {
+   "name": "a clear during a send: the sent message still counts once, the cleared phrase is gone, and msg only grows",
+   "decide": [
+    {
+     "ms": 300,
+     "p": 0.97
+    }
+   ],
+   "events": [
+    {
+     "at": 600,
+     "speech": {
+      "type": "final",
+      "text": "Alpha, over and out.",
+      "offset_ms": 0,
+      "duration_ms": 500
+     }
+    },
+    {
+     "at": 1200,
+     "speech": {
+      "type": "partial",
+      "text": "bravo",
+      "offset_ms": 1150
+     }
+    },
+    {
+     "at": 1400,
+     "clear": true
+    },
+    {
+     "at": 1700,
+     "speech": {
+      "type": "partial",
+      "text": "charlie",
+      "offset_ms": 1650
+     }
+    }
+   ],
+   "until": 3000,
+   "expect": {
+    "frames": [
+     {
+      "at": 600,
+      "type": "partial",
+      "msg": 1,
+      "text": "Alpha, over and out."
+     },
+     {
+      "at": 1200,
+      "type": "partial",
+      "msg": 1,
+      "text": "Alpha, over and out. bravo"
+     },
+     {
+      "at": 1300,
+      "type": "check",
+      "msg": 1,
+      "p": 0.97,
+      "ms": 300
+     },
+     {
+      "at": 1700,
+      "type": "partial",
+      "msg": 2,
+      "text": "charlie"
+     },
+     {
+      "at": 1900,
+      "type": "sent",
+      "msg": 1,
+      "text": "Alpha, over and out."
+     }
+    ],
+    "decides": [
+     {
+      "at": 1000,
+      "context": "Alpha, over and out."
+     }
+    ],
+    "sends": [
+     {
+      "at": 1300,
+      "text": "Alpha, over and out."
+     }
+    ],
+    "failure": null,
+    "remainder": "charlie",
+    "abandoned": []
+   },
+   "send": [
+    {
+     "ms": 600
+    }
+   ]
+  },
+  {
+   "name": "too-long during a send waits for it: sent first, and kept never holds the sent words",
+   "decide": [
+    {
+     "ms": 300,
+     "p": 0.97
+    }
+   ],
+   "events": [
+    {
+     "at": 600,
+     "speech": {
+      "type": "final",
+      "text": "Alpha, over and out.",
+      "offset_ms": 0,
+      "duration_ms": 500
+     }
+    },
+    {
+     "at": 1400,
+     "speech": {
+      "type": "partial",
+      "text": "a long tail of words that pushes past the cap",
+      "offset_ms": 1150
+     }
+    }
+   ],
+   "until": 3000,
+   "expect": {
+    "frames": [
+     {
+      "at": 600,
+      "type": "partial",
+      "msg": 1,
+      "text": "Alpha, over and out."
+     },
+     {
+      "at": 1300,
+      "type": "check",
+      "msg": 1,
+      "p": 0.97,
+      "ms": 300
+     },
+     {
+      "at": 1800,
+      "type": "sent",
+      "msg": 1,
+      "text": "Alpha, over and out."
+     }
+    ],
+    "decides": [
+     {
+      "at": 1000,
+      "context": "Alpha, over and out."
+     }
+    ],
+    "sends": [
+     {
+      "at": 1300,
+      "text": "Alpha, over and out."
+     }
+    ],
+    "failure": {
+     "at": 1800,
+     "code": "too-long",
+     "kept": "a long tail of words that pushes past the cap"
+    },
+    "remainder": "a long tail of words that pushes past the cap",
+    "abandoned": []
+   },
+   "knobs": {
+    "maxChars": 50
+   },
+   "send": [
+    {
+     "ms": 500
+    }
+   ]
+  },
+  {
+   "name": "with the deadline on, an in-time answer starts the next check at answer plus gap",
+   "decide": [
+    {
+     "ms": 300,
+     "p": 0.1
+    },
+    {
+     "ms": 200,
+     "p": 0.1
+    }
+   ],
+   "events": [
+    {
+     "at": 600,
+     "speech": {
+      "type": "final",
+      "text": "First words.",
+      "offset_ms": 0,
+      "duration_ms": 500
+     }
+    },
+    {
+     "at": 1050,
+     "speech": {
+      "type": "final",
+      "text": "And more.",
+      "offset_ms": 850,
+      "duration_ms": 50
+     }
+    }
+   ],
+   "until": 3000,
+   "expect": {
+    "frames": [
+     {
+      "at": 600,
+      "type": "partial",
+      "msg": 1,
+      "text": "First words."
+     },
+     {
+      "at": 1050,
+      "type": "partial",
+      "msg": 1,
+      "text": "First words. And more."
+     },
+     {
+      "at": 1300,
+      "type": "check",
+      "msg": 1,
+      "p": 0.1,
+      "ms": 300
+     },
+     {
+      "at": 1600,
+      "type": "check",
+      "msg": 1,
+      "p": 0.1,
+      "ms": 200
+     }
+    ],
+    "decides": [
+     {
+      "at": 1000,
+      "context": "First words."
+     },
+     {
+      "at": 1400,
+      "context": "First words. And more."
+     }
+    ],
+    "sends": [],
+    "failure": null,
+    "remainder": "First words. And more.",
+    "abandoned": []
+   },
+   "knobs": {
+    "deadlineMs": 500
+   }
+  },
+  {
+   "name": "a clear while a late call is waited out discards its answer, even when the same words come again",
+   "decide": [
+    {
+     "ms": 2000,
+     "p": 0.99
+    },
+    {
+     "ms": 200,
+     "p": 0.1
+    }
+   ],
+   "events": [
+    {
+     "at": 600,
+     "speech": {
+      "type": "final",
+      "text": "Scratch this, over and out.",
+      "offset_ms": 0,
+      "duration_ms": 500
+     }
+    },
+    {
+     "at": 1200,
+     "clear": true
+    },
+    {
+     "at": 1800,
+     "speech": {
+      "type": "final",
+      "text": "Scratch this, over and out.",
+      "offset_ms": 1300,
+      "duration_ms": 400
+     }
+    }
+   ],
+   "until": 5000,
+   "expect": {
+    "frames": [
+     {
+      "at": 600,
+      "type": "partial",
+      "msg": 1,
+      "text": "Scratch this, over and out."
+     },
+     {
+      "at": 1800,
+      "type": "partial",
+      "msg": 2,
+      "text": "Scratch this, over and out."
+     },
+     {
+      "at": 3200,
+      "type": "check",
+      "msg": 2,
+      "p": 0.1,
+      "ms": 200
+     }
+    ],
+    "decides": [
+     {
+      "at": 1000,
+      "context": "Scratch this, over and out."
+     },
+     {
+      "at": 3000,
+      "context": "Scratch this, over and out."
+     }
+    ],
+    "sends": [],
+    "failure": null,
+    "remainder": "Scratch this, over and out.",
+    "abandoned": [
+     1500
+    ]
+   },
+   "knobs": {
+    "deadlineMs": 500
+   }
+  },
+  {
+   "name": "deadline misses up to the fail limit end the session with decide",
+   "decide": [
+    {
+     "ms": 3000,
+     "p": 0.1
+    },
+    {
+     "ms": 3000,
+     "p": 0.1
+    }
+   ],
+   "events": [
+    {
+     "at": 600,
+     "speech": {
+      "type": "final",
+      "text": "First words.",
+      "offset_ms": 0,
+      "duration_ms": 500
+     }
+    },
+    {
+     "at": 1300,
+     "speech": {
+      "type": "final",
+      "text": "And more.",
+      "offset_ms": 1200,
+      "duration_ms": 50
+     }
+    }
+   ],
+   "until": 9000,
+   "expect": {
+    "frames": [
+     {
+      "at": 600,
+      "type": "partial",
+      "msg": 1,
+      "text": "First words."
+     },
+     {
+      "at": 1300,
+      "type": "partial",
+      "msg": 1,
+      "text": "First words. And more."
+     }
+    ],
+    "decides": [
+     {
+      "at": 1000,
+      "context": "First words."
+     },
+     {
+      "at": 4000,
+      "context": "First words. And more."
+     }
+    ],
+    "sends": [],
+    "failure": {
+     "at": 4500,
+     "code": "decide",
+     "kept": "First words. And more."
+    },
+    "remainder": "First words. And more.",
+    "abandoned": [
+     1500,
+     4500
+    ]
+   },
+   "knobs": {
+    "deadlineMs": 500,
+    "failLimit": 2
+   }
   }
  ]
 }
