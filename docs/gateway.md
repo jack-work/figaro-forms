@@ -195,7 +195,7 @@ never judged. The gateway calls `figaro.decide` with that text as `context` (its
 `--handsfree-gap-ms` after the last answer, and only on settled words that changed. A
 call not answered within `--handsfree-decide-deadline-ms` (500) is abandoned but waited
 out; its answer counts only if the settled text is byte-identical. An answer at or over
-`--handsfree-threshold` sends exactly the judged phrases with `figaro.qua` as the user;
+`--handsfree-threshold` (0.95) sends exactly the judged phrases with `figaro.qua` as the user;
 anything begun after them stays as the next message. Each session may make 1500 decide
 calls and spend 1.5M estimated input tokens; a shared daily budget may refuse a call;
 either ends the session with `budget`. A gateway also keeps daily caps, all reset at local midnight: 10000 decide calls,

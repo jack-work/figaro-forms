@@ -58,7 +58,7 @@ Usage: figaro-gateway --upstream-url URL --speech-socket PATH --admin USER --sto
   --handsfree-outfit NAME  the outfit /stt/handsfree decides in (default handsfree-decide); the
                         gateway calls figaro.decide as its own principal, not on behalf of the
                         user, so the daemon must grant it decide:outfit:NAME
-  --handsfree-threshold P  send once the decide model gives "complete" at least P (default 0.9)
+  --handsfree-threshold P  send once the decide model gives "complete" at least P (default 0.95)
   --handsfree-gap-ms N  pause between one decide answer and the next call (default 100)
   --handsfree-decide-deadline-ms N  a decide call not answered in N ms is abandoned: one call at a
                         time, so the next check waits for it, and its answer counts only on a
@@ -174,7 +174,7 @@ try {
     if (refusal) throw new Error(refusal);
     faults = new Faults(say);
   }
-  const threshold = Number(values["handsfree-threshold"] ?? "0.9");
+  const threshold = Number(values["handsfree-threshold"] ?? "0.95");
   if (!(threshold > 0 && threshold <= 1)) throw new Error("--handsfree-threshold must be above 0 and at most 1");
   const gapMs = Number(values["handsfree-gap-ms"] ?? "100");
   if (!(Number.isInteger(gapMs) && gapMs >= 0 && gapMs <= 60_000)) throw new Error("--handsfree-gap-ms must be a whole number of ms from 0 to 60000");
