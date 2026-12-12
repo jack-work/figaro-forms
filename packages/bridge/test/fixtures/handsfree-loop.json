@@ -1,0 +1,1283 @@
+{
+ "defends": "the hands-free decide loop: one decide at a time, the gap after each answer, send only at or over the threshold on unchanged words, the cut after a send, clear, the stop rule from the form, and the error paths. Every transcript and id is invented.",
+ "rows": [
+  {
+   "name": "a yes at or over the threshold sends the words and the next words are message 2",
+   "decide": [
+    {
+     "ms": 300,
+     "p": 0.1
+    },
+    {
+     "ms": 300,
+     "p": 0.97
+    }
+   ],
+   "events": [
+    {
+     "at": 0,
+     "speech": {
+      "type": "partial",
+      "text": "ship it",
+      "offset_ms": 0
+     }
+    },
+    {
+     "at": 1000,
+     "speech": {
+      "type": "partial",
+      "text": "ship it over and out",
+      "offset_ms": 0
+     }
+    }
+   ],
+   "until": 3000,
+   "expect": {
+    "frames": [
+     {
+      "at": 0,
+      "type": "partial",
+      "msg": 1,
+      "text": "ship it"
+     },
+     {
+      "at": 300,
+      "type": "check",
+      "msg": 1,
+      "p": 0.1,
+      "ms": 300
+     },
+     {
+      "at": 1000,
+      "type": "partial",
+      "msg": 1,
+      "text": "ship it over and out"
+     },
+     {
+      "at": 1300,
+      "type": "check",
+      "msg": 1,
+      "p": 0.97,
+      "ms": 300
+     },
+     {
+      "at": 1300,
+      "type": "sent",
+      "msg": 1,
+      "text": "ship it over and out"
+     }
+    ],
+    "decides": [
+     {
+      "at": 0,
+      "context": "ship it"
+     },
+     {
+      "at": 1000,
+      "context": "ship it over and out"
+     }
+    ],
+    "sends": [
+     {
+      "at": 1300,
+      "text": "ship it over and out"
+     }
+    ],
+    "failure": null,
+    "remainder": ""
+   }
+  },
+  {
+   "name": "never overlaps: words that arrive during a check wait for its answer and then the gap",
+   "decide": [
+    {
+     "ms": 300,
+     "p": 0.1
+    },
+    {
+     "ms": 200,
+     "p": 0.1
+    }
+   ],
+   "events": [
+    {
+     "at": 0,
+     "speech": {
+      "type": "partial",
+      "text": "one",
+      "offset_ms": 0
+     }
+    },
+    {
+     "at": 50,
+     "speech": {
+      "type": "partial",
+      "text": "one two",
+      "offset_ms": 0
+     }
+    },
+    {
+     "at": 120,
+     "speech": {
+      "type": "partial",
+      "text": "one two three",
+      "offset_ms": 0
+     }
+    }
+   ],
+   "until": 2000,
+   "expect": {
+    "frames": [
+     {
+      "at": 0,
+      "type": "partial",
+      "msg": 1,
+      "text": "one"
+     },
+     {
+      "at": 50,
+      "type": "partial",
+      "msg": 1,
+      "text": "one two"
+     },
+     {
+      "at": 120,
+      "type": "partial",
+      "msg": 1,
+      "text": "one two three"
+     },
+     {
+      "at": 300,
+      "type": "check",
+      "msg": 1,
+      "p": 0.1,
+      "ms": 300
+     },
+     {
+      "at": 600,
+      "type": "check",
+      "msg": 1,
+      "p": 0.1,
+      "ms": 200
+     }
+    ],
+    "decides": [
+     {
+      "at": 0,
+      "context": "one"
+     },
+     {
+      "at": 400,
+      "context": "one two three"
+     }
+    ],
+    "sends": [],
+    "failure": null,
+    "remainder": "one two three"
+   }
+  },
+  {
+   "name": "a configured gap of 500 ms holds the next call 500 ms after the last answer",
+   "knobs": {
+    "gapMs": 500
+   },
+   "decide": [
+    {
+     "ms": 100,
+     "p": 0.1
+    },
+    {
+     "ms": 100,
+     "p": 0.1
+    }
+   ],
+   "events": [
+    {
+     "at": 0,
+     "speech": {
+      "type": "partial",
+      "text": "a b",
+      "offset_ms": 0
+     }
+    },
+    {
+     "at": 100,
+     "speech": {
+      "type": "partial",
+      "text": "a b c",
+      "offset_ms": 0
+     }
+    }
+   ],
+   "until": 2000,
+   "expect": {
+    "frames": [
+     {
+      "at": 0,
+      "type": "partial",
+      "msg": 1,
+      "text": "a b"
+     },
+     {
+      "at": 100,
+      "type": "check",
+      "msg": 1,
+      "p": 0.1,
+      "ms": 100
+     },
+     {
+      "at": 100,
+      "type": "partial",
+      "msg": 1,
+      "text": "a b c"
+     },
+     {
+      "at": 700,
+      "type": "check",
+      "msg": 1,
+      "p": 0.1,
+      "ms": 100
+     }
+    ],
+    "decides": [
+     {
+      "at": 0,
+      "context": "a b"
+     },
+     {
+      "at": 600,
+      "context": "a b c"
+     }
+    ],
+    "sends": [],
+    "failure": null,
+    "remainder": "a b c"
+   }
+  },
+  {
+   "name": "no send on doubt: 0.89 under a 0.9 threshold sends nothing and asks nothing more",
+   "decide": [
+    {
+     "ms": 300,
+     "p": 0.89
+    }
+   ],
+   "events": [
+    {
+     "at": 0,
+     "speech": {
+      "type": "partial",
+      "text": "send it over and out",
+      "offset_ms": 0
+     }
+    }
+   ],
+   "until": 3000,
+   "expect": {
+    "frames": [
+     {
+      "at": 0,
+      "type": "partial",
+      "msg": 1,
+      "text": "send it over and out"
+     },
+     {
+      "at": 300,
+      "type": "check",
+      "msg": 1,
+      "p": 0.89,
+      "ms": 300
+     }
+    ],
+    "decides": [
+     {
+      "at": 0,
+      "context": "send it over and out"
+     }
+    ],
+    "sends": [],
+    "failure": null,
+    "remainder": "send it over and out"
+   }
+  },
+  {
+   "name": "a higher configured threshold holds a 0.93 back",
+   "knobs": {
+    "threshold": 0.95
+   },
+   "decide": [
+    {
+     "ms": 300,
+     "p": 0.93
+    }
+   ],
+   "events": [
+    {
+     "at": 0,
+     "speech": {
+      "type": "partial",
+      "text": "send it over and out",
+      "offset_ms": 0
+     }
+    }
+   ],
+   "until": 3000,
+   "expect": {
+    "frames": [
+     {
+      "at": 0,
+      "type": "partial",
+      "msg": 1,
+      "text": "send it over and out"
+     },
+     {
+      "at": 300,
+      "type": "check",
+      "msg": 1,
+      "p": 0.93,
+      "ms": 300
+     }
+    ],
+    "decides": [
+     {
+      "at": 0,
+      "context": "send it over and out"
+     }
+    ],
+    "sends": [],
+    "failure": null,
+    "remainder": "send it over and out"
+   }
+  },
+  {
+   "name": "a yes on words that changed while the check ran is not sent; the new words are checked",
+   "decide": [
+    {
+     "ms": 300,
+     "p": 0.97
+    },
+    {
+     "ms": 300,
+     "p": 0.2
+    }
+   ],
+   "events": [
+    {
+     "at": 0,
+     "speech": {
+      "type": "partial",
+      "text": "ship it over and out",
+      "offset_ms": 0
+     }
+    },
+    {
+     "at": 200,
+     "speech": {
+      "type": "partial",
+      "text": "ship it over and out of the window",
+      "offset_ms": 0
+     }
+    }
+   ],
+   "until": 2000,
+   "expect": {
+    "frames": [
+     {
+      "at": 0,
+      "type": "partial",
+      "msg": 1,
+      "text": "ship it over and out"
+     },
+     {
+      "at": 200,
+      "type": "partial",
+      "msg": 1,
+      "text": "ship it over and out of the window"
+     },
+     {
+      "at": 300,
+      "type": "check",
+      "msg": 1,
+      "p": 0.97,
+      "ms": 300
+     },
+     {
+      "at": 700,
+      "type": "check",
+      "msg": 1,
+      "p": 0.2,
+      "ms": 300
+     }
+    ],
+    "decides": [
+     {
+      "at": 0,
+      "context": "ship it over and out"
+     },
+     {
+      "at": 400,
+      "context": "ship it over and out of the window"
+     }
+    ],
+    "sends": [],
+    "failure": null,
+    "remainder": "ship it over and out of the window"
+   }
+  },
+  {
+   "name": "a yes whose words only gained case and punctuation sends the settled text",
+   "decide": [
+    {
+     "ms": 300,
+     "p": 0.97
+    }
+   ],
+   "events": [
+    {
+     "at": 0,
+     "speech": {
+      "type": "partial",
+      "text": "ship it over and out",
+      "offset_ms": 0
+     }
+    },
+    {
+     "at": 200,
+     "speech": {
+      "type": "final",
+      "text": "Ship it. Over and out.",
+      "offset_ms": 0
+     }
+    }
+   ],
+   "until": 2000,
+   "expect": {
+    "frames": [
+     {
+      "at": 0,
+      "type": "partial",
+      "msg": 1,
+      "text": "ship it over and out"
+     },
+     {
+      "at": 200,
+      "type": "partial",
+      "msg": 1,
+      "text": "Ship it. Over and out."
+     },
+     {
+      "at": 300,
+      "type": "check",
+      "msg": 1,
+      "p": 0.97,
+      "ms": 300
+     },
+     {
+      "at": 300,
+      "type": "sent",
+      "msg": 1,
+      "text": "Ship it. Over and out."
+     }
+    ],
+    "decides": [
+     {
+      "at": 0,
+      "context": "ship it over and out"
+     }
+    ],
+    "sends": [
+     {
+      "at": 300,
+      "text": "Ship it. Over and out."
+     }
+    ],
+    "failure": null,
+    "remainder": ""
+   }
+  },
+  {
+   "name": "a transcript whose words did not change is not checked again",
+   "decide": [
+    {
+     "ms": 100,
+     "p": 0.1
+    }
+   ],
+   "events": [
+    {
+     "at": 0,
+     "speech": {
+      "type": "partial",
+      "text": "hello world",
+      "offset_ms": 0
+     }
+    },
+    {
+     "at": 500,
+     "speech": {
+      "type": "final",
+      "text": "Hello, world.",
+      "offset_ms": 0
+     }
+    }
+   ],
+   "until": 2000,
+   "expect": {
+    "frames": [
+     {
+      "at": 0,
+      "type": "partial",
+      "msg": 1,
+      "text": "hello world"
+     },
+     {
+      "at": 100,
+      "type": "check",
+      "msg": 1,
+      "p": 0.1,
+      "ms": 100
+     },
+     {
+      "at": 500,
+      "type": "partial",
+      "msg": 1,
+      "text": "Hello, world."
+     }
+    ],
+    "decides": [
+     {
+      "at": 0,
+      "context": "hello world"
+     }
+    ],
+    "sends": [],
+    "failure": null,
+    "remainder": "Hello, world."
+   }
+  },
+  {
+   "name": "words after the sent text stay as message 2, and the sent phrase's later final keeps only its tail",
+   "send": [
+    {
+     "ms": 50
+    }
+   ],
+   "decide": [
+    {
+     "ms": 300,
+     "p": 0.97
+    },
+    {
+     "ms": 300,
+     "p": 0.1
+    },
+    {
+     "ms": 300,
+     "p": 0.1
+    }
+   ],
+   "events": [
+    {
+     "at": 0,
+     "speech": {
+      "type": "partial",
+      "text": "ship it over and out",
+      "offset_ms": 0
+     }
+    },
+    {
+     "at": 320,
+     "speech": {
+      "type": "partial",
+      "text": "ship it over and out and also",
+      "offset_ms": 0
+     }
+    },
+    {
+     "at": 500,
+     "speech": {
+      "type": "final",
+      "text": "Ship it over and out and also the tests.",
+      "offset_ms": 0
+     }
+    }
+   ],
+   "until": 2000,
+   "expect": {
+    "frames": [
+     {
+      "at": 0,
+      "type": "partial",
+      "msg": 1,
+      "text": "ship it over and out"
+     },
+     {
+      "at": 300,
+      "type": "check",
+      "msg": 1,
+      "p": 0.97,
+      "ms": 300
+     },
+     {
+      "at": 320,
+      "type": "partial",
+      "msg": 1,
+      "text": "ship it over and out and also"
+     },
+     {
+      "at": 350,
+      "type": "sent",
+      "msg": 1,
+      "text": "ship it over and out"
+     },
+     {
+      "at": 350,
+      "type": "partial",
+      "msg": 2,
+      "text": "and also"
+     },
+     {
+      "at": 500,
+      "type": "partial",
+      "msg": 2,
+      "text": "and also the tests."
+     },
+     {
+      "at": 700,
+      "type": "check",
+      "msg": 2,
+      "p": 0.1,
+      "ms": 300
+     },
+     {
+      "at": 1100,
+      "type": "check",
+      "msg": 2,
+      "p": 0.1,
+      "ms": 300
+     }
+    ],
+    "decides": [
+     {
+      "at": 0,
+      "context": "ship it over and out"
+     },
+     {
+      "at": 400,
+      "context": "and also"
+     },
+     {
+      "at": 800,
+      "context": "and also the tests."
+     }
+    ],
+    "sends": [
+     {
+      "at": 300,
+      "text": "ship it over and out"
+     }
+    ],
+    "failure": null,
+    "remainder": "and also the tests."
+   }
+  },
+  {
+   "name": "clear drops the pending words and the answer for the cleared message is ignored",
+   "decide": [
+    {
+     "ms": 300,
+     "p": 0.97
+    },
+    {
+     "ms": 300,
+     "p": 0.1
+    }
+   ],
+   "events": [
+    {
+     "at": 0,
+     "speech": {
+      "type": "partial",
+      "text": "scratch that whole idea",
+      "offset_ms": 0
+     }
+    },
+    {
+     "at": 100,
+     "clear": true
+    },
+    {
+     "at": 600,
+     "speech": {
+      "type": "partial",
+      "text": "new words",
+      "offset_ms": 5000
+     }
+    }
+   ],
+   "until": 2000,
+   "expect": {
+    "frames": [
+     {
+      "at": 0,
+      "type": "partial",
+      "msg": 1,
+      "text": "scratch that whole idea"
+     },
+     {
+      "at": 600,
+      "type": "partial",
+      "msg": 2,
+      "text": "new words"
+     },
+     {
+      "at": 900,
+      "type": "check",
+      "msg": 2,
+      "p": 0.1,
+      "ms": 300
+     }
+    ],
+    "decides": [
+     {
+      "at": 0,
+      "context": "scratch that whole idea"
+     },
+     {
+      "at": 600,
+      "context": "new words"
+     }
+    ],
+    "sends": [],
+    "failure": null,
+    "remainder": "new words"
+   }
+  },
+  {
+   "name": "decide errors back off (gap times 2, 4) and the third in a row fails the session with decide",
+   "knobs": {
+    "failLimit": 3
+   },
+   "decide": [
+    {
+     "ms": 50,
+     "error": "provider 502"
+    },
+    {
+     "ms": 50,
+     "error": "provider 502"
+    },
+    {
+     "ms": 50,
+     "error": "provider 502"
+    }
+   ],
+   "events": [
+    {
+     "at": 0,
+     "speech": {
+      "type": "partial",
+      "text": "hello there",
+      "offset_ms": 0
+     }
+    }
+   ],
+   "until": 3000,
+   "expect": {
+    "frames": [
+     {
+      "at": 0,
+      "type": "partial",
+      "msg": 1,
+      "text": "hello there"
+     }
+    ],
+    "decides": [
+     {
+      "at": 0,
+      "context": "hello there"
+     },
+     {
+      "at": 250,
+      "context": "hello there"
+     },
+     {
+      "at": 700,
+      "context": "hello there"
+     }
+    ],
+    "sends": [],
+    "failure": {
+     "at": 750,
+     "code": "decide"
+    },
+    "remainder": "hello there"
+   }
+  },
+  {
+   "name": "one decide error, then a yes, still sends",
+   "decide": [
+    {
+     "ms": 50,
+     "error": "provider 502"
+    },
+    {
+     "ms": 300,
+     "p": 0.95
+    }
+   ],
+   "events": [
+    {
+     "at": 0,
+     "speech": {
+      "type": "partial",
+      "text": "go ahead over and out",
+      "offset_ms": 0
+     }
+    }
+   ],
+   "until": 2000,
+   "expect": {
+    "frames": [
+     {
+      "at": 0,
+      "type": "partial",
+      "msg": 1,
+      "text": "go ahead over and out"
+     },
+     {
+      "at": 550,
+      "type": "check",
+      "msg": 1,
+      "p": 0.95,
+      "ms": 300
+     },
+     {
+      "at": 550,
+      "type": "sent",
+      "msg": 1,
+      "text": "go ahead over and out"
+     }
+    ],
+    "decides": [
+     {
+      "at": 0,
+      "context": "go ahead over and out"
+     },
+     {
+      "at": 250,
+      "context": "go ahead over and out"
+     }
+    ],
+    "sends": [
+     {
+      "at": 550,
+      "text": "go ahead over and out"
+     }
+    ],
+    "failure": null,
+    "remainder": ""
+   }
+  },
+  {
+   "name": "the figaro refusing the message fails the session with send and keeps the words",
+   "send": [
+    {
+     "ms": 20,
+     "error": "refused"
+    }
+   ],
+   "decide": [
+    {
+     "ms": 300,
+     "p": 0.99
+    }
+   ],
+   "events": [
+    {
+     "at": 0,
+     "speech": {
+      "type": "partial",
+      "text": "do the thing over and out",
+      "offset_ms": 0
+     }
+    }
+   ],
+   "until": 2000,
+   "expect": {
+    "frames": [
+     {
+      "at": 0,
+      "type": "partial",
+      "msg": 1,
+      "text": "do the thing over and out"
+     },
+     {
+      "at": 300,
+      "type": "check",
+      "msg": 1,
+      "p": 0.99,
+      "ms": 300
+     }
+    ],
+    "decides": [
+     {
+      "at": 0,
+      "context": "do the thing over and out"
+     }
+    ],
+    "sends": [
+     {
+      "at": 300,
+      "text": "do the thing over and out"
+     }
+    ],
+    "failure": {
+     "at": 320,
+     "code": "send"
+    },
+    "remainder": "do the thing over and out"
+   }
+  },
+  {
+   "name": "the stop rule comes from the form, and a rule changed on the form is announced after a send and used next",
+   "form": "I say send it",
+   "stopReads": [
+    "I say ship it"
+   ],
+   "decide": [
+    {
+     "ms": 300,
+     "p": 0.96
+    },
+    {
+     "ms": 300,
+     "p": 0.2
+    }
+   ],
+   "events": [
+    {
+     "at": 0,
+     "speech": {
+      "type": "partial",
+      "text": "fix the bug send it",
+      "offset_ms": 0
+     }
+    },
+    {
+     "at": 1000,
+     "speech": {
+      "type": "partial",
+      "text": "next thing ship it",
+      "offset_ms": 2000
+     }
+    }
+   ],
+   "until": 2000,
+   "expect": {
+    "frames": [
+     {
+      "at": 0,
+      "type": "partial",
+      "msg": 1,
+      "text": "fix the bug send it"
+     },
+     {
+      "at": 300,
+      "type": "check",
+      "msg": 1,
+      "p": 0.96,
+      "ms": 300
+     },
+     {
+      "at": 300,
+      "type": "sent",
+      "msg": 1,
+      "text": "fix the bug send it"
+     },
+     {
+      "at": 300,
+      "type": "stop",
+      "text": "I say ship it",
+      "source": "form"
+     },
+     {
+      "at": 1000,
+      "type": "partial",
+      "msg": 2,
+      "text": "next thing ship it"
+     },
+     {
+      "at": 1300,
+      "type": "check",
+      "msg": 2,
+      "p": 0.2,
+      "ms": 300
+     }
+    ],
+    "decides": [
+     {
+      "at": 0,
+      "context": "fix the bug send it",
+      "rule": "I say send it"
+     },
+     {
+      "at": 1000,
+      "context": "next thing ship it",
+      "rule": "I say ship it"
+     }
+    ],
+    "sends": [
+     {
+      "at": 300,
+      "text": "fix the bug send it"
+     }
+    ],
+    "failure": null,
+    "remainder": "next thing ship it"
+   }
+  },
+  {
+   "name": "a message over the character cap fails too-long before any check",
+   "knobs": {
+    "maxChars": 20
+   },
+   "decide": [],
+   "events": [
+    {
+     "at": 0,
+     "speech": {
+      "type": "partial",
+      "text": "this is far more than twenty characters",
+      "offset_ms": 0
+     }
+    }
+   ],
+   "until": 1000,
+   "expect": {
+    "frames": [],
+    "decides": [],
+    "sends": [],
+    "failure": {
+     "at": 0,
+     "code": "too-long"
+    },
+    "remainder": "this is far more than twenty characters"
+   }
+  },
+  {
+   "name": "end waits for a send in flight, which still reports sent",
+   "send": [
+    {
+     "ms": 100
+    }
+   ],
+   "decide": [
+    {
+     "ms": 300,
+     "p": 0.97
+    }
+   ],
+   "events": [
+    {
+     "at": 0,
+     "speech": {
+      "type": "partial",
+      "text": "wrap up over and out",
+      "offset_ms": 0
+     }
+    },
+    {
+     "at": 350,
+     "end": true
+    }
+   ],
+   "until": 2000,
+   "expect": {
+    "frames": [
+     {
+      "at": 0,
+      "type": "partial",
+      "msg": 1,
+      "text": "wrap up over and out"
+     },
+     {
+      "at": 300,
+      "type": "check",
+      "msg": 1,
+      "p": 0.97,
+      "ms": 300
+     },
+     {
+      "at": 400,
+      "type": "sent",
+      "msg": 1,
+      "text": "wrap up over and out"
+     }
+    ],
+    "decides": [
+     {
+      "at": 0,
+      "context": "wrap up over and out"
+     }
+    ],
+    "sends": [
+     {
+      "at": 300,
+      "text": "wrap up over and out"
+     }
+    ],
+    "failure": null,
+    "remainder": ""
+   }
+  },
+  {
+   "name": "end during a check drops its answer: no check frame, nothing sent",
+   "decide": [
+    {
+     "ms": 300,
+     "p": 0.99
+    }
+   ],
+   "events": [
+    {
+     "at": 0,
+     "speech": {
+      "type": "partial",
+      "text": "almost done over and out",
+      "offset_ms": 0
+     }
+    },
+    {
+     "at": 100,
+     "end": true
+    }
+   ],
+   "until": 2000,
+   "expect": {
+    "frames": [
+     {
+      "at": 0,
+      "type": "partial",
+      "msg": 1,
+      "text": "almost done over and out"
+     }
+    ],
+    "decides": [
+     {
+      "at": 0,
+      "context": "almost done over and out"
+     }
+    ],
+    "sends": [],
+    "failure": null,
+    "remainder": "almost done over and out"
+   }
+  },
+  {
+   "name": "a rotated speech stream's words follow the old stream's, whatever order they arrive in",
+   "decide": [
+    {
+     "ms": 50,
+     "p": 0.1
+    },
+    {
+     "ms": 50,
+     "p": 0.1
+    },
+    {
+     "ms": 50,
+     "p": 0.1
+    }
+   ],
+   "events": [
+    {
+     "at": 0,
+     "speech": {
+      "type": "partial",
+      "text": "first part",
+      "offset_ms": 0
+     }
+    },
+    {
+     "at": 100,
+     "speech": {
+      "type": "partial",
+      "text": "second part",
+      "offset_ms": 0,
+      "gen": 2
+     }
+    },
+    {
+     "at": 150,
+     "speech": {
+      "type": "final",
+      "text": "first part done",
+      "offset_ms": 0
+     }
+    }
+   ],
+   "until": 1000,
+   "expect": {
+    "frames": [
+     {
+      "at": 0,
+      "type": "partial",
+      "msg": 1,
+      "text": "first part"
+     },
+     {
+      "at": 50,
+      "type": "check",
+      "msg": 1,
+      "p": 0.1,
+      "ms": 50
+     },
+     {
+      "at": 100,
+      "type": "partial",
+      "msg": 1,
+      "text": "first part second part"
+     },
+     {
+      "at": 150,
+      "type": "partial",
+      "msg": 1,
+      "text": "first part done second part"
+     },
+     {
+      "at": 200,
+      "type": "check",
+      "msg": 1,
+      "p": 0.1,
+      "ms": 50
+     },
+     {
+      "at": 350,
+      "type": "check",
+      "msg": 1,
+      "p": 0.1,
+      "ms": 50
+     }
+    ],
+    "decides": [
+     {
+      "at": 0,
+      "context": "first part"
+     },
+     {
+      "at": 150,
+      "context": "first part second part"
+     },
+     {
+      "at": 300,
+      "context": "first part done second part"
+     }
+    ],
+    "sends": [],
+    "failure": null,
+    "remainder": "first part done second part"
+   }
+  }
+ ]
+}
