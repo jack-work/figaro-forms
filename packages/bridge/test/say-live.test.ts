@@ -19,18 +19,29 @@ type Step =
   | { cancel: string }
   | { leave: string }
   | { until: string; of?: string; type?: string; calls?: number; closed?: number }
-  | { sleep: number };
+  | { sleep: number }
+  | { update: number; nodes: readonly { node: number; prose?: string; tool?: boolean }[]; unseen?: boolean }
+  | { reconnect: true }
+  | { holdReads: "as-taken" | "at-release" }
+  | { releaseReads: true }
+  | { sayLater: number; as: string }
+  | { settled: true }
+  | { holdSpeech: boolean }
+  | { releaseSpeech: true }
+  | { untilSpoken: string }
+  | { refuseRead: string };
 
 interface Row {
   readonly name: string;
   readonly defends: string;
-  readonly listeners: Record<string, "say" | "follow">;
+  readonly listeners: Record<string, string>;
   readonly maxChars?: number;
   readonly runIdleMs?: number;
   readonly sessionChars?: number;
   readonly dailyChars?: number;
   readonly voice?: string;
   readonly rejectVoice?: boolean;
+  readonly failAfterFirstAudio?: boolean;
   readonly stored?: boolean;
   readonly steps: readonly Step[];
   readonly expect: {
@@ -42,6 +53,8 @@ interface Row {
     readonly watcherBytesMatch?: boolean;
     readonly contiguous?: string;
     readonly logsLack?: readonly string[];
+    readonly spoken?: string;
+    readonly speechCalls?: number;
   };
 }
 
@@ -100,6 +113,7 @@ describe("say on a follow=say socket (fixture rows)", () => {
       const speech = await startFakeSpeech();
       cleanups.push(() => speech.stop());
       speech.rejectVoice = row.rejectVoice ?? false;
+      speech.failAfterFirstAudio = row.failAfterFirstAudio ?? false;
       const registry = new SayRegistry();
       const watched: string[] = [];
       let watchedBytes = 0;
@@ -127,8 +141,9 @@ describe("say on a follow=say socket (fixture rows)", () => {
       cleanups.push(() => hub.close());
       const taps = new Map<string, Tap>();
       const leaves = new Map<string, () => void>();
-      for (const [name, kind] of Object.entries(row.listeners)) {
-        const tap = new Tap(name === "say" ? "s-1" : `s-${name}`, kind === "say", new CharBudget(row.sessionChars ?? 50_000));
+      for (const [name, spec] of Object.entries(row.listeners)) {
+        const [kind, chars] = spec.split(":");
+        const tap = new Tap(name === "say" ? "s-1" : `s-${name}`, kind === "say", new CharBudget(chars !== undefined ? Number(chars) : (row.sessionChars ?? 50_000)));
         taps.set(name, tap);
         leaves.set(name, await hub.join(aria, tap));
       }
@@ -137,6 +152,12 @@ describe("say on a follow=say socket (fixture rows)", () => {
         if (!t) throw new Error(`no listener ${name}`);
         return t;
       };
+      const spoken = (): string =>
+        speech.calls
+          .flatMap((c) => c.frames)
+          .map((f) => (typeof f.text === "string" ? f.text : ""))
+          .join("");
+      let later: Promise<void> | undefined;
       for (const step of row.steps) {
         if ("finished" in step) fake.finishedTurn(aria, step.finished, "q", step.prose.map((markdown) => ({ type: "prose", role: "output", markdown }) as never));
         else if ("open" in step) fake.openTurn(aria, step.open, "q");
@@ -148,6 +169,24 @@ describe("say on a follow=say socket (fixture rows)", () => {
         else if ("cancel" in step) hub.cancel(aria, "client", tap(step.cancel));
         else if ("leave" in step) leaves.get(step.leave)?.();
         else if ("sleep" in step) await new Promise((ok) => setTimeout(ok, step.sleep));
+        else if ("update" in step)
+          fake.update(
+            aria,
+            step.update,
+            step.nodes.map((n) => (n.tool ? { id: n.node, set: { type: "tool", name: "bash", status: "running" } } : { id: n.node, set: { type: "prose", role: "output", markdown: n.prose ?? "" } })),
+            { drop: step.unseen === true },
+          );
+        else if ("reconnect" in step) fake.drop();
+        else if ("refuseRead" in step) fake.refuseRead.set(aria, { code: -32000, message: step.refuseRead });
+        else if ("holdReads" in step) {
+          if (step.holdReads === "as-taken") fake.holdReadsAsTaken = true;
+          else fake.holdReads = true;
+        } else if ("releaseReads" in step) fake.release();
+        else if ("sayLater" in step) later = hub.say(aria, tap(step.as), step.sayLater);
+        else if ("settled" in step) await later;
+        else if ("holdSpeech" in step) speech.holdUrl = step.holdSpeech ? "format=pcm" : undefined;
+        else if ("releaseSpeech" in step) for (const f of speech.heldEnds.splice(0)) f();
+        else if ("untilSpoken" in step) await until(`speech fed ${JSON.stringify(step.untilSpoken)}`, () => spoken().includes(step.untilSpoken));
         else if (step.until === "frame") await until(`${step.type} on ${step.of}`, () => tap(step.of as string).of(step.type as string).length > 0);
         else if (step.until === "speech") await until(`${step.calls} speech calls`, () => speech.calls.length >= (step.calls as number));
         else if (step.until === "closed") await until(`speech call ${step.closed} closed`, () => speech.calls[step.closed as number]?.closed === true);
@@ -171,6 +210,8 @@ describe("say on a follow=say socket (fixture rows)", () => {
         }
       }
       for (const l of e.logsLack ?? []) expect(logs.filter((x) => x.includes(l))).toEqual([]);
+      if (e.spoken !== undefined) expect(spoken()).toBe(e.spoken);
+      if (e.speechCalls !== undefined) expect(speech.calls.length).toBe(e.speechCalls);
     });
   }
 });

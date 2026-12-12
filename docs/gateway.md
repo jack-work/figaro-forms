@@ -360,8 +360,10 @@ Client to server:
 
 Limits on every say and the live follow, counted as characters written to speech:
 `--say-max-chars` per say (default 3000; past it the cut above),
-`--say-session-chars` per `/audio` socket (default 50000) and a daily total per
-gateway. Past a budget the say or turn ends with `error budget`.
+`--say-session-chars` per `/audio` socket (default 50000). Past a budget the say
+or turn ends with `error budget`. A say on a plain socket goes through the same
+path and the same cap. A daily total per gateway is not active yet: it comes with
+the gateway's shared daily counters, and no flag sets one until then.
 
 Prose is fed to speech from the first sentence (a terminator followed by space, a
 newline, or 160 characters), not when a node closes. Thinking, tools, steering

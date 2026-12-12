@@ -137,14 +137,14 @@ export class Say {
     else this.complete();
   }
 
-  cancel(why: SayStop): void {
+  cancel(why: SayStop, tell = true): void {
     if (this.dead) return;
     this.dead = true;
     this.clearIdle();
     this.run?.cancel();
     this.run = undefined;
     this.o.log(`say cancelled aria=${shortAria(this.o.aria)} turn=${this.o.turn} why=${why} runs=${this.runs} bytes=${this.offset}`);
-    if (this.started || this.fed > 0) this.o.listener.json({ type: "audio.cancel", turn: this.o.turn, ...(this.o.key ? { key: this.o.key } : {}), why });
+    if (tell && (this.started || this.fed > 0)) this.o.listener.json({ type: "audio.cancel", turn: this.o.turn, ...(this.o.key ? { key: this.o.key } : {}), why });
     this.notifyEnd(why === "left" || why === "reaped" ? "left" : "cancel");
     this.o.settled();
   }
