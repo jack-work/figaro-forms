@@ -2644,6 +2644,88 @@
     "remainder": "",
     "abandoned": []
    }
+  },
+  {
+   "name": "a normal say end does not shorten the window: a phrase starting after end + 2 s but before the playhead + 2 s is still dropped",
+   "decide": [
+    {
+     "ms": 300,
+     "p": 0.97
+    }
+   ],
+   "events": [
+    {
+     "at": 1000,
+     "say": 96000
+    },
+    {
+     "at": 1200,
+     "sayEnded": "end"
+    },
+    {
+     "at": 4200,
+     "speech": {
+      "type": "final",
+      "text": "Reply echo.",
+      "offset_ms": 3500,
+      "duration_ms": 300
+     }
+    },
+    {
+     "at": 6500,
+     "speech": {
+      "type": "final",
+      "text": "My answer, over and out.",
+      "offset_ms": 5500,
+      "duration_ms": 500
+     }
+    }
+   ],
+   "until": 9000,
+   "expect": {
+    "frames": [
+     {
+      "at": 4200,
+      "type": "dropped",
+      "msg": 1,
+      "words": 2
+     },
+     {
+      "at": 6500,
+      "type": "partial",
+      "msg": 1,
+      "text": "My answer, over and out."
+     },
+     {
+      "at": 6820,
+      "type": "check",
+      "msg": 1,
+      "p": 0.97,
+      "ms": 300
+     },
+     {
+      "at": 6820,
+      "type": "sent",
+      "msg": 1,
+      "text": "My answer, over and out."
+     }
+    ],
+    "decides": [
+     {
+      "at": 6520,
+      "context": "My answer, over and out."
+     }
+    ],
+    "sends": [
+     {
+      "at": 6820,
+      "text": "My answer, over and out."
+     }
+    ],
+    "failure": null,
+    "remainder": "",
+    "abandoned": []
+   }
   }
  ]
 }
