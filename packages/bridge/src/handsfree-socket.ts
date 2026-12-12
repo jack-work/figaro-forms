@@ -11,7 +11,6 @@ export interface HandsfreeOptions {
   readonly socket: string;
   readonly store: string;
   readonly figaro: HandsfreeFigaro;
-  readonly enabled?: boolean;
   readonly knobs?: Partial<LoopKnobs>;
   readonly defaultStop?: string;
   readonly idleMs?: number;
@@ -35,7 +34,7 @@ const maxFrameBytes = 6400;
 const maxHeldBytes = 64000;
 const retireMarginMs = 300;
 
-type Code = LoopFailure | "disabled" | "bad-aria" | "bad-request" | "busy" | "idle" | "speech" | "unreachable" | "stop";
+type Code = LoopFailure | "bad-aria" | "bad-request" | "busy" | "idle" | "speech" | "unreachable" | "stop";
 
 interface Stream {
   readonly gen: number;
@@ -66,7 +65,6 @@ export function attendHandsfree(o: HandsfreeOptions, ws: WebSocket, req: Incomin
     send({ type: "error", code, text });
     ws.close(close, code);
   };
-  if (o.enabled !== true) return refuse("disabled", "hands-free is turned off on this gateway", 1008);
   if (!aria || aria[1] !== o.store) return refuse("bad-aria", `the aria query field must be ${o.store}/<32 hex>, with nothing after it`, 1008);
   if (!langParam.test(lang)) return refuse("bad-request", "the lang query field must look like en-US", 1008);
   const release = admit();
