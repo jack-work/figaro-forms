@@ -520,9 +520,11 @@ export class DecideLoop {
     if (this.frozen) return;
     this.failures = 0;
     if (c.msg !== this.msg || c.rule !== this.stop.text) return this.poke();
-    this.judged = c.said;
+    const held = this.window !== undefined || this.muted;
+    if (!held) this.judged = c.said;
     this.o.emit({ type: "check", msg: c.msg, p, ms: this.answeredAt - c.started });
-    if (p >= this.knobs.threshold && join(this.transcript.settled()) === c.text && !this.window && !this.muted) return this.send(c.phrases, c.text);
+    const now = this.transcript.settled();
+    if (p >= this.knobs.threshold && !held && words(join(now)) === c.said) return this.send(now, join(now));
     this.poke();
   }
 

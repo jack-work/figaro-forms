@@ -1,7 +1,7 @@
 import { chmod, rm } from "node:fs/promises";
 import { createServer, request, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { WebSocketServer, type WebSocket } from "ws";
-import type { Dial } from "figaro-forms";
+import { CallTimeout, ConnectionLost, type Dial } from "figaro-forms";
 import { AriaClient, ariaRefusal, AriaUnavailable } from "figaro-forms/aria";
 import { AudioHub, ariaIdPattern, type AudioListener } from "./audio.js";
 import { proxyUpstream, redact } from "./proxy.js";
@@ -16,7 +16,8 @@ import type { Faults, Who } from "./faults.js";
 import { noMetrics, type Metrics } from "./metrics.js";
 import type { Dictations } from "./dictation.js";
 import { attendHandsfree, type HandsfreeOptions } from "./handsfree-socket.js";
-import type { HandsfreeFigaro } from "./handsfree.js";
+import { SendUnknown, type HandsfreeFigaro } from "./handsfree.js";
+import { SayRegistry } from "./say-window.js";
 
 export type GatewayListen = { readonly path: string; readonly mode?: number } | { readonly port: number; readonly host?: string };
 
@@ -42,6 +43,7 @@ export interface GatewayOptions {
   readonly audioLeaveGraceMs?: number;
   readonly dictations?: Dictations;
   readonly handsfree?: GatewayHandsfree;
+  readonly sayRegistry?: SayRegistry;
 }
 
 export type GatewayHandsfree = Omit<HandsfreeOptions, "socket" | "store" | "figaro" | "log"> & {
@@ -179,9 +181,15 @@ export async function startGateway(o: GatewayOptions): Promise<Gateway> {
     send: async (aria, text) => {
       const c = asUser();
       if (c.connection.state !== "open") throw new Error("the upstream is not connected");
-      await c.connection.send("figaro.qua", { figaro_id: aria, text });
+      try {
+        await c.connection.send("figaro.qua", { figaro_id: aria, text });
+      } catch (e) {
+        if (e instanceof CallTimeout || e instanceof ConnectionLost) throw new SendUnknown(e.message);
+        throw e;
+      }
     },
   };
+  const sayRegistry = o.sayRegistry ?? new SayRegistry();
   const handsfreeSlot = (): (() => void) | undefined => {
     if (handsfreeOpen >= (hf?.maxSessions ?? 2)) return undefined;
     handsfreeOpen++;
@@ -300,7 +308,7 @@ export async function startGateway(o: GatewayOptions): Promise<Gateway> {
       wss.handleUpgrade(req, sock, head, (ws) => {
         track(ws);
         const { outfit: _outfit, decideUpstream: _dial, maxSessions: _max, openMs: _open, sendDeadline: _send, ...rest } = hf;
-        attendHandsfree({ ...rest, socket: speechSocket, store: o.store, figaro, log }, ws, req, handsfreeSlot);
+        attendHandsfree({ ...rest, socket: speechSocket, store: o.store, figaro, sayRegistry, log }, ws, req, handsfreeSlot);
       });
     } else if ((take = o.sockets?.(path))) {
       const attend = take;

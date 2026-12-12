@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import WebSocket from "ws";
 import type { Dial, SocketEvents } from "figaro-forms";
 import { startGateway } from "../src/gateway.js";
+import { SayRegistry } from "../src/say-window.js";
 import { speechOverSocket } from "../src/speech.js";
 import { FakeAria, tick } from "../../figaro-forms/test/aria/fake-aria.js";
 import { fakePcm, startFakeSpeech } from "./fake-speech.js";
@@ -17,7 +18,8 @@ type Step =
   | { dropUser: true }
   | { restoreUser: true }
   | { speechClosed: "allButLast" }
-  | { endAndClose: true };
+  | { endAndClose: true }
+  | { say: number };
 
 interface Gateway {
   readonly secret: string;
@@ -138,7 +140,9 @@ async function run(row: Row) {
   const state = { down: false, live: undefined as SocketEvents | undefined };
   const logs: string[] = [];
   const speechPath = row.speechMissing ? `${speech.path}.missing` : speech.path;
+  const sayRegistry = new SayRegistry();
   const gw = await startGateway({
+    sayRegistry,
     listen: { port: 0 },
     edge: { secret: g.secret, admin: g.admin, peers: ["127.0.0.1"] },
     upstream: () => userDial(asUser, row, state),
@@ -161,7 +165,9 @@ async function run(row: Row) {
       await until(step.until, () => c.got.filter((f) => f.type === type).length >= Number(n ?? 1));
     } else if ("sleep" in step) await tick(step.sleep);
     else if ("text" in step) c.ws.send(JSON.stringify(step.text));
-    else if ("endAndClose" in step) {
+    else if ("say" in step) {
+      for (const w of sayRegistry.watchers("-", g.aria)) w.chunk(1, step.say, Date.now());
+    } else if ("endAndClose" in step) {
       c.ws.send(JSON.stringify({ type: "end" }));
       c.ws.close(1000);
     }

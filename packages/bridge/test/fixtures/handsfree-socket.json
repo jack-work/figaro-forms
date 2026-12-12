@@ -110,7 +110,9 @@
        "source": "form"
       },
       "threshold": 0.9,
-      "gap_ms": 10
+      "gap_ms": 10,
+      "speaking": true,
+      "mute": true
      },
      "partial": {
       "msg": 1,
@@ -1700,6 +1702,338 @@
     "close": 1000,
     "quas": [],
     "decides": null
+   }
+  },
+  {
+   "name": "words heard between speaking and quiet are dropped and reported as dropped with a count, never sent",
+   "form": {},
+   "decide": {
+    "p": 0.99
+   },
+   "speech": [
+    [
+     [
+      {
+       "type": "final",
+       "text": "reply echo words.",
+       "offset_ms": 0,
+       "duration_ms": 50
+      }
+     ]
+    ]
+   ],
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "text": {
+      "type": "speaking",
+      "turn": 3
+     }
+    },
+    {
+     "audio": 6
+    },
+    {
+     "until": "dropped"
+    },
+    {
+     "text": {
+      "type": "quiet"
+     }
+    },
+    {
+     "text": {
+      "type": "end"
+     }
+    }
+   ],
+   "expect": {
+    "types": [
+     "ready",
+     "dropped",
+     "done"
+    ],
+    "frames": {
+     "dropped": {
+      "msg": 1,
+      "words": 3
+     },
+     "done": {
+      "msg": 1,
+      "text": ""
+     }
+    },
+    "close": 1000,
+    "quas": [],
+    "decides": 0
+   }
+  },
+  {
+   "name": "a say read aloud on the same aria opens the window from the gateway's side, without a speaking frame",
+   "form": {},
+   "decide": {
+    "p": 0.99
+   },
+   "speech": [
+    [
+     [
+      {
+       "type": "final",
+       "text": "reply echo words.",
+       "offset_ms": 0,
+       "duration_ms": 50
+      }
+     ]
+    ]
+   ],
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "say": 96000
+    },
+    {
+     "audio": 6
+    },
+    {
+     "until": "dropped"
+    },
+    {
+     "text": {
+      "type": "end"
+     }
+    }
+   ],
+   "expect": {
+    "types": [
+     "ready",
+     "dropped",
+     "done"
+    ],
+    "frames": {
+     "dropped": {
+      "msg": 1,
+      "words": 3
+     }
+    },
+    "close": 1000,
+    "quas": [],
+    "decides": 0
+   }
+  },
+  {
+   "name": "mute settles and cancels the stream (never end) and unmute opens a new one; the loop resumes on the new words",
+   "form": {},
+   "decide": {
+    "p": 0.1
+   },
+   "hf": {
+    "retireMs": 200
+   },
+   "speech": [
+    [
+     [
+      {
+       "type": "final",
+       "text": "first words.",
+       "offset_ms": 0,
+       "duration_ms": 50
+      }
+     ]
+    ],
+    [
+     [
+      {
+       "type": "final",
+       "text": "over and out.",
+       "offset_ms": 0,
+       "duration_ms": 50
+      }
+     ]
+    ]
+   ],
+   "steps": [
+    {
+     "audio": 6
+    },
+    {
+     "until": "check"
+    },
+    {
+     "text": {
+      "type": "mute"
+     }
+    },
+    {
+     "sleep": 300
+    },
+    {
+     "text": {
+      "type": "unmute"
+     }
+    },
+    {
+     "audio": 6
+    },
+    {
+     "until": "check#2"
+    },
+    {
+     "text": {
+      "type": "end"
+     }
+    }
+   ],
+   "expect": {
+    "types": [
+     "ready",
+     "partial",
+     "check",
+     "partial",
+     "check",
+     "done"
+    ],
+    "frames": {
+     "done": {
+      "msg": 1,
+      "text": "first words. over and out."
+     }
+    },
+    "close": 1000,
+    "quas": [],
+    "decides": 2,
+    "speechControl": [
+     [
+      {
+       "type": "cancel"
+      }
+     ],
+     [
+      {
+       "type": "cancel"
+      }
+     ]
+    ]
+   }
+  },
+  {
+   "name": "a session muted past its limit ends with idle, and audio sent while muted is ignored",
+   "form": {},
+   "decide": {
+    "p": 0.1
+   },
+   "hf": {
+    "maxMutedMs": 300,
+    "retireMs": 100
+   },
+   "speech": [
+    [
+     [
+      {
+       "type": "final",
+       "text": "first words.",
+       "offset_ms": 0,
+       "duration_ms": 50
+      }
+     ]
+    ]
+   ],
+   "steps": [
+    {
+     "audio": 6
+    },
+    {
+     "until": "check"
+    },
+    {
+     "text": {
+      "type": "mute"
+     }
+    },
+    {
+     "audio": 2
+    }
+   ],
+   "expect": {
+    "types": [
+     "ready",
+     "partial",
+     "check",
+     "error"
+    ],
+    "frames": {
+     "error": {
+      "code": "idle",
+      "kept": "first words."
+     }
+    },
+    "close": 1011,
+    "quas": [],
+    "decides": 1
+   }
+  },
+  {
+   "name": "a hand-off lost with the user's upstream ends as send-unknown with maybe_sent, on the real client path (the daemon may well have taken it)",
+   "form": {},
+   "decide": {
+    "p": 0.99
+   },
+   "speech": [
+    [
+     [
+      {
+       "type": "final",
+       "text": "bravo over and out",
+       "offset_ms": 0,
+       "duration_ms": 50
+      }
+     ]
+    ]
+   ],
+   "userDelayMs": {
+    "figaro.qua": 400
+   },
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "audio": 6
+    },
+    {
+     "until": "check"
+    },
+    {
+     "sleep": 100
+    },
+    {
+     "dropUser": true
+    }
+   ],
+   "settleMs": 600,
+   "expect": {
+    "types": [
+     "ready",
+     "partial",
+     "check",
+     "error"
+    ],
+    "frames": {
+     "error": {
+      "code": "send-unknown",
+      "msg": 1,
+      "maybe_sent": true,
+      "kept": "bravo over and out"
+     }
+    },
+    "close": 1011,
+    "quas": [
+     "bravo over and out"
+    ],
+    "decides": 1
    }
   }
  ]

@@ -1984,6 +1984,453 @@
     "deadlineMs": 500,
     "failLimit": 2
    }
+  },
+  {
+   "name": "a phrase that starts inside the speaking window is dropped, reported as dropped with its word count, and never decided",
+   "decide": [
+    {
+     "ms": 300,
+     "p": 0.97
+    }
+   ],
+   "events": [
+    {
+     "at": 1000,
+     "speaking": true
+    },
+    {
+     "at": 1200,
+     "speech": {
+      "type": "partial",
+      "text": "reply words over",
+      "offset_ms": 1100
+     }
+    },
+    {
+     "at": 1800,
+     "speech": {
+      "type": "final",
+      "text": "Reply words, over and out.",
+      "offset_ms": 1100,
+      "duration_ms": 600
+     }
+    },
+    {
+     "at": 2500,
+     "quiet": true
+    },
+    {
+     "at": 3500,
+     "speech": {
+      "type": "final",
+      "text": "My answer, over and out.",
+      "offset_ms": 2600,
+      "duration_ms": 800
+     }
+    }
+   ],
+   "until": 5000,
+   "expect": {
+    "frames": [
+     {
+      "at": 1800,
+      "type": "dropped",
+      "msg": 1,
+      "words": 5
+     },
+     {
+      "at": 3500,
+      "type": "partial",
+      "msg": 1,
+      "text": "My answer, over and out."
+     },
+     {
+      "at": 4220,
+      "type": "check",
+      "msg": 1,
+      "p": 0.97,
+      "ms": 300
+     },
+     {
+      "at": 4220,
+      "type": "sent",
+      "msg": 1,
+      "text": "My answer, over and out."
+     }
+    ],
+    "decides": [
+     {
+      "at": 3920,
+      "context": "My answer, over and out."
+     }
+    ],
+    "sends": [
+     {
+      "at": 4220,
+      "text": "My answer, over and out."
+     }
+    ],
+    "failure": null,
+    "remainder": "",
+    "abandoned": []
+   }
+  },
+  {
+   "name": "no decide inside the window: a final already settled waits for quiet",
+   "decide": [
+    {
+     "ms": 300,
+     "p": 0.97
+    }
+   ],
+   "events": [
+    {
+     "at": 600,
+     "speech": {
+      "type": "final",
+      "text": "Hello there, over and out.",
+      "offset_ms": 0,
+      "duration_ms": 500
+     }
+    },
+    {
+     "at": 800,
+     "speaking": true
+    },
+    {
+     "at": 2000,
+     "quiet": true
+    }
+   ],
+   "until": 4000,
+   "expect": {
+    "frames": [
+     {
+      "at": 600,
+      "type": "partial",
+      "msg": 1,
+      "text": "Hello there, over and out."
+     },
+     {
+      "at": 2300,
+      "type": "check",
+      "msg": 1,
+      "p": 0.97,
+      "ms": 300
+     },
+     {
+      "at": 2300,
+      "type": "sent",
+      "msg": 1,
+      "text": "Hello there, over and out."
+     }
+    ],
+    "decides": [
+     {
+      "at": 2000,
+      "context": "Hello there, over and out."
+     }
+    ],
+    "sends": [
+     {
+      "at": 2300,
+      "text": "Hello there, over and out."
+     }
+    ],
+    "failure": null,
+    "remainder": "",
+    "abandoned": []
+   }
+  },
+  {
+   "name": "a lost quiet: the window ends on its own at the running playhead's end + 2 s",
+   "decide": [
+    {
+     "ms": 300,
+     "p": 0.97
+    }
+   ],
+   "events": [
+    {
+     "at": 600,
+     "speech": {
+      "type": "final",
+      "text": "Hello there, over and out.",
+      "offset_ms": 0,
+      "duration_ms": 500
+     }
+    },
+    {
+     "at": 800,
+     "say": 48000
+    },
+    {
+     "at": 1300,
+     "say": 48000
+    }
+   ],
+   "until": 8000,
+   "expect": {
+    "frames": [
+     {
+      "at": 600,
+      "type": "partial",
+      "msg": 1,
+      "text": "Hello there, over and out."
+     },
+     {
+      "at": 5100,
+      "type": "check",
+      "msg": 1,
+      "p": 0.97,
+      "ms": 300
+     },
+     {
+      "at": 5100,
+      "type": "sent",
+      "msg": 1,
+      "text": "Hello there, over and out."
+     }
+    ],
+    "decides": [
+     {
+      "at": 4800,
+      "context": "Hello there, over and out."
+     }
+    ],
+    "sends": [
+     {
+      "at": 5100,
+      "text": "Hello there, over and out."
+     }
+    ],
+    "failure": null,
+    "remainder": "",
+    "abandoned": []
+   }
+  },
+  {
+   "name": "while muted nothing is decided; unmute resumes the loop",
+   "decide": [
+    {
+     "ms": 300,
+     "p": 0.97
+    }
+   ],
+   "events": [
+    {
+     "at": 600,
+     "speech": {
+      "type": "final",
+      "text": "Hello there, over and out.",
+      "offset_ms": 0,
+      "duration_ms": 500
+     }
+    },
+    {
+     "at": 800,
+     "mute": true
+    },
+    {
+     "at": 2000,
+     "mute": false
+    }
+   ],
+   "until": 4000,
+   "expect": {
+    "frames": [
+     {
+      "at": 600,
+      "type": "partial",
+      "msg": 1,
+      "text": "Hello there, over and out."
+     },
+     {
+      "at": 2300,
+      "type": "check",
+      "msg": 1,
+      "p": 0.97,
+      "ms": 300
+     },
+     {
+      "at": 2300,
+      "type": "sent",
+      "msg": 1,
+      "text": "Hello there, over and out."
+     }
+    ],
+    "decides": [
+     {
+      "at": 2000,
+      "context": "Hello there, over and out."
+     }
+    ],
+    "sends": [
+     {
+      "at": 2300,
+      "text": "Hello there, over and out."
+     }
+    ],
+    "failure": null,
+    "remainder": "",
+    "abandoned": []
+   }
+  },
+  {
+   "name": "a yes held back by a window that opened during the check is asked again after quiet, not stalled",
+   "decide": [
+    {
+     "ms": 300,
+     "p": 0.97
+    },
+    {
+     "ms": 300,
+     "p": 0.97
+    }
+   ],
+   "events": [
+    {
+     "at": 600,
+     "speech": {
+      "type": "final",
+      "text": "Hello there, over and out.",
+      "offset_ms": 0,
+      "duration_ms": 500
+     }
+    },
+    {
+     "at": 1100,
+     "speaking": true
+    },
+    {
+     "at": 2000,
+     "quiet": true
+    }
+   ],
+   "until": 4000,
+   "expect": {
+    "frames": [
+     {
+      "at": 600,
+      "type": "partial",
+      "msg": 1,
+      "text": "Hello there, over and out."
+     },
+     {
+      "at": 1300,
+      "type": "check",
+      "msg": 1,
+      "p": 0.97,
+      "ms": 300
+     },
+     {
+      "at": 2300,
+      "type": "check",
+      "msg": 1,
+      "p": 0.97,
+      "ms": 300
+     },
+     {
+      "at": 2300,
+      "type": "sent",
+      "msg": 1,
+      "text": "Hello there, over and out."
+     }
+    ],
+    "decides": [
+     {
+      "at": 1000,
+      "context": "Hello there, over and out."
+     },
+     {
+      "at": 2000,
+      "context": "Hello there, over and out."
+     }
+    ],
+    "sends": [
+     {
+      "at": 2300,
+      "text": "Hello there, over and out."
+     }
+    ],
+    "failure": null,
+    "remainder": "",
+    "abandoned": []
+   }
+  },
+  {
+   "name": "an empty-word final after the judged text does not stall a yes: the settled text is sent",
+   "decide": [
+    {
+     "ms": 300,
+     "p": 0.97
+    }
+   ],
+   "events": [
+    {
+     "at": 600,
+     "speech": {
+      "type": "final",
+      "text": "Ship it, over and out.",
+      "offset_ms": 0,
+      "duration_ms": 500
+     }
+    },
+    {
+     "at": 1100,
+     "speech": {
+      "type": "final",
+      "text": ".",
+      "offset_ms": 600,
+      "duration_ms": 20
+     }
+    }
+   ],
+   "until": 4000,
+   "expect": {
+    "frames": [
+     {
+      "at": 600,
+      "type": "partial",
+      "msg": 1,
+      "text": "Ship it, over and out."
+     },
+     {
+      "at": 1100,
+      "type": "partial",
+      "msg": 1,
+      "text": "Ship it, over and out. ."
+     },
+     {
+      "at": 1300,
+      "type": "check",
+      "msg": 1,
+      "p": 0.97,
+      "ms": 300
+     },
+     {
+      "at": 1300,
+      "type": "sent",
+      "msg": 1,
+      "text": "Ship it, over and out. ."
+     }
+    ],
+    "decides": [
+     {
+      "at": 1000,
+      "context": "Ship it, over and out."
+     }
+    ],
+    "sends": [
+     {
+      "at": 1300,
+      "text": "Ship it, over and out. ."
+     }
+    ],
+    "failure": null,
+    "remainder": "",
+    "abandoned": []
+   }
   }
  ]
 }
