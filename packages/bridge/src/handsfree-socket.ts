@@ -3,7 +3,7 @@ import WebSocket from "ws";
 import { noSession, sessionHeader, sessionOf } from "./session.js";
 import { parseTraceparent } from "./trace.js";
 import { ariaParam } from "./stt-stream.js";
-import { DecideLoop, defaultKnobs, defaultStop, stopRule, type Clock, type HandsfreeFigaro, type LoopFailure, type LoopKnobs, type SpeechText } from "./handsfree.js";
+import { DecideLoop, Transcript, defaultKnobs, defaultStop, stopRule, type Clock, type HandsfreeFigaro, type LoopFailure, type LoopKnobs, type SpeechText } from "./handsfree.js";
 
 export interface HandsfreeOptions {
   readonly socket: string;
@@ -15,6 +15,9 @@ export interface HandsfreeOptions {
   readonly maxSessionMs?: number;
   readonly rotateMs?: number;
   readonly rotateBytes?: number;
+  readonly stopReadMs?: number;
+  readonly maxBytesPerSecond?: number;
+  readonly settleMs?: number;
   readonly clock?: Clock;
   readonly log?: (line: string) => void;
 }
@@ -66,7 +69,8 @@ export function attendHandsfree(o: HandsfreeOptions, ws: WebSocket, req: Incomin
   let total = 0;
   let ending = false;
   let stop: ReturnType<typeof stopRule> | undefined;
-  const early: [number, SpeechText][] = [];
+  const transcript = new Transcript();
+  let closing = false;
 
   const stopTimers = (): void => {
     clearTimeout(idle);
@@ -90,14 +94,25 @@ export function attendHandsfree(o: HandsfreeOptions, ws: WebSocket, req: Incomin
     dropStreams();
     release();
   };
+  const settled = (): Promise<void> => {
+    if (!loop) return Promise.resolve();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<void>((ok) => (timer = setTimeout(ok, o.settleMs ?? 15_000)));
+    return Promise.race([loop.settled(), late]).finally(() => clearTimeout(timer));
+  };
   const fail = (code: Code, text: string, close = 1011): void => {
-    if (finished) return;
-    const kept = loop?.remainder() ?? "";
-    const msg = loop?.message ?? 1;
-    log(`handsfree: ${code} after ${Date.now() - started} ms, msg ${msg}: ${text}`);
-    finish();
-    send({ type: "error", code, text, msg, kept });
-    if (ws.readyState === ws.OPEN) ws.close(close);
+    if (finished || closing) return;
+    closing = true;
+    stopTimers();
+    loop?.freeze();
+    void settled().then(() => {
+      const kept = transcript.text();
+      const msg = loop?.message ?? 1;
+      log(`handsfree: ${code} after ${Date.now() - started} ms, msg ${msg}: ${text}`);
+      finish();
+      send({ type: "error", code, text, msg, kept });
+      if (ws.readyState === ws.OPEN) ws.close(close);
+    });
   };
 
   let idle = setTimeout(() => fail("idle", "no audio"), o.idleMs ?? 10_000);
@@ -134,7 +149,7 @@ export function attendHandsfree(o: HandsfreeOptions, ws: WebSocket, req: Incomin
       }
       if ((f.type === "partial" || f.type === "final") && typeof f.text === "string" && typeof f.offset_ms === "number") {
         if (loop) loop.speech(s.gen, f as SpeechText);
-        else early.push([s.gen, f as SpeechText]);
+        else transcript.apply(s.gen, f as SpeechText);
         return;
       }
       if (f.type === "done" && s.retiring) {
@@ -163,12 +178,13 @@ export function attendHandsfree(o: HandsfreeOptions, ws: WebSocket, req: Incomin
   let speechReady = false;
   const begin = (): void => {
     speechReady = true;
-    if (!stop || finished) return;
+    if (!stop || finished || closing) return;
     loop = new DecideLoop({
       aria: id,
       figaro: o.figaro,
       stop,
       fallbackStop: fallback,
+      transcript,
       ...(o.knobs ? { knobs: o.knobs } : {}),
       ...(o.clock ? { clock: o.clock } : {}),
           emit: (f) => send(f),
@@ -178,14 +194,20 @@ export function attendHandsfree(o: HandsfreeOptions, ws: WebSocket, req: Incomin
     const k = { ...defaultKnobs, ...o.knobs };
     send({ type: "ready", stop, threshold: k.threshold, gap_ms: k.gapMs });
     log(`handsfree: ready aria=${id} stop=${stop.source}`);
-    for (const [g, f] of early.splice(0)) loop.speech(g, f);
+    loop.start();
   };
+  const stopLate = setTimeout(() => fail("stop", "the figaro's form did not answer in time"), o.stopReadMs ?? 5_000);
   o.figaro.stop(id).then(
     (v) => {
+      clearTimeout(stopLate);
+      if (finished || closing) return;
       stop = stopRule(v, fallback);
       if (speechReady) begin();
     },
-    (e: unknown) => fail("stop", `could not read the figaro's form: ${e instanceof Error ? e.message : String(e)}`),
+    (e: unknown) => {
+      clearTimeout(stopLate);
+      fail("stop", `could not read the figaro's form: ${e instanceof Error ? e.message : String(e)}`);
+    },
   );
 
   const rotate = (): void => {
@@ -198,7 +220,8 @@ export function attendHandsfree(o: HandsfreeOptions, ws: WebSocket, req: Incomin
 
   const toSpeech = (b: Buffer): void => {
     let s = current as Stream;
-    if (s.ready && (Date.now() - s.opened >= (o.rotateMs ?? 270_000) || s.bytes + b.length > (o.rotateBytes ?? 8_640_000))) {
+    const due = Date.now() - s.opened >= (o.rotateMs ?? 270_000) || s.bytes + b.length > (o.rotateBytes ?? 8_640_000);
+    if (s.ready && due && ![...streams].some((x) => x.retiring)) {
       rotate();
       s = current as Stream;
     }
@@ -215,12 +238,14 @@ export function attendHandsfree(o: HandsfreeOptions, ws: WebSocket, req: Incomin
   current = open();
 
   ws.on("message", (data, binary) => {
-    if (finished) return;
+    if (finished || closing) return;
     const b = Buffer.isBuffer(data) ? data : Buffer.concat(data as Buffer[]);
     if (binary) {
       if (ending) return;
       if (b.length === 0 || b.length % 2 !== 0 || b.length > maxFrameBytes) return fail("bad-request", `audio frames are 2 to ${maxFrameBytes} bytes of s16le`, 1008);
       total += b.length;
+      const rate = o.maxBytesPerSecond ?? 64_000;
+      if (total > rate * ((Date.now() - started) / 1000) + 2 * rate) return fail("bad-request", "audio faster than twice real time", 1008);
       clearTimeout(idle);
       idle = setTimeout(() => fail("idle", "no audio"), o.idleMs ?? 10_000);
       toSpeech(b);
@@ -239,12 +264,12 @@ export function attendHandsfree(o: HandsfreeOptions, ws: WebSocket, req: Incomin
     if (type === "end") {
       if (ending) return;
       ending = true;
-      const l = loop;
       stopTimers();
-      void (l ? l.end() : Promise.resolve()).then(() => {
+      loop?.freeze();
+      void settled().then(() => {
         if (finished) return;
-        const text = l?.remainder() ?? "";
-        const msg = l?.message ?? 1;
+        const text = transcript.text();
+        const msg = loop?.message ?? 1;
         log(`handsfree: ended after ${Date.now() - started} ms, ${total} bytes, msg ${msg}`);
         finish();
         send({ type: "done", msg, text });

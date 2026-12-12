@@ -48,6 +48,7 @@ export type GatewayHandsfree = Omit<HandsfreeOptions, "socket" | "store" | "figa
   readonly outfit: string;
   readonly decideUpstream: () => Dial;
   readonly maxSessions?: number;
+  readonly openMs?: number;
 };
 
 export type GatewayRoute = (req: IncomingMessage, res: ServerResponse, path: string, user: string) => boolean;
@@ -156,23 +157,28 @@ export async function startGateway(o: GatewayOptions): Promise<Gateway> {
   let handsfreeOwn: AriaClient | undefined;
   let handsfreeOpen = 0;
   const hf = o.handsfree;
+  const asUser = (): AriaClient => (handsfreeAs ??= new AriaClient({ dial: upstreamFor(e.admin, noSession, { session: noSession, audio: false }) }));
+  const asItself = (h: GatewayHandsfree): AriaClient => (handsfreeOwn ??= new AriaClient({ dial: upstreamFor("", noSession, { session: noSession, audio: false }, h.decideUpstream()) }));
   const handsfreeFigaro: HandsfreeFigaro | undefined = hf && {
     stop: async (aria) => {
-      handsfreeAs ??= new AriaClient({ dial: upstreamFor(e.admin, noSession, { session: noSession, audio: false }) });
-      const r = await handsfreeAs.connection.call<{ snapshot?: { system?: { handsfree?: { stop?: unknown } } } } | null>("figaro.form", { figaro_id: aria });
+      const c = asUser();
+      await openWithin(c, hf.openMs ?? 5_000);
+      const r = await c.connection.send<{ snapshot?: { system?: { handsfree?: { stop?: unknown } } } } | null>("figaro.form", { figaro_id: aria });
       const v = r?.snapshot?.system?.handsfree?.stop;
       return typeof v === "string" ? v : undefined;
     },
     decide: async (question, context) => {
-      handsfreeOwn ??= new AriaClient({ dial: upstreamFor("", noSession, { session: noSession, audio: false }, hf.decideUpstream()) });
-      const r = await handsfreeOwn.connection.call<{ rows?: { option?: unknown; probability?: unknown }[] } | null>("figaro.decide", { outfit: hf.outfit, question, context });
+      const c = asItself(hf);
+      await openWithin(c, hf.openMs ?? 5_000);
+      const r = await c.connection.send<{ rows?: { option?: unknown; probability?: unknown }[] } | null>("figaro.decide", { outfit: hf.outfit, question, context });
       const yes = r?.rows?.find((row) => row.option === "yes")?.probability;
       if (typeof yes !== "number") throw new Error("decide answered without a yes row");
       return yes;
     },
     send: async (aria, text) => {
-      handsfreeAs ??= new AriaClient({ dial: upstreamFor(e.admin, noSession, { session: noSession, audio: false }) });
-      await handsfreeAs.qua(aria, text);
+      const c = asUser();
+      if (c.connection.state !== "open") throw new Error("the upstream is not connected");
+      await c.connection.send("figaro.qua", { figaro_id: aria, text });
     },
   };
   const handsfreeSlot = (): (() => void) | undefined => {
@@ -292,7 +298,7 @@ export async function startGateway(o: GatewayOptions): Promise<Gateway> {
       const speechSocket = o.speechSocket;
       wss.handleUpgrade(req, sock, head, (ws) => {
         track(ws);
-        const { outfit: _outfit, decideUpstream: _dial, maxSessions: _max, ...rest } = hf;
+        const { outfit: _outfit, decideUpstream: _dial, maxSessions: _max, openMs: _open, ...rest } = hf;
         attendHandsfree({ ...rest, socket: speechSocket, store: o.store, figaro, log }, ws, req, handsfreeSlot);
       });
     } else if ((take = o.sockets?.(path))) {
@@ -493,6 +499,22 @@ export async function startGateway(o: GatewayOptions): Promise<Gateway> {
         server.closeAllConnections();
       }),
   };
+}
+
+function openWithin(c: AriaClient, ms: number): Promise<void> {
+  if (c.connection.state === "open") return Promise.resolve();
+  return new Promise((ok, fail) => {
+    const off = c.connection.onState((state) => {
+      if (state !== "open") return;
+      clearTimeout(late);
+      off();
+      ok();
+    });
+    const late = setTimeout(() => {
+      off();
+      fail(new Error(`the upstream did not open within ${ms} ms`));
+    }, ms);
+  });
 }
 
 function carriesInquiry(part: { inquiry?: unknown; inquiry_segments?: { text?: unknown }[] }, text: string): boolean {

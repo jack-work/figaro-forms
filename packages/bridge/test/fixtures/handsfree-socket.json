@@ -1,5 +1,20 @@
 {
- "defends": "WS /stt/handsfree as the gateway serves it: the ready frame and its stop rule, decide on the gateway's own connection in the configured outfit and never on the user's, the send by figaro.qua as the user, end, cancel, the session limit, speech stream rotation, and every error code with the words kept. Every id, word and form is invented.",
+ "defends": "WS /stt/handsfree as the gateway serves it: the ready frame and its stop rule, decide on the gateway's own connection in the configured outfit and never on the user's, the send by figaro.qua as the user and only while that connection is open, end, cancel, the session limit, speech stream rotation and closing, the audio caps, and every error code with exactly the unsent words kept. Logs carry no word or stop rule. Every id, word and form is invented.",
+ "gateway": {
+  "secret": "ssssssssssssssssssssssssssssssssssssssss",
+  "admin": "ada-example",
+  "store": "sample",
+  "aria": "0123456789abcdef0123456789abcdef",
+  "outfit": "handsfree-decide",
+  "hf": {
+   "knobs": {
+    "gapMs": 10,
+    "failLimit": 2,
+    "threshold": 0.9
+   },
+   "openMs": 500
+  }
+ },
  "rows": [
   {
    "name": "a yes sends by qua as the user, decide runs on the gateway's own connection in the outfit, and end answers done",
@@ -136,6 +151,62 @@
    }
   },
   {
+   "name": "the query and the client's headers cannot set the stop rule, threshold, gap, outfit or principal",
+   "form": {},
+   "decide": {
+    "p": 0.5
+   },
+   "speech": [
+    [
+     [
+      {
+       "type": "partial",
+       "text": "still talking",
+       "offset_ms": 0
+      }
+     ]
+    ]
+   ],
+   "query": "?aria=sample%2F0123456789abcdef0123456789abcdef&stop=any%20word&threshold=0.1&gap_ms=0&outfit=other",
+   "headers": {
+    "x-figaro-on-behalf-of": "mallory-example"
+   },
+   "steps": [
+    {
+     "audio": 1
+    },
+    {
+     "until": "check"
+    },
+    {
+     "text": {
+      "type": "end"
+     }
+    }
+   ],
+   "expect": {
+    "types": [
+     "ready",
+     "partial",
+     "check",
+     "done"
+    ],
+    "frames": {
+     "ready": {
+      "stop": {
+       "text": "the speaker ends with the words over and out",
+       "source": "default"
+      },
+      "threshold": 0.9,
+      "gap_ms": 10
+     }
+    },
+    "close": 1000,
+    "quas": [],
+    "decides": 1
+   }
+  },
+  {
    "name": "an aria of another store is refused with bad-request and 1008, before speech or the form",
    "form": {},
    "decide": {
@@ -185,6 +256,85 @@
    }
   },
   {
+   "name": "a form read that does not answer in time fails with stop",
+   "form": {},
+   "decide": {
+    "p": 0.5
+   },
+   "speech": [
+    []
+   ],
+   "userDelayMs": {
+    "figaro.form": 400
+   },
+   "hf": {
+    "stopReadMs": 100
+   },
+   "steps": [],
+   "expect": {
+    "types": [
+     "error"
+    ],
+    "frames": {
+     "error": {
+      "code": "stop",
+      "kept": ""
+     }
+    },
+    "close": 1011,
+    "quas": [],
+    "decides": 0
+   }
+  },
+  {
+   "name": "words heard before ready are kept: end before the form answers returns them in done",
+   "form": {},
+   "decide": {
+    "p": 0.5
+   },
+   "speech": [
+    [
+     [
+      {
+       "type": "partial",
+       "text": "early words",
+       "offset_ms": 0
+      }
+     ]
+    ]
+   ],
+   "userDelayMs": {
+    "figaro.form": 400
+   },
+   "steps": [
+    {
+     "audio": 1
+    },
+    {
+     "sleep": 100
+    },
+    {
+     "text": {
+      "type": "end"
+     }
+    }
+   ],
+   "expect": {
+    "types": [
+     "done"
+    ],
+    "frames": {
+     "done": {
+      "msg": 1,
+      "text": "early words"
+     }
+    },
+    "close": 1000,
+    "quas": [],
+    "decides": 0
+   }
+  },
+  {
    "name": "the figaro refusing the message fails with send and keeps the words",
    "form": {},
    "decide": {
@@ -225,6 +375,167 @@
     "quas": [
      "do it now over and out"
     ],
+    "decides": 1
+   }
+  },
+  {
+   "name": "an idle failure during a slow hand-off waits for it: sent, then the error with nothing kept",
+   "form": {},
+   "decide": {
+    "p": 0.98
+   },
+   "speech": [
+    [
+     [
+      {
+       "type": "partial",
+       "text": "alpha over and out",
+       "offset_ms": 0
+      }
+     ]
+    ]
+   ],
+   "userDelayMs": {
+    "figaro.qua": 400
+   },
+   "hf": {
+    "idleMs": 150
+   },
+   "steps": [
+    {
+     "audio": 1
+    }
+   ],
+   "settleMs": 200,
+   "expect": {
+    "types": [
+     "ready",
+     "partial",
+     "check",
+     "sent",
+     "error"
+    ],
+    "frames": {
+     "sent": {
+      "msg": 1,
+      "text": "alpha over and out"
+     },
+     "error": {
+      "code": "idle",
+      "msg": 2,
+      "kept": ""
+     }
+    },
+    "close": 1011,
+    "quas": [
+     "alpha over and out"
+    ],
+    "decides": 1
+   }
+  },
+  {
+   "name": "end during a slow hand-off reports sent before done, and done carries nothing sent",
+   "form": {},
+   "decide": {
+    "p": 0.98
+   },
+   "speech": [
+    [
+     [
+      {
+       "type": "partial",
+       "text": "foxtrot over and out",
+       "offset_ms": 0
+      }
+     ]
+    ]
+   ],
+   "userDelayMs": {
+    "figaro.qua": 300
+   },
+   "steps": [
+    {
+     "audio": 1
+    },
+    {
+     "until": "check"
+    },
+    {
+     "text": {
+      "type": "end"
+     }
+    }
+   ],
+   "settleMs": 400,
+   "expect": {
+    "types": [
+     "ready",
+     "partial",
+     "check",
+     "sent",
+     "done"
+    ],
+    "frames": {
+     "done": {
+      "msg": 2,
+      "text": ""
+     }
+    },
+    "close": 1000,
+    "quas": [
+     "foxtrot over and out"
+    ],
+    "decides": 1
+   }
+  },
+  {
+   "name": "a hand-off while the user's upstream is down fails with send at once and is never delivered later",
+   "form": {},
+   "decide": {
+    "p": 0.98
+   },
+   "speech": [
+    [
+     [
+      {
+       "type": "partial",
+       "text": "bravo over and out",
+       "offset_ms": 0
+      }
+     ]
+    ]
+   ],
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "dropUser": true
+    },
+    {
+     "audio": 1
+    },
+    {
+     "restoreUser": true
+    }
+   ],
+   "settleMs": 1500,
+   "expect": {
+    "types": [
+     "ready",
+     "partial",
+     "check",
+     "error"
+    ],
+    "frames": {
+     "error": {
+      "code": "send",
+      "msg": 1,
+      "kept": "bravo over and out"
+     }
+    },
+    "close": 1011,
+    "quas": [],
     "decides": 1
    }
   },
@@ -317,6 +628,154 @@
    }
   },
   {
+   "name": "no speech socket fails with unreachable",
+   "form": {},
+   "decide": {
+    "p": 0.1
+   },
+   "speech": [],
+   "speechMissing": true,
+   "steps": [],
+   "expect": {
+    "types": [
+     "error"
+    ],
+    "frames": {
+     "error": {
+      "code": "unreachable",
+      "kept": ""
+     }
+    },
+    "close": 1011,
+    "quas": [],
+    "decides": 0
+   }
+  },
+  {
+   "name": "audio held for a speech stream that never says ready is capped at 64000 bytes: unreachable",
+   "form": {},
+   "decide": {
+    "p": 0.1
+   },
+   "speech": [
+    []
+   ],
+   "speechReady": false,
+   "steps": [
+    {
+     "audio": 11,
+     "bytes": 6400
+    }
+   ],
+   "expect": {
+    "types": [
+     "error"
+    ],
+    "frames": {
+     "error": {
+      "code": "unreachable"
+     }
+    },
+    "close": 1011,
+    "quas": [],
+    "decides": 0
+   }
+  },
+  {
+   "name": "no audio frame within the idle limit fails with idle",
+   "form": {},
+   "decide": {
+    "p": 0.1
+   },
+   "speech": [
+    []
+   ],
+   "hf": {
+    "idleMs": 100
+   },
+   "steps": [],
+   "expect": {
+    "types": [
+     "ready",
+     "error"
+    ],
+    "frames": {
+     "error": {
+      "code": "idle",
+      "kept": ""
+     }
+    },
+    "close": 1011,
+    "quas": [],
+    "decides": 0
+   }
+  },
+  {
+   "name": "a session past its time limit fails with too-long",
+   "form": {},
+   "decide": {
+    "p": 0.1
+   },
+   "speech": [
+    []
+   ],
+   "hf": {
+    "maxSessionMs": 100
+   },
+   "steps": [],
+   "expect": {
+    "types": [
+     "ready",
+     "error"
+    ],
+    "frames": {
+     "error": {
+      "code": "too-long",
+      "kept": ""
+     }
+    },
+    "close": 1011,
+    "quas": [],
+    "decides": 0
+   }
+  },
+  {
+   "name": "audio faster than twice real time is refused with bad-request",
+   "form": {},
+   "decide": {
+    "p": 0.1
+   },
+   "speech": [
+    []
+   ],
+   "hf": {
+    "maxBytesPerSecond": 6400
+   },
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "audio": 5,
+     "bytes": 6400
+    }
+   ],
+   "expect": {
+    "types": [
+     "ready",
+     "error"
+    ],
+    "frames": {
+     "error": {
+      "code": "bad-request"
+     }
+    },
+    "close": 1008,
+    "quas": [],
+    "decides": 0
+   }
+  },
+  {
    "name": "cancel closes 1000, sends nothing, and cancels speech",
    "form": {},
    "decide": {
@@ -365,15 +824,18 @@
    }
   },
   {
-   "name": "a session over the limit is answered busy",
+   "name": "a session over the limit is answered busy, and the slot frees when the first one ends",
    "form": {},
    "decide": {
     "p": 0.1
    },
    "speech": [
+    [],
     []
    ],
-   "maxSessions": 1,
+   "hf": {
+    "maxSessions": 1
+   },
    "steps": [
     {
      "until": "ready"
@@ -385,11 +847,23 @@
      "text": {
       "type": "cancel"
      }
+    },
+    {
+     "next": true
+    },
+    {
+     "until": "ready"
+    },
+    {
+     "text": {
+      "type": "end"
+     }
     }
    ],
    "expect": {
     "types": [
-     "ready"
+     "ready",
+     "done"
     ],
     "close": 1000,
     "quas": [],
@@ -402,7 +876,9 @@
    "decide": {
     "p": 0.1
    },
-   "rotateMs": 50,
+   "hf": {
+    "rotateMs": 50
+   },
    "speech": [
     [
      [
@@ -475,6 +951,74 @@
       }
      ]
     ]
+   }
+  },
+  {
+   "name": "retired speech streams are closed by the gateway while the session goes on, one at a time",
+   "form": {},
+   "decide": {
+    "p": 0.1
+   },
+   "hf": {
+    "rotateMs": 30
+   },
+   "speechClosesOnEnd": false,
+   "speech": [
+    [
+     [
+      {
+       "type": "partial",
+       "text": "echo",
+       "offset_ms": 0
+      }
+     ]
+    ],
+    [],
+    [],
+    [],
+    [],
+    []
+   ],
+   "steps": [
+    {
+     "audio": 1
+    },
+    {
+     "sleep": 50
+    },
+    {
+     "audio": 1
+    },
+    {
+     "sleep": 50
+    },
+    {
+     "audio": 1
+    },
+    {
+     "sleep": 50
+    },
+    {
+     "audio": 1
+    },
+    {
+     "speechClosed": "allButLast"
+    },
+    {
+     "text": {
+      "type": "cancel"
+     }
+    }
+   ],
+   "expect": {
+    "types": [
+     "ready",
+     "partial",
+     "check"
+    ],
+    "close": 1000,
+    "quas": [],
+    "decides": 1
    }
   }
  ]

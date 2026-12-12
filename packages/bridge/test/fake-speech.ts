@@ -32,6 +32,7 @@ export interface FakeSpeech {
   streamReady: boolean;
   streamFailAfter: number | undefined;
   streamScript: Record<string, unknown>[][][] | undefined;
+  streamClosesOnEnd: boolean;
   stop(): Promise<void>;
 }
 
@@ -53,7 +54,7 @@ export async function startFakeSpeech(): Promise<FakeSpeech> {
   const calls: SpeechCall[] = [];
   const server = createServer();
   const ws = new WebSocketServer({ noServer: true });
-  const fake: FakeSpeech = { path, calls, pcmPerText: 480, audioId: "a-1", rejectVoice: false, holdUrl: undefined, replays: [], clips: [], lookups: [], streamAudioId: "clip-2", attached: [], sttStatus: 200, keyed: {}, sttReply: { text: "hello figaro", duration_ms: 1200, audio_id: "clip-1" }, streams: [], streamReady: true, streamFailAfter: undefined, streamScript: undefined, stop: () => new Promise((ok) => { for (const c of [...calls, ...fake.streams]) c.socket.terminate(); server.close(() => ok()); server.closeAllConnections(); }) };
+  const fake: FakeSpeech = { path, calls, pcmPerText: 480, audioId: "a-1", rejectVoice: false, holdUrl: undefined, replays: [], clips: [], lookups: [], streamAudioId: "clip-2", attached: [], sttStatus: 200, keyed: {}, sttReply: { text: "hello figaro", duration_ms: 1200, audio_id: "clip-1" }, streams: [], streamReady: true, streamFailAfter: undefined, streamScript: undefined, streamClosesOnEnd: true, stop: () => new Promise((ok) => { for (const c of [...calls, ...fake.streams]) c.socket.terminate(); server.close(() => ok()); server.closeAllConnections(); }) };
   server.on("request", (req, res) => {
     const session = typeof req.headers["x-figchat-session"] === "string" ? req.headers["x-figchat-session"] : undefined;
     const attach = req.method === "POST" ? /^\/audio\/([^/?]+)\/key\?key=(.+)$/.exec(req.url ?? "") : null;
@@ -145,7 +146,7 @@ function answerStream(fake: FakeSpeech, url: string, socket: WebSocket, session:
     if (f.type === "cancel") socket.close(1000);
     if (f.type === "end" && fake.streamScript) {
       send({ type: "done", audio_id: fake.streamAudioId, duration_ms: 0, text: "" });
-      socket.close(1000);
+      if (fake.streamClosesOnEnd) socket.close(1000);
       return;
     }
     if (f.type === "end") {
