@@ -483,6 +483,7 @@ describe("figaro gateway", () => {
     await until("gone", () => ofType(collect(a), "error").length === 1);
     expect(ofType(collect(a), "error")[0]).toMatchObject({ code: "aria_gone" });
     expect(lines.join("\n")).toContain(`audio: follow failed aria=${gone.slice(0, 8)} code=aria_gone`);
+    expect(lines.join("\n")).not.toContain(gone);
 
     const denied = "e".repeat(32);
     fake.addAria(denied);
@@ -491,6 +492,7 @@ describe("figaro gateway", () => {
     await until("denied", () => ofType(collect(b), "error").length === 1);
     expect(ofType(collect(b), "error")[0]).toMatchObject({ code: "denied", text: expect.stringContaining("lacks listen") });
     expect(lines.join("\n")).toContain(`audio: follow failed aria=${denied.slice(0, 8)} code=denied`);
+    expect(lines.join("\n")).not.toContain(denied);
     await until("closed", () => b.readyState === WebSocket.CLOSED);
   });
 

@@ -19,7 +19,10 @@ function refuse(ws: WebSocket, id: unknown, message: string): void {
 export const shortAria = (aria: string): string => aria.slice(0, 8);
 
 export function redact(text: string): string {
-  return text.replace(/(\w+:\/\/)[^@/\s]*@/g, "$1").replace(/\?[^\s"')]*/g, "");
+  return text
+    .replace(/(\w+:\/\/)[^@/\s]*@/g, "$1")
+    .replace(/\?[^\s"')]*/g, "")
+    .replace(/\b([0-9a-f]{8})[0-9a-f]{24}\b/g, "$1");
 }
 
 export function proxyUpstream(ws: WebSocket, dial: Dial, hub: AudioHub | undefined, log: (line: string) => void = () => {}, session: string = noSession, tracer: Tracer = noTracer, attachments?: AttachStore, maxFrame: number = 1 << 20): void {
