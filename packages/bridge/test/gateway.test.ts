@@ -313,6 +313,26 @@ describe("figaro gateway", () => {
     expect(fake.calls.filter((c) => c.method === "figaro.list")).toHaveLength(1);
   });
 
+  it("refuses a page request id in the gateway's own range and passes one just below it", async () => {
+    const { fake, port } = await rig();
+    fake.answers.set("figaro.queued", { queue: [] });
+    const ws = await open(`ws://127.0.0.1:${port}/rpc`);
+    const got = collect(ws);
+    const rows: [number, boolean][] = [
+      [2 ** 52 + 1, false],
+      [Number.MAX_SAFE_INTEGER, false],
+      [2 ** 52, true],
+    ];
+    for (const [n] of rows) ws.send(JSON.stringify({ jsonrpc: "2.0", id: n, method: "figaro.queued", params: { figaro_id: id } }));
+    await until("every answer", () => got.length === rows.length);
+    for (const [n, passes] of rows) {
+      const r = got.find((g) => (g as { id: number }).id === n) as { result?: unknown; error?: { message: string } };
+      if (passes) expect(r.result, String(n)).toEqual({ queue: [] });
+      else expect(r.error?.message, String(n)).toContain("gateway's own");
+    }
+    expect(fake.calls.filter((c) => c.method === "figaro.queued")).toHaveLength(1);
+  });
+
   it("passes an interrupt that keeps or clears the queue as asked, and nothing else", async () => {
     const { fake, port } = await rig();
     fake.answers.set("figaro.interrupt", { ok: true, queue: [] });

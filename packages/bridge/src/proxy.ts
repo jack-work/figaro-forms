@@ -10,6 +10,7 @@ import { HeldListings, prepareListing, searchOf, searchRows, type Listing, type 
 
 const loggedAria = /^@?[A-Za-z0-9_-]{1,64}$/;
 const maxPending = 1024;
+const ownIdsAbove = 2 ** 52;
 
 function refuse(ws: WebSocket, id: unknown, message: string): void {
   ws.send(JSON.stringify({ jsonrpc: "2.0", id, error: { code: -32020, message } }));
@@ -181,6 +182,10 @@ export function proxyUpstream(ws: WebSocket, dial: Dial, hub: AudioHub | undefin
     }
     if (typeof frame !== "object" || frame === null || Array.isArray(frame)) {
       ws.close(1007, "not a JSON-RPC object");
+      return;
+    }
+    if (typeof frame.id === "number" && frame.id > ownIdsAbove) {
+      refuse(ws, frame.id, `gateway: request ids above 2^52 are the gateway's own`);
       return;
     }
     if (typeof frame.method !== "string" || !allowed.has(frame.method)) {

@@ -88,8 +88,9 @@ waiting on its listing ("superseded"). The upstream's error is passed to the ask
 as it came. The reply is a `ListResponse`: `{figaros, next_before?, refused?,
 refused_why?}`. A `figaro.list` without `query` passes through untouched.
 
-The gateway's own search requests use ids counted down from 2^53 - 1; a page uses
-small ids.
+Request ids above 2^52 are the gateway's own: its search listings count down from
+2^53 - 1, and a page request with such an id is refused, as one with a negative id
+is (see the handover).
 
 ## POST /stt
 
