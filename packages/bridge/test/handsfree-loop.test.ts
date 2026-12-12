@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { DecideLoop, afterWords, question, stopRule, words, type Clock, type LoopFrame, type SpeechText } from "../src/handsfree.js";
+import { DecideLoop, afterWords, dropWords, question, stopRule, words, type Clock, type LoopFrame, type SpeechText } from "../src/handsfree.js";
 
 interface Answer {
   readonly ms: number;
@@ -21,7 +21,7 @@ interface Row {
     readonly frames: ({ at: number } & Record<string, unknown>)[];
     readonly decides: { at: number; context: string; rule?: string }[];
     readonly sends: { at: number; text: string }[];
-    readonly failure: { at: number; code: string } | null;
+    readonly failure: { at: number; code: string; kept: string } | null;
     readonly remainder: string;
   };
 }
@@ -61,12 +61,18 @@ const flush = async (): Promise<void> => {
   for (let i = 0; i < 50; i++) await Promise.resolve();
 };
 
-async function run(row: Row) {
+interface Defaults {
+  readonly aria: string;
+  readonly fallbackStop: string;
+  readonly knobs: Record<string, number>;
+}
+
+async function run(row: Row, d: Defaults) {
   const clock = new FakeClock();
   const frames: ({ at: number } & LoopFrame)[] = [];
   const decides: { at: number; context: string; rule: string }[] = [];
   const sends: { at: number; text: string }[] = [];
-  let failure: { at: number; code: string } | null = null;
+  let failure: { at: number; code: string; kept: string } | null = null;
   let inFlight = 0;
   let maxInFlight = 0;
   const answered: number[] = [];
@@ -75,11 +81,12 @@ async function run(row: Row) {
   const stopReads = [...(row.stopReads ?? [])];
   const later = <T>(a: Answer, value: T): Promise<T> =>
     new Promise((ok, fail) => clock.after(a.ms, () => (a.error !== undefined ? fail(new Error(a.error)) : ok(value))));
-  const loop = new DecideLoop({
-    aria: "0123456789abcdef0123456789abcdef",
-    stop: stopRule(row.form, "the speaker ends with the words over and out"),
-    fallbackStop: "the speaker ends with the words over and out",
-    ...(row.knobs ? { knobs: row.knobs } : {}),
+  const knobs = { ...d.knobs, ...row.knobs };
+  const loop: DecideLoop = new DecideLoop({
+    aria: d.aria,
+    stop: stopRule(row.form, d.fallbackStop),
+    fallbackStop: d.fallbackStop,
+    knobs,
     clock,
     figaro: {
       stop: async () => {
@@ -104,7 +111,7 @@ async function run(row: Row) {
       },
     },
     emit: (f) => frames.push({ at: clock.t, ...f }),
-    fail: (code) => (failure = { at: clock.t, code }),
+    fail: (code) => (failure = { at: clock.t, code, kept: loop.remainder() }),
   });
   for (const ev of row.events) {
     await clock.runUntil(ev.at);
@@ -114,14 +121,16 @@ async function run(row: Row) {
     await flush();
   }
   await clock.runUntil(row.until);
-  return { frames, decides, sends, failure, remainder: loop.remainder(), maxInFlight, answered, unusedDecides: decideAnswers.length };
+  return { frames, decides, sends, failure, remainder: loop.remainder(), maxInFlight, answered, unusedDecides: decideAnswers.length, gap: knobs.gapMs as number };
 }
 
-const rows = (JSON.parse(readFileSync(new URL("./fixtures/handsfree-loop.json", import.meta.url), "utf8")) as { rows: Row[] }).rows;
+const fixture = JSON.parse(readFileSync(new URL("./fixtures/handsfree-loop.json", import.meta.url), "utf8")) as { defaults: Defaults; rows: Row[] };
+const rows = fixture.rows;
 
 describe("hands-free decide loop (fixtures/handsfree-loop.json)", () => {
   it.each(rows.map((r) => [r.name, r] as const))("%s", async (_name, row) => {
-    const got = await run(row);
+    const got = await run(row, fixture.defaults);
+    if (process.env.HANDSFREE_DUMP) console.log(JSON.stringify({ name: row.name, frames: got.frames, decides: got.decides.map(({ at, context }) => ({ at, context })), sends: got.sends, failure: got.failure, remainder: got.remainder }));
     expect(got.frames).toEqual(row.expect.frames);
     expect(got.decides.map(({ at, context }) => ({ at, context }))).toEqual(row.expect.decides.map(({ at, context }) => ({ at, context })));
     for (const [i, d] of row.expect.decides.entries()) if (d.rule !== undefined) expect(got.decides[i]?.rule).toBe(question(d.rule));
@@ -130,27 +139,27 @@ describe("hands-free decide loop (fixtures/handsfree-loop.json)", () => {
     expect(got.remainder).toBe(row.expect.remainder);
     expect(got.unusedDecides).toBe(0);
     expect(got.maxInFlight).toBeLessThanOrEqual(1);
-    const gap = row.knobs?.gapMs ?? 100;
+    const gap = got.gap;
+    const msgs = got.frames.filter((f) => f.type === "partial").map((f) => (f as { msg: number }).msg);
+    for (const [i, m] of msgs.entries()) if (i > 0) expect(m).toBeGreaterThanOrEqual(msgs[i - 1] as number);
+    const failed = got.failure as { kept: string } | null;
+    if (failed) for (const f of got.frames) if (f.type === "sent") expect(failed.kept.includes(f.text)).toBe(false);
     for (const [i, d] of got.decides.entries()) if (i > 0) expect(d.at - (got.answered[i - 1] as number)).toBeGreaterThanOrEqual(gap);
   });
 });
 
-describe("hands-free words", () => {
-  it.each([
-    ["Over and out.", "over", "and out."],
-    ["ship it over and out of here", "ship it, over and out", "of here"],
-    ["Ship it. Over and out.", "ship it over and out", ""],
-    ["ship it over and doubt", "ship it over and out", undefined],
-    ["ship", "ship it", undefined],
-  ])("%j after %j is %j", (text, prefix, rest) => {
-    expect(afterWords(text, prefix)).toBe(rest);
-  });
+interface WordsRow {
+  readonly name: string;
+  readonly fn: "afterWords" | "dropWords" | "words" | "question";
+  readonly args: (string | number)[];
+  readonly want: string | null;
+}
 
-  it("compares words without case or punctuation", () => {
-    expect(words("Ship it.  Over, and OUT!")).toBe("ship it over and out");
-  });
+const wordsRows = (JSON.parse(readFileSync(new URL("./fixtures/handsfree-words.json", import.meta.url), "utf8")) as { rows: WordsRow[] }).rows;
 
-  it("asks the stop rule without its trailing full stop", () => {
-    expect(question("I say send it.")).toContain("Stop rule: I say send it. Judging");
+describe("hands-free words (fixtures/handsfree-words.json)", () => {
+  it.each(wordsRows.map((r) => [r.name, r] as const))("%s", (_name, row) => {
+    const fns = { afterWords, dropWords, words, question } as Record<string, (...a: (string | number)[]) => string | undefined>;
+    expect((fns[row.fn] as (...a: (string | number)[]) => string | undefined)(...row.args) ?? null).toBe(row.want);
   });
 });

@@ -1,0 +1,16 @@
+{
+ "defends": "how the hands-free loop compares and cuts words: after a send, the words spoken after the sent ones stay, whether the recognizer repeats the sent words exactly or revises them. Every phrase is invented.",
+ "rows": [
+  {"name": "a sent prefix followed by punctuation leaves the rest", "fn": "afterWords", "args": ["Over and out.", "over"], "want": "and out."},
+  {"name": "a sent prefix matches across commas and case", "fn": "afterWords", "args": ["ship it over and out of here", "ship it, over and out"], "want": "of here"},
+  {"name": "the whole phrase sent leaves nothing", "fn": "afterWords", "args": ["Ship it. Over and out.", "ship it over and out"], "want": ""},
+  {"name": "a revised word does not match", "fn": "afterWords", "args": ["ship it over and doubt", "ship it over and out"], "want": null},
+  {"name": "a text shorter than the prefix does not match", "fn": "afterWords", "args": ["ship", "ship it"], "want": null},
+  {"name": "a number written as digits does not match its words", "fn": "afterWords", "args": ["Send it at 5, over and out, and also the tests.", "send it at five over and out"], "want": null},
+  {"name": "dropping by count skips the sent words even when one was revised", "fn": "dropWords", "args": ["Send it at 5, over and out, and also the tests.", 7], "want": "and also the tests."},
+  {"name": "dropping by count across two sends keeps the third sentence", "fn": "dropWords", "args": ["Alpha over and out. Bravo over and out. Charlie.", 8], "want": "Charlie."},
+  {"name": "dropping more words than the text has leaves nothing", "fn": "dropWords", "args": ["just two", 5], "want": ""},
+  {"name": "words ignore case and punctuation", "fn": "words", "args": ["Ship it.  Over, and OUT!"], "want": "ship it over and out"},
+  {"name": "the question names the stop rule without its trailing full stop", "fn": "question", "args": ["I say send it."], "want": "Live speech transcript, dictated to an assistant. Stop rule: I say send it. Judging only by the stop rule, has the speaker finished, so the transcript should be sent now?"}
+ ]
+}

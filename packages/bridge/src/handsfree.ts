@@ -78,11 +78,24 @@ export function afterWords(text: string, prefix: string): string | undefined {
   return tokens.slice(i).join(" ");
 }
 
+export function dropWords(text: string, n: number): string {
+  const tokens = text.split(/\s+/).filter((t) => t !== "");
+  let i = 0;
+  let k = 0;
+  while (i < tokens.length && k < n) {
+    if (wordOf(tokens[i] as string) !== "") k++;
+    i++;
+  }
+  while (i < tokens.length && wordOf(tokens[i] as string) === "") i++;
+  return tokens.slice(i).join(" ");
+}
+
 interface Phrase {
   readonly gen: number;
   readonly offset: number;
-  text: string;
+  raw: string;
   final: boolean;
+  consumed: string[];
 }
 
 export interface SpeechText {
@@ -91,30 +104,27 @@ export interface SpeechText {
   readonly offset_ms: number;
 }
 
-const keyOf = (gen: number, offset: number): string => `${gen}:${offset}`;
+export type Mark = readonly { readonly gen: number; readonly offset: number; readonly raw: string; readonly final: boolean }[];
+
+const visible = (p: Phrase): string => {
+  const raw = p.raw.trim();
+  if (p.consumed.length === 0) return raw;
+  return afterWords(raw, p.consumed.join(" ")) ?? dropWords(raw, p.consumed.length);
+};
 
 export class Transcript {
   private phrases: Phrase[] = [];
-  private readonly carry = new Map<string, string>();
 
   apply(gen: number, f: SpeechText): void {
-    const key = keyOf(gen, f.offset_ms);
-    const at = this.phrases.findIndex((p) => p.gen === gen && p.offset === f.offset_ms);
-    const known = at >= 0 ? this.phrases[at] : undefined;
+    const known = this.phrases.find((p) => p.gen === gen && p.offset === f.offset_ms);
     if (known?.final) return;
     const final = f.type === "final";
-    let text = f.text.trim();
-    const sent = this.carry.get(key);
-    if (sent !== undefined) {
-      text = afterWords(text, sent) ?? "";
-      if (final) this.carry.delete(key);
-    }
     if (known) {
-      known.text = text;
+      known.raw = f.text;
       known.final = final;
       return;
     }
-    const phrase: Phrase = { gen, offset: f.offset_ms, text, final };
+    const phrase: Phrase = { gen, offset: f.offset_ms, raw: f.text, final, consumed: [] };
     const before = this.phrases.findIndex((p) => p.gen > gen || (p.gen === gen && p.offset > f.offset_ms));
     if (before < 0) this.phrases.push(phrase);
     else this.phrases.splice(before, 0, phrase);
@@ -122,16 +132,16 @@ export class Transcript {
 
   text(): string {
     return this.phrases
-      .map((p) => p.text)
+      .map(visible)
       .filter((t) => t !== "")
       .join(" ");
   }
 
-  mark(): readonly Phrase[] {
-    return this.phrases.map((p) => ({ ...p }));
+  mark(): Mark {
+    return this.phrases.map(({ gen, offset, raw, final }) => ({ gen, offset, raw, final }));
   }
 
-  cut(mark: readonly Phrase[]): void {
+  cut(mark: Mark): void {
     for (const m of mark) {
       const at = this.phrases.findIndex((p) => p.gen === m.gen && p.offset === m.offset);
       if (at < 0) continue;
@@ -140,10 +150,9 @@ export class Transcript {
         this.phrases.splice(at, 1);
         continue;
       }
-      if (!now.final) this.carry.set(keyOf(m.gen, m.offset), m.text);
-      now.text = afterWords(now.text, m.text) ?? "";
+      const said = words(m.raw).split(" ").filter((w) => w !== "");
+      if (said.length > now.consumed.length) now.consumed = said;
     }
-    this.phrases = this.phrases.filter((p) => p.text !== "" || !p.final);
   }
 }
 
@@ -157,15 +166,16 @@ export interface LoopOptions {
   readonly emit: (f: LoopFrame) => void;
   readonly fail: (code: LoopFailure, text: string) => void;
   readonly log?: (line: string) => void;
+  readonly transcript?: Transcript;
 }
 
 export class DecideLoop {
-  private readonly transcript = new Transcript();
+  private readonly transcript: Transcript;
   private readonly knobs: LoopKnobs;
   private readonly clock: Clock;
   private stop: StopRule;
   private msg = 1;
-  private shown = "";
+  private shown = { text: "", msg: 1 };
   private judged: string | undefined;
   private checking = false;
   private sending: Promise<void> | undefined;
@@ -178,6 +188,16 @@ export class DecideLoop {
     this.knobs = { ...defaultKnobs, ...o.knobs };
     this.clock = o.clock ?? realClock;
     this.stop = o.stop;
+    this.transcript = o.transcript ?? new Transcript();
+  }
+
+  start(): void {
+    this.show();
+    this.poke();
+  }
+
+  settled(): Promise<void> {
+    return this.sending ?? Promise.resolve();
   }
 
   get message(): number {
@@ -202,7 +222,6 @@ export class DecideLoop {
     if (this.frozen) return;
     this.transcript.cut(this.transcript.mark());
     this.msg++;
-    this.shown = "";
     this.judged = undefined;
     this.failures = 0;
     this.show();
@@ -222,11 +241,17 @@ export class DecideLoop {
 
   private show(): void {
     const text = this.transcript.text();
-    if (text === this.shown) return;
-    this.shown = text;
+    const moved = this.msg !== this.shown.msg;
+    if (text === this.shown.text && !moved) return;
+    if (moved && text === "") {
+      this.shown = { text, msg: this.msg };
+      return;
+    }
+    this.shown = { text, msg: this.msg };
     if (text.length > this.knobs.maxChars) {
+      const why = `message ${this.msg} is over ${this.knobs.maxChars} characters`;
       this.freeze();
-      this.o.fail("too-long", `message ${this.msg} is over ${this.knobs.maxChars} characters`);
+      void this.settled().then(() => this.o.fail("too-long", why));
       return;
     }
     this.o.emit({ type: "partial", msg: this.msg, text });
@@ -290,10 +315,9 @@ export class DecideLoop {
       () => {
         this.sending = undefined;
         this.transcript.cut(mark);
-        this.msg = msg + 1;
+        this.msg = Math.max(this.msg, msg + 1);
         this.judged = undefined;
         this.o.emit({ type: "sent", msg, text });
-        this.shown = "";
         if (this.frozen) return;
         this.show();
         this.restop();

@@ -1,5 +1,15 @@
 {
  "defends": "the hands-free decide loop: one decide at a time, the gap after each answer, send only at or over the threshold on unchanged words, the cut after a send, clear, the stop rule from the form, and the error paths. Every transcript and id is invented.",
+ "defaults": {
+  "aria": "0123456789abcdef0123456789abcdef",
+  "fallbackStop": "the speaker ends with the words over and out",
+  "knobs": {
+   "threshold": 0.9,
+   "gapMs": 100,
+   "failLimit": 5,
+   "maxChars": 40000
+  }
+ },
  "rows": [
   {
    "name": "a yes at or over the threshold sends the words and the next words are message 2",
@@ -809,7 +819,8 @@
     "sends": [],
     "failure": {
      "at": 750,
-     "code": "decide"
+     "code": "decide",
+     "kept": "hello there"
     },
     "remainder": "hello there"
    }
@@ -934,7 +945,8 @@
     ],
     "failure": {
      "at": 320,
-     "code": "send"
+     "code": "send",
+     "kept": "do the thing over and out"
     },
     "remainder": "do the thing over and out"
    }
@@ -1060,7 +1072,8 @@
     "sends": [],
     "failure": {
      "at": 0,
-     "code": "too-long"
+     "code": "too-long",
+     "kept": "this is far more than twenty characters"
     },
     "remainder": "this is far more than twenty characters"
    }
@@ -1277,6 +1290,578 @@
     "sends": [],
     "failure": null,
     "remainder": "first part done second part"
+   }
+  },
+  {
+   "name": "a final that revises a sent word keeps the words spoken after the stop phrase",
+   "send": [
+    {
+     "ms": 50
+    }
+   ],
+   "decide": [
+    {
+     "ms": 300,
+     "p": 0.97
+    },
+    {
+     "ms": 300,
+     "p": 0.1
+    },
+    {
+     "ms": 300,
+     "p": 0.1
+    }
+   ],
+   "events": [
+    {
+     "at": 0,
+     "speech": {
+      "type": "partial",
+      "text": "send it at five over and out",
+      "offset_ms": 0
+     }
+    },
+    {
+     "at": 320,
+     "speech": {
+      "type": "partial",
+      "text": "send it at five over and out and also",
+      "offset_ms": 0
+     }
+    },
+    {
+     "at": 500,
+     "speech": {
+      "type": "final",
+      "text": "Send it at 5, over and out, and also the tests.",
+      "offset_ms": 0
+     }
+    }
+   ],
+   "until": 2000,
+   "expect": {
+    "frames": [
+     {
+      "at": 0,
+      "type": "partial",
+      "msg": 1,
+      "text": "send it at five over and out"
+     },
+     {
+      "at": 300,
+      "type": "check",
+      "msg": 1,
+      "p": 0.97,
+      "ms": 300
+     },
+     {
+      "at": 320,
+      "type": "partial",
+      "msg": 1,
+      "text": "send it at five over and out and also"
+     },
+     {
+      "at": 350,
+      "type": "sent",
+      "msg": 1,
+      "text": "send it at five over and out"
+     },
+     {
+      "at": 350,
+      "type": "partial",
+      "msg": 2,
+      "text": "and also"
+     },
+     {
+      "at": 500,
+      "type": "partial",
+      "msg": 2,
+      "text": "and also the tests."
+     },
+     {
+      "at": 700,
+      "type": "check",
+      "msg": 2,
+      "p": 0.1,
+      "ms": 300
+     },
+     {
+      "at": 1100,
+      "type": "check",
+      "msg": 2,
+      "p": 0.1,
+      "ms": 300
+     }
+    ],
+    "decides": [
+     {
+      "at": 0,
+      "context": "send it at five over and out"
+     },
+     {
+      "at": 400,
+      "context": "and also"
+     },
+     {
+      "at": 800,
+      "context": "and also the tests."
+     }
+    ],
+    "sends": [
+     {
+      "at": 300,
+      "text": "send it at five over and out"
+     }
+    ],
+    "failure": null,
+    "remainder": "and also the tests."
+   }
+  },
+  {
+   "name": "one phrase that spans two sends keeps the words after the second",
+   "send": [
+    {
+     "ms": 50
+    },
+    {
+     "ms": 50
+    }
+   ],
+   "decide": [
+    {
+     "ms": 300,
+     "p": 0.97
+    },
+    {
+     "ms": 300,
+     "p": 0.97
+    },
+    {
+     "ms": 300,
+     "p": 0.1
+    }
+   ],
+   "events": [
+    {
+     "at": 0,
+     "speech": {
+      "type": "partial",
+      "text": "alpha over and out",
+      "offset_ms": 0
+     }
+    },
+    {
+     "at": 400,
+     "speech": {
+      "type": "partial",
+      "text": "alpha over and out bravo over and out",
+      "offset_ms": 0
+     }
+    },
+    {
+     "at": 900,
+     "speech": {
+      "type": "partial",
+      "text": "alpha over and out bravo over and out charlie",
+      "offset_ms": 0
+     }
+    },
+    {
+     "at": 1000,
+     "speech": {
+      "type": "final",
+      "text": "Alpha over and out. Bravo over and out. Charlie.",
+      "offset_ms": 0
+     }
+    }
+   ],
+   "until": 3000,
+   "expect": {
+    "frames": [
+     {
+      "at": 0,
+      "type": "partial",
+      "msg": 1,
+      "text": "alpha over and out"
+     },
+     {
+      "at": 300,
+      "type": "check",
+      "msg": 1,
+      "p": 0.97,
+      "ms": 300
+     },
+     {
+      "at": 350,
+      "type": "sent",
+      "msg": 1,
+      "text": "alpha over and out"
+     },
+     {
+      "at": 400,
+      "type": "partial",
+      "msg": 2,
+      "text": "bravo over and out"
+     },
+     {
+      "at": 700,
+      "type": "check",
+      "msg": 2,
+      "p": 0.97,
+      "ms": 300
+     },
+     {
+      "at": 750,
+      "type": "sent",
+      "msg": 2,
+      "text": "bravo over and out"
+     },
+     {
+      "at": 900,
+      "type": "partial",
+      "msg": 3,
+      "text": "charlie"
+     },
+     {
+      "at": 1000,
+      "type": "partial",
+      "msg": 3,
+      "text": "Charlie."
+     },
+     {
+      "at": 1200,
+      "type": "check",
+      "msg": 3,
+      "p": 0.1,
+      "ms": 300
+     }
+    ],
+    "decides": [
+     {
+      "at": 0,
+      "context": "alpha over and out"
+     },
+     {
+      "at": 400,
+      "context": "bravo over and out"
+     },
+     {
+      "at": 900,
+      "context": "charlie"
+     }
+    ],
+    "sends": [
+     {
+      "at": 300,
+      "text": "alpha over and out"
+     },
+     {
+      "at": 700,
+      "text": "bravo over and out"
+     }
+    ],
+    "failure": null,
+    "remainder": "Charlie."
+   }
+  },
+  {
+   "name": "words cleared during a send stay cleared after it lands",
+   "send": [
+    {
+     "ms": 500
+    }
+   ],
+   "decide": [
+    {
+     "ms": 300,
+     "p": 0.97
+    },
+    {
+     "ms": 300,
+     "p": 0.1
+    }
+   ],
+   "events": [
+    {
+     "at": 0,
+     "speech": {
+      "type": "partial",
+      "text": "alpha bravo over and out",
+      "offset_ms": 0
+     }
+    },
+    {
+     "at": 400,
+     "speech": {
+      "type": "partial",
+      "text": "alpha bravo over and out charlie delta",
+      "offset_ms": 0
+     }
+    },
+    {
+     "at": 500,
+     "clear": true
+    },
+    {
+     "at": 900,
+     "speech": {
+      "type": "partial",
+      "text": "alpha bravo over and out charlie delta echo",
+      "offset_ms": 0
+     }
+    }
+   ],
+   "until": 2000,
+   "expect": {
+    "frames": [
+     {
+      "at": 0,
+      "type": "partial",
+      "msg": 1,
+      "text": "alpha bravo over and out"
+     },
+     {
+      "at": 300,
+      "type": "check",
+      "msg": 1,
+      "p": 0.97,
+      "ms": 300
+     },
+     {
+      "at": 400,
+      "type": "partial",
+      "msg": 1,
+      "text": "alpha bravo over and out charlie delta"
+     },
+     {
+      "at": 800,
+      "type": "sent",
+      "msg": 1,
+      "text": "alpha bravo over and out"
+     },
+     {
+      "at": 900,
+      "type": "partial",
+      "msg": 2,
+      "text": "echo"
+     },
+     {
+      "at": 1200,
+      "type": "check",
+      "msg": 2,
+      "p": 0.1,
+      "ms": 300
+     }
+    ],
+    "decides": [
+     {
+      "at": 0,
+      "context": "alpha bravo over and out"
+     },
+     {
+      "at": 900,
+      "context": "echo"
+     }
+    ],
+    "sends": [
+     {
+      "at": 300,
+      "text": "alpha bravo over and out"
+     }
+    ],
+    "failure": null,
+    "remainder": "echo"
+   }
+  },
+  {
+   "name": "two clears during a send: message numbers only grow",
+   "send": [
+    {
+     "ms": 500
+    }
+   ],
+   "decide": [
+    {
+     "ms": 300,
+     "p": 0.97
+    },
+    {
+     "ms": 300,
+     "p": 0.1
+    }
+   ],
+   "events": [
+    {
+     "at": 0,
+     "speech": {
+      "type": "partial",
+      "text": "alpha over and out",
+      "offset_ms": 0
+     }
+    },
+    {
+     "at": 500,
+     "clear": true
+    },
+    {
+     "at": 550,
+     "speech": {
+      "type": "partial",
+      "text": "bravo",
+      "offset_ms": 3000
+     }
+    },
+    {
+     "at": 600,
+     "clear": true
+    },
+    {
+     "at": 650,
+     "speech": {
+      "type": "partial",
+      "text": "charlie",
+      "offset_ms": 6000
+     }
+    }
+   ],
+   "until": 2000,
+   "expect": {
+    "frames": [
+     {
+      "at": 0,
+      "type": "partial",
+      "msg": 1,
+      "text": "alpha over and out"
+     },
+     {
+      "at": 300,
+      "type": "check",
+      "msg": 1,
+      "p": 0.97,
+      "ms": 300
+     },
+     {
+      "at": 550,
+      "type": "partial",
+      "msg": 2,
+      "text": "bravo"
+     },
+     {
+      "at": 650,
+      "type": "partial",
+      "msg": 3,
+      "text": "charlie"
+     },
+     {
+      "at": 800,
+      "type": "sent",
+      "msg": 1,
+      "text": "alpha over and out"
+     },
+     {
+      "at": 1100,
+      "type": "check",
+      "msg": 3,
+      "p": 0.1,
+      "ms": 300
+     }
+    ],
+    "decides": [
+     {
+      "at": 0,
+      "context": "alpha over and out"
+     },
+     {
+      "at": 800,
+      "context": "charlie"
+     }
+    ],
+    "sends": [
+     {
+      "at": 300,
+      "text": "alpha over and out"
+     }
+    ],
+    "failure": null,
+    "remainder": "charlie"
+   }
+  },
+  {
+   "name": "too-long during a send waits for it: sent first, and kept never holds the sent words",
+   "knobs": {
+    "maxChars": 50
+   },
+   "send": [
+    {
+     "ms": 500
+    }
+   ],
+   "decide": [
+    {
+     "ms": 300,
+     "p": 0.97
+    }
+   ],
+   "events": [
+    {
+     "at": 0,
+     "speech": {
+      "type": "partial",
+      "text": "alpha over and out",
+      "offset_ms": 0
+     }
+    },
+    {
+     "at": 400,
+     "speech": {
+      "type": "partial",
+      "text": "a long tail of words that pushes past the cap",
+      "offset_ms": 2000
+     }
+    }
+   ],
+   "until": 2000,
+   "expect": {
+    "frames": [
+     {
+      "at": 0,
+      "type": "partial",
+      "msg": 1,
+      "text": "alpha over and out"
+     },
+     {
+      "at": 300,
+      "type": "check",
+      "msg": 1,
+      "p": 0.97,
+      "ms": 300
+     },
+     {
+      "at": 800,
+      "type": "sent",
+      "msg": 1,
+      "text": "alpha over and out"
+     }
+    ],
+    "decides": [
+     {
+      "at": 0,
+      "context": "alpha over and out"
+     }
+    ],
+    "sends": [
+     {
+      "at": 300,
+      "text": "alpha over and out"
+     }
+    ],
+    "failure": {
+     "at": 800,
+     "code": "too-long",
+     "kept": "a long tail of words that pushes past the cap"
+    },
+    "remainder": "a long tail of words that pushes past the cap"
    }
   }
  ]
