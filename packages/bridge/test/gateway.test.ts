@@ -461,10 +461,12 @@ describe("figaro gateway", () => {
     ws.close();
     await until("closed log", () => lines.some((l) => l.startsWith("audio: closed")));
     const text = lines.join("\n");
-    expect(text).toContain(`audio: connect aria=${id} user=gluck`);
-    expect(text).toContain(`audio: follow ready aria=${id}`);
-    expect(text).toContain(`turn seen aria=${id} turn=1`);
-    expect(text).toContain(`tts open aria=${id} turn=1 key=gluck/${id}:1/out`);
+    const short = id.slice(0, 8);
+    expect(text).toContain(`audio: connect aria=${short} user=gluck`);
+    expect(text).toContain(`audio: follow ready aria=${short}`);
+    expect(text).toContain(`turn seen aria=${short} turn=1`);
+    expect(text).toContain(`tts open aria=${short} turn=1`);
+    expect(text).not.toContain(id);
     expect(text).toMatch(/tts done aria=\w+ turn=1 chunks=\d+ bytes=\d+ audio_id=a-1/);
     expect(text).toMatch(/audio: closed aria=\w+ code=\d+ reason=.* json=\d+ binary=[1-9]/);
     expect(text).not.toContain("hunter2");
@@ -478,7 +480,7 @@ describe("figaro gateway", () => {
     const a = await open(`ws://127.0.0.1:${port}/audio/${gone}`);
     await until("gone", () => ofType(collect(a), "error").length === 1);
     expect(ofType(collect(a), "error")[0]).toMatchObject({ code: "aria_gone" });
-    expect(lines.join("\n")).toContain(`audio: follow failed aria=${gone} code=aria_gone`);
+    expect(lines.join("\n")).toContain(`audio: follow failed aria=${gone.slice(0, 8)} code=aria_gone`);
 
     const denied = "e".repeat(32);
     fake.addAria(denied);
@@ -486,7 +488,7 @@ describe("figaro gateway", () => {
     const b = await open(`ws://127.0.0.1:${port}/audio/${denied}`);
     await until("denied", () => ofType(collect(b), "error").length === 1);
     expect(ofType(collect(b), "error")[0]).toMatchObject({ code: "denied", text: expect.stringContaining("lacks listen") });
-    expect(lines.join("\n")).toContain(`audio: follow failed aria=${denied} code=denied`);
+    expect(lines.join("\n")).toContain(`audio: follow failed aria=${denied.slice(0, 8)} code=denied`);
     await until("closed", () => b.readyState === WebSocket.CLOSED);
   });
 

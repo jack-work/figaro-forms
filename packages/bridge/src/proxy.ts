@@ -16,6 +16,8 @@ function refuse(ws: WebSocket, id: unknown, message: string): void {
   ws.send(JSON.stringify({ jsonrpc: "2.0", id, error: { code: -32020, message } }));
 }
 
+export const shortAria = (aria: string): string => aria.slice(0, 8);
+
 export function redact(text: string): string {
   return text.replace(/(\w+:\/\/)[^@/\s]*@/g, "$1").replace(/\?[^\s"')]*/g, "");
 }

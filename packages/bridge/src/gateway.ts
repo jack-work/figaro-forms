@@ -4,7 +4,7 @@ import { WebSocketServer, type WebSocket } from "ws";
 import { CallTimeout, ConnectionLost, type Dial } from "figaro-forms";
 import { AriaClient, ariaRefusal, AriaUnavailable } from "figaro-forms/aria";
 import { AudioHub, ariaIdPattern, type AudioListener } from "./audio.js";
-import { proxyUpstream, redact } from "./proxy.js";
+import { proxyUpstream, redact, shortAria } from "./proxy.js";
 import { noSession, sessionHeader, sessionOf } from "./session.js";
 import { edgeRefusal, type EdgeGate } from "./edge.js";
 import type { SpeechDial } from "./speech.js";
@@ -444,7 +444,7 @@ export async function startGateway(o: GatewayOptions): Promise<Gateway> {
       binary: (b) => {
         if (ws.readyState !== ws.OPEN) return;
         if (ws.bufferedAmount > bufferCeiling) {
-          log(`audio: closing aria=${aria}, client too slow session=${session}`);
+          log(`audio: closing aria=${shortAria(aria)}, client too slow session=${session}`);
           ws.close(1013, "client too slow for audio");
           return;
         }
@@ -454,14 +454,14 @@ export async function startGateway(o: GatewayOptions): Promise<Gateway> {
     };
     let leave: (() => void) | undefined;
     let closed = false;
-    log(`audio: connect aria=${aria} user=${user}${asked !== undefined ? ` store=${asked}` : ""} session=${session}`);
+    log(`audio: connect aria=${shortAria(aria)} user=${user}${asked !== undefined ? ` store=${asked}` : ""} session=${session}`);
     ws.on("close", (code, reason) => {
       closed = true;
       leave?.();
-      log(`audio: closed aria=${aria} code=${code} reason=${redact(reason.toString())} json=${jsonSent} binary=${binarySent} session=${session}`);
+      log(`audio: closed aria=${shortAria(aria)} code=${code} reason=${redact(reason.toString())} json=${jsonSent} binary=${binarySent} session=${session}`);
     });
     if (asked !== undefined && asked !== o.store) {
-      log(`audio: refused aria=${aria}, store ${redact(asked)} is not served here session=${session}`);
+      log(`audio: refused aria=${shortAria(aria)}, store ${redact(asked)} is not served here session=${session}`);
       listener.json({ type: "error", code: "store", text: `this gateway serves the store ${o.store}, not ${asked}` });
       ws.close(1008, "unknown store");
       return;
@@ -492,11 +492,11 @@ export async function startGateway(o: GatewayOptions): Promise<Gateway> {
       }
       leave = left;
       ready(true);
-      log(`audio: follow ready aria=${aria} session=${session}`);
+      log(`audio: follow ready aria=${shortAria(aria)} session=${session}`);
       listener.json({ type: "ready", aria, store: o.store });
     } catch (err) {
       const text = err instanceof Error ? err.message : String(err);
-      log(`audio: follow failed aria=${aria} code=${refusalCode(err)} text=${redact(text)} session=${session}`);
+      log(`audio: follow failed aria=${shortAria(aria)} code=${refusalCode(err)} text=${redact(text)} session=${session}`);
       ready(false);
       listener.json({ type: "error", code: refusalCode(err), text });
       ws.close(1011, "cannot attend");

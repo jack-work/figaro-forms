@@ -1,7 +1,7 @@
 import type { Anchor, AppliedFrame, AriaClient, AriaStream, Message, Node, TurnEnd } from "figaro-forms/aria";
 import { pcmFormat, type SpeechDial, type SpeechSession } from "./speech.js";
 import { takeSentences } from "./sentences.js";
-import { redact } from "./proxy.js";
+import { redact, shortAria } from "./proxy.js";
 import { sessionField, sessionList } from "./session.js";
 import { noTracer, type Span, type SpanContext, type Tracer } from "./trace.js";
 import type { Metrics } from "./metrics.js";
@@ -130,7 +130,7 @@ class Follower {
     a.speech?.cancel();
     a.span?.set("tts.cancelled", why);
     a.span?.end();
-    this.log(`${a.only ? "say" : "turn"} cancelled aria=${this.aria} turn=${a.turn} why=${why} chunks=${a.chunks} bytes=${a.offset}`, this.heard(a));
+    this.log(`${a.only ? "say" : "turn"} cancelled aria=${shortAria(this.aria)} turn=${a.turn} why=${why} chunks=${a.chunks} bytes=${a.offset}`, this.heard(a));
     if (tell && a.started) this.tellStarted(a, { type: "audio.cancel", turn: a.turn, key: a.key, why });
     else if (tell && (a.written.length > 0 || a.buf !== "")) this.tell(a, { type: "audio.cancel", turn: a.turn, key: a.key, why });
   }
@@ -145,7 +145,7 @@ class Follower {
 
   async say(client: AriaClient, listener: AudioListener, turn: unknown): Promise<void> {
     const refuse = (code: string, text: string, why?: string): void => {
-      this.log(`say refused aria=${this.aria} turn=${String(turn)} code=${code}${why ? " " + redact(why) : ""}`, [listener]);
+      this.log(`say refused aria=${shortAria(this.aria)} turn=${String(turn)} code=${code}${why ? " " + redact(why) : ""}`, [listener]);
       listener.json({ type: "error", turn, code, text });
     };
     if (typeof turn !== "number" || !Number.isSafeInteger(turn) || turn < 1) return refuse("bad-turn", "turn must be a positive integer");
@@ -177,7 +177,7 @@ class Follower {
     if (s.cancelled) return;
     if (have) {
       drop();
-      this.log(`say stored aria=${this.aria} turn=${turn}`, [listener]);
+      this.log(`say stored aria=${shortAria(this.aria)} turn=${turn}`, [listener]);
       listener.json({ type: "audio.stored", turn, key });
       return;
     }
@@ -328,7 +328,7 @@ class Follower {
       dead: false,
     };
     if (!only) this.active = a;
-    this.log(`${only ? "say" : "turn"} seen aria=${this.aria} turn=${turn}`, only ? [only] : undefined);
+    this.log(`${only ? "say" : "turn"} seen aria=${shortAria(this.aria)} turn=${turn}`, only ? [only] : undefined);
     return a;
   }
 
@@ -387,7 +387,7 @@ class Follower {
     a.dead = true;
     a.span?.fail(redact(text).slice(0, 200));
     a.span?.end();
-    this.log(`${a.only ? "say failed code=speech" : "tts error"} aria=${this.aria} turn=${a.turn} chunks=${a.chunks} text=${redact(text)}`, this.heard(a));
+    this.log(`${a.only ? "say failed code=speech" : "tts error"} aria=${shortAria(this.aria)} turn=${a.turn} chunks=${a.chunks} text=${redact(text)}`, this.heard(a));
     this.tell(a, { type: "error", turn: a.turn, code: "speech", text });
   }
 
@@ -399,7 +399,7 @@ class Follower {
       "tts.turn": a.turn,
       "figchat.session": sessionField(sessions),
     });
-    this.log(`tts open aria=${this.aria} turn=${a.turn} key=${a.key}${voice ? " voice=" + voice : ""}`, this.heard(a));
+    this.log(`tts open aria=${shortAria(this.aria)} turn=${a.turn}${voice ? " voice=" + voice : ""}`, this.heard(a));
     let session: SpeechSession;
     try {
       session = this.openSession(a, voice, () => (heard = true), () => heard);
@@ -426,14 +426,14 @@ class Follower {
           this.settle(a);
           a.span?.set("tts.bytes", a.offset);
           a.span?.end();
-          this.log(`${a.only ? "say" : "tts done"} aria=${this.aria} turn=${a.turn} chunks=${a.chunks} bytes=${a.offset}${audioId !== undefined ? " audio_id=" + audioId : ""}`, this.heard(a));
+          this.log(`${a.only ? "say" : "tts done"} aria=${shortAria(this.aria)} turn=${a.turn} chunks=${a.chunks} bytes=${a.offset}${audioId !== undefined ? " audio_id=" + audioId : ""}`, this.heard(a));
           this.tellStarted(a, { type: "audio.end", turn: a.turn, key: a.key, ...(a.partial ? { partial: true } : audioId !== undefined ? { audio_id: audioId } : {}) });
         },
         error: (text) => {
           if (a.dead) return;
           if (voice && !wasHeard() && !a.retried) {
             a.retried = true;
-            this.log(`tts retry without voice aria=${this.aria} turn=${a.turn} text=${redact(text)}`, this.heard(a));
+            this.log(`tts retry without voice aria=${shortAria(this.aria)} turn=${a.turn} text=${redact(text)}`, this.heard(a));
             this.openSpeech(a, undefined);
             return;
           }

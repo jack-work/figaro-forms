@@ -344,7 +344,8 @@ other end finishes it. Markdown stripping is the speech service's.
 ## Log
 
 Each `/audio` connection writes to stderr (the journal), never a token or query
-string: `audio: connect aria= user=` (and `store=` when the client named one),
+string: `audio: connect aria= user=` (and `store=` when the client named one); `aria=` is
+the first 8 hex of the aria id, and no line carries the full id or the turn key,
 `audio: dialing the upstream`, `audio: follow ready` or `audio: follow failed code=
 text=` with the refusal verbatim, `turn seen`, `tts open`, `tts done` / `tts error`
 / `turn cancelled` with chunk and byte counts (a say logs `say seen`, `say aria= turn=
