@@ -1,0 +1,31 @@
+{
+ "defends": "the gateway's daily counters for the hands-free caps: a take is all or nothing, the counts reset at local midnight, and with a state file they survive a restart; without one they are kept in memory with one warning. Every name and number is invented.",
+ "rows": [
+  {"name": "takes add up to the limit and the next one is refused whole", "persist": false, "steps": [
+   {"take": [{"name": "decide-calls", "amount": 2, "limit": 3}], "want": true},
+   {"take": [{"name": "decide-calls", "amount": 1, "limit": 3}], "want": true},
+   {"take": [{"name": "decide-calls", "amount": 1, "limit": 3}], "want": false},
+   {"used": "decide-calls", "want": 3}]},
+  {"name": "a take of several counters is all or nothing", "persist": false, "steps": [
+   {"take": [{"name": "decide-calls", "amount": 1, "limit": 10}, {"name": "decide-tokens", "amount": 600, "limit": 500}], "want": false},
+   {"used": "decide-calls", "want": 0},
+   {"used": "decide-tokens", "want": 0}]},
+  {"name": "the counts reset at local midnight", "persist": false, "steps": [
+   {"take": [{"name": "stt-ms", "amount": 900, "limit": 1000}], "want": true},
+   {"advanceDays": 1},
+   {"take": [{"name": "stt-ms", "amount": 900, "limit": 1000}], "want": true},
+   {"used": "stt-ms", "want": 900}]},
+  {"name": "with a state file the counts survive a restart the same day", "persist": true, "steps": [
+   {"take": [{"name": "tts-chars", "amount": 150, "limit": 200}], "want": true},
+   {"restart": true},
+   {"used": "tts-chars", "want": 150},
+   {"take": [{"name": "tts-chars", "amount": 100, "limit": 200}], "want": false}]},
+  {"name": "a restart on a later day starts from zero", "persist": true, "steps": [
+   {"take": [{"name": "tts-chars", "amount": 150, "limit": 200}], "want": true},
+   {"advanceDays": 1},
+   {"restart": true},
+   {"used": "tts-chars", "want": 0}]},
+  {"name": "without a state file the counters warn once that a restart resets them", "persist": false, "steps": [
+   {"logs": ["daily counters: no state directory, so the daily caps are kept in memory and a restart resets them"]}]}
+ ]
+}

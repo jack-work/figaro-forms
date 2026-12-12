@@ -4,6 +4,7 @@ import { noSession, sessionHeader, sessionOf } from "./session.js";
 import { parseTraceparent } from "./trace.js";
 import { ariaParam } from "./stt-stream.js";
 import type { SayRegistry } from "./say-window.js";
+import type { DailyCounters } from "./daily-counters.js";
 import { DecideLoop, cutIds, defaultKnobs, defaultStop, stopRule, type Budget, type Clock, type HandsfreeFigaro, type LoopFailure, type LoopKnobs, type SpeechText } from "./handsfree.js";
 
 export interface HandsfreeOptions {
@@ -24,6 +25,7 @@ export interface HandsfreeOptions {
   readonly clock?: Clock;
   readonly budget?: Budget;
   readonly sayRegistry?: SayRegistry;
+  readonly daily?: { readonly counters: DailyCounters; readonly decideCalls: number; readonly decideTokens: number; readonly sttMs: number };
   readonly maxMutedMs?: number;
   readonly log?: (line: string) => void;
 }
@@ -275,7 +277,19 @@ export function attendHandsfree(o: HandsfreeOptions, ws: WebSocket, req: Incomin
     fallbackStop: fallback,
     ...(o.knobs ? { knobs: o.knobs } : {}),
     ...(o.clock ? { clock: o.clock } : {}),
-    ...(o.budget ? { budget: o.budget } : {}),
+    ...(o.budget
+      ? { budget: o.budget }
+      : o.daily
+        ? {
+            budget: {
+              take: (calls: number, tokens: number) =>
+                (o.daily as NonNullable<typeof o.daily>).counters.take([
+                  { name: "decide-calls", amount: calls, limit: (o.daily as NonNullable<typeof o.daily>).decideCalls },
+                  { name: "decide-tokens", amount: tokens, limit: (o.daily as NonNullable<typeof o.daily>).decideTokens },
+                ]),
+            },
+          }
+        : {}),
     emit: (f) => send(f),
     fail: (code, text) => fail(code, text),
     log,
@@ -297,6 +311,7 @@ export function attendHandsfree(o: HandsfreeOptions, ws: WebSocket, req: Incomin
       const rate = o.maxBytesPerSecond ?? 64_000;
       if (total > rate * ((Date.now() - started) / 1000) + 2 * rate) return fail("bad-request", "audio faster than twice real time", 1008);
       if (muted) return;
+      if (o.daily && !o.daily.counters.take([{ name: "stt-ms", amount: b.length / 32, limit: o.daily.sttMs }])) return fail("budget", "the hands-free speech budget for today is spent");
       clearTimeout(idle);
       idle = setTimeout(() => fail("idle", "no audio"), o.idleMs ?? 10_000);
       toSpeech(b);

@@ -198,8 +198,12 @@ out; its answer counts only if the settled text is byte-identical. An answer at 
 `--handsfree-threshold` sends exactly the judged phrases with `figaro.qua` as the user;
 anything begun after them stays as the next message. Each session may make 1500 decide
 calls and spend 1.5M estimated input tokens; a shared daily budget may refuse a call;
-either ends the session with `budget`. Decide failures, or deadline misses, 5 in a row
-end it with `decide`.
+either ends the session with `budget`. A gateway also keeps daily caps, all reset at local midnight: 10000 decide calls,
+10M estimated decide input tokens and 6 hours of client audio for hands-free; past any of
+them a session ends with `budget`. The counts persist in `$STATE_DIRECTORY` when systemd
+sets it (handsfree-counters.json); without it they are kept in memory, a restart resets
+them, and the gateway says so once in its log. Decide failures, or deadline misses, 5 in a
+row end it with `decide`.
 
 `figaro.decide` is not delegable, so the gateway calls it as its own principal on a
 second upstream connection without `X-Figaro-On-Behalf-Of` (a call waits at most 5 s

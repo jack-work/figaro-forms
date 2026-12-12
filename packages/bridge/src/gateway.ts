@@ -18,6 +18,8 @@ import type { Dictations } from "./dictation.js";
 import { attendHandsfree, type HandsfreeOptions } from "./handsfree-socket.js";
 import { SendUnknown, cutIds, type HandsfreeFigaro } from "./handsfree.js";
 import { SayRegistry } from "./say-window.js";
+import { DailyCounters } from "./daily-counters.js";
+import { join as joinPath } from "node:path";
 
 export type GatewayListen = { readonly path: string; readonly mode?: number } | { readonly port: number; readonly host?: string };
 
@@ -44,6 +46,7 @@ export interface GatewayOptions {
   readonly dictations?: Dictations;
   readonly handsfree?: GatewayHandsfree;
   readonly sayRegistry?: SayRegistry;
+  readonly dailyCounters?: DailyCounters;
 }
 
 export type GatewayHandsfree = Omit<HandsfreeOptions, "socket" | "store" | "figaro" | "log"> & {
@@ -52,6 +55,7 @@ export type GatewayHandsfree = Omit<HandsfreeOptions, "socket" | "store" | "figa
   readonly maxSessions?: number;
   readonly openMs?: number;
   readonly sendDeadline?: boolean;
+  readonly daily?: { readonly decideCalls?: number; readonly decideTokens?: number; readonly sttMs?: number };
 };
 
 export type GatewayRoute = (req: IncomingMessage, res: ServerResponse, path: string, user: string) => boolean;
@@ -203,6 +207,8 @@ export async function startGateway(o: GatewayOptions): Promise<Gateway> {
     },
   };
   const sayRegistry = o.sayRegistry ?? new SayRegistry();
+  const dailyCounters =
+    o.dailyCounters ?? (hf ? new DailyCounters({ ...(process.env.STATE_DIRECTORY ? { path: joinPath(process.env.STATE_DIRECTORY, "handsfree-counters.json") } : {}), log }) : undefined);
   const handsfreeSlot = (): (() => void) | undefined => {
     if (handsfreeOpen >= (hf?.maxSessions ?? 2)) return undefined;
     handsfreeOpen++;
@@ -320,8 +326,11 @@ export async function startGateway(o: GatewayOptions): Promise<Gateway> {
       const speechSocket = o.speechSocket;
       wss.handleUpgrade(req, sock, head, (ws) => {
         track(ws);
-        const { outfit: _outfit, decideUpstream: _dial, maxSessions: _max, openMs: _open, sendDeadline: _send, ...rest } = hf;
-        attendHandsfree({ ...rest, socket: speechSocket, store: o.store, figaro, sayRegistry, log }, ws, req, handsfreeSlot);
+        const { outfit: _outfit, decideUpstream: _dial, maxSessions: _max, openMs: _open, sendDeadline: _send, daily, ...rest } = hf;
+        const counted = dailyCounters
+          ? { daily: { counters: dailyCounters, decideCalls: daily?.decideCalls ?? 10_000, decideTokens: daily?.decideTokens ?? 10_000_000, sttMs: daily?.sttMs ?? 6 * 3600_000 } }
+          : {};
+        attendHandsfree({ ...rest, ...counted, socket: speechSocket, store: o.store, figaro, sayRegistry, log }, ws, req, handsfreeSlot);
       });
     } else if ((take = o.sockets?.(path))) {
       const attend = take;

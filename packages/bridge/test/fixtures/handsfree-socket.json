@@ -2314,6 +2314,97 @@
      "^handsfree: the stop rule's history could not be read, so it is refused: "
     ]
    }
+  },
+  {
+   "name": "the daily speech budget ends the session with budget once spent, and the words are kept",
+   "form": {},
+   "decide": {
+    "p": 0.1
+   },
+   "hf": {
+    "daily": {
+     "sttMs": 300
+    }
+   },
+   "speech": [
+    [
+     [
+      {
+       "type": "final",
+       "text": "first words.",
+       "offset_ms": 0,
+       "duration_ms": 50
+      }
+     ]
+    ]
+   ],
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "audio": 6
+    }
+   ],
+   "expect": {
+    "types": null,
+    "frames": {
+     "error": {
+      "code": "budget"
+     }
+    },
+    "close": 1011,
+    "quas": [],
+    "decides": 0
+   }
+  },
+  {
+   "name": "the daily decide budget refuses the first check and ends the session with budget",
+   "form": {},
+   "decide": {
+    "p": 0.99
+   },
+   "hf": {
+    "daily": {
+     "decideCalls": 0
+    }
+   },
+   "speech": [
+    [
+     [
+      {
+       "type": "final",
+       "text": "send it now, over and out.",
+       "offset_ms": 0,
+       "duration_ms": 50
+      }
+     ]
+    ]
+   ],
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "audio": 6
+    }
+   ],
+   "expect": {
+    "types": [
+     "ready",
+     "partial",
+     "error"
+    ],
+    "frames": {
+     "error": {
+      "code": "budget",
+      "kept": "send it now, over and out."
+     }
+    },
+    "close": 1011,
+    "quas": [],
+    "decides": 0
+   }
   }
  ]
 }
