@@ -319,8 +319,10 @@ export function attendHandsfree(o: HandsfreeOptions, ws: WebSocket, req: Incomin
       return;
     }
     let type: unknown;
+    let parsed: unknown;
     try {
-      type = (JSON.parse(b.toString()) as { type?: unknown }).type;
+      parsed = JSON.parse(b.toString());
+      type = (parsed as { type?: unknown }).type;
     } catch {
       return fail("bad-request", "text frames are JSON", 1008);
     }
@@ -333,6 +335,8 @@ export function attendHandsfree(o: HandsfreeOptions, ws: WebSocket, req: Incomin
       return;
     }
     if (type === "quiet") {
+      const clipped = (parsed as { clipped_ms?: unknown }).clipped_ms;
+      if (typeof clipped === "number" && Number.isFinite(clipped) && clipped >= 0) log(`handsfree: quiet clipped_ms=${Math.min(Math.round(clipped), 3_600_000)}`);
       loop?.quiet();
       return;
     }

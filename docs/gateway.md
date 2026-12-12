@@ -229,6 +229,8 @@ aloud on the same aria and session opens the window from the gateway's side too,
 `quiet` never comes the window ends at the running playhead's end + 2 s. While it is open
 no decide runs, and every phrase that starts inside it is dropped: a dropped final with
 words is reported as `{type:"dropped", msg, words}` (a count, never the words).
+`quiet` may carry `clipped_ms`, the voiced time the client zeroed in its tail; the
+gateway logs the number (`handsfree: quiet clipped_ms=N`) and nothing else.
 `{"type":"mute"}` settles and cancels the speech stream (never `end`), stops the idle
 timer, ignores audio and makes no decide call until `{"type":"unmute"}`, which opens a
 fresh stream; a session muted for 30 minutes ends with `idle`. `ready` carries
@@ -249,6 +251,8 @@ Server to client, text (JSON):
   `msg`.
 - `{type:"check", msg, p, ms}`: one decide answer (the probability of complete, the
   call's round trip). A client may ignore it.
+- `{type:"sending", msg}`: a yes started the hand-off of message `msg`; `sent` or an
+  error follows.
 - `{type:"sent", msg, text}`: the aria took `text` as a prompt. No partial of `msg`
   follows it. After a clear during the hand-off, partials of a later message can
   precede it.

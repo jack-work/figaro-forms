@@ -84,6 +84,11 @@
      },
      {
       "at": 1900,
+      "type": "sending",
+      "msg": 1
+     },
+     {
+      "at": 1900,
       "type": "sent",
       "msg": 1,
       "text": "Check the build, over and out."
@@ -216,6 +221,11 @@
      },
      {
       "at": 3260,
+      "type": "sending",
+      "msg": 1
+     },
+     {
+      "at": 3260,
       "type": "sent",
       "msg": 1,
       "text": "First part. And more, over and out."
@@ -286,6 +296,11 @@
       "msg": 1,
       "p": 0.97,
       "ms": 300
+     },
+     {
+      "at": 1820,
+      "type": "sending",
+      "msg": 1
      },
      {
       "at": 1820,
@@ -372,6 +387,11 @@
      },
      {
       "at": 3020,
+      "type": "sending",
+      "msg": 1
+     },
+     {
+      "at": 3020,
       "type": "sent",
       "msg": 1,
       "text": "Alpha, over and out."
@@ -438,6 +458,11 @@
      },
      {
       "at": 4300,
+      "type": "sending",
+      "msg": 1
+     },
+     {
+      "at": 4300,
       "type": "sent",
       "msg": 1,
       "text": "alpha over and out"
@@ -494,6 +519,11 @@
       "msg": 1,
       "p": 0.97,
       "ms": 2000
+     },
+     {
+      "at": 3600,
+      "type": "sending",
+      "msg": 1
      },
      {
       "at": 3600,
@@ -915,6 +945,11 @@
       "msg": 1,
       "p": 0.99,
       "ms": 300
+     },
+     {
+      "at": 1300,
+      "type": "sending",
+      "msg": 1
      }
     ],
     "decides": [
@@ -978,6 +1013,11 @@
       "msg": 1,
       "p": 0.99,
       "ms": 300
+     },
+     {
+      "at": 1300,
+      "type": "sending",
+      "msg": 1
      }
     ],
     "decides": [
@@ -1078,6 +1118,11 @@
       "ms": 300
      },
      {
+      "at": 1900,
+      "type": "sending",
+      "msg": 1
+     },
+     {
       "at": 2000,
       "type": "sent",
       "msg": 1,
@@ -1153,6 +1198,11 @@
       "msg": 1,
       "p": 0.96,
       "ms": 300
+     },
+     {
+      "at": 1300,
+      "type": "sending",
+      "msg": 1
      },
      {
       "at": 1300,
@@ -1504,6 +1554,11 @@
      },
      {
       "at": 1550,
+      "type": "sending",
+      "msg": 1
+     },
+     {
+      "at": 1550,
       "type": "sent",
       "msg": 1,
       "text": "Go ahead, over and out."
@@ -1637,6 +1692,11 @@
       "ms": 300
      },
      {
+      "at": 1300,
+      "type": "sending",
+      "msg": 1
+     },
+     {
       "at": 1700,
       "type": "partial",
       "msg": 2,
@@ -1713,6 +1773,11 @@
       "msg": 1,
       "p": 0.97,
       "ms": 300
+     },
+     {
+      "at": 1300,
+      "type": "sending",
+      "msg": 1
      },
      {
       "at": 1800,
@@ -2054,6 +2119,11 @@
      },
      {
       "at": 4220,
+      "type": "sending",
+      "msg": 1
+     },
+     {
+      "at": 4220,
       "type": "sent",
       "msg": 1,
       "text": "My answer, over and out."
@@ -2118,6 +2188,11 @@
       "msg": 1,
       "p": 0.97,
       "ms": 300
+     },
+     {
+      "at": 2300,
+      "type": "sending",
+      "msg": 1
      },
      {
       "at": 2300,
@@ -2188,6 +2263,11 @@
      },
      {
       "at": 5100,
+      "type": "sending",
+      "msg": 1
+     },
+     {
+      "at": 5100,
       "type": "sent",
       "msg": 1,
       "text": "Hello there, over and out."
@@ -2252,6 +2332,11 @@
       "msg": 1,
       "p": 0.97,
       "ms": 300
+     },
+     {
+      "at": 2300,
+      "type": "sending",
+      "msg": 1
      },
      {
       "at": 2300,
@@ -2333,6 +2418,11 @@
      },
      {
       "at": 2300,
+      "type": "sending",
+      "msg": 1
+     },
+     {
+      "at": 2300,
       "type": "sent",
       "msg": 1,
       "text": "Hello there, over and out."
@@ -2411,6 +2501,11 @@
      },
      {
       "at": 1300,
+      "type": "sending",
+      "msg": 1
+     },
+     {
+      "at": 1300,
       "type": "sent",
       "msg": 1,
       "text": "Ship it, over and out. ."
@@ -2471,6 +2566,11 @@
       "msg": 1,
       "p": 0.97,
       "ms": 300
+     },
+     {
+      "at": 13100,
+      "type": "sending",
+      "msg": 1
      },
      {
       "at": 13100,
@@ -2538,6 +2638,11 @@
       "msg": 1,
       "p": 0.97,
       "ms": 300
+     },
+     {
+      "at": 5220,
+      "type": "sending",
+      "msg": 1
      },
      {
       "at": 5220,
@@ -2623,6 +2728,11 @@
      },
      {
       "at": 6300,
+      "type": "sending",
+      "msg": 1
+     },
+     {
+      "at": 6300,
       "type": "sent",
       "msg": 1,
       "text": "My answer, over and out."
@@ -2702,6 +2812,11 @@
       "msg": 1,
       "p": 0.97,
       "ms": 300
+     },
+     {
+      "at": 6820,
+      "type": "sending",
+      "msg": 1
      },
      {
       "at": 6820,

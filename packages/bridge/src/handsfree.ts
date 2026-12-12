@@ -81,6 +81,7 @@ export type LoopFrame =
   | { type: "check"; msg: number; p: number; ms: number }
   | { type: "sent"; msg: number; text: string }
   | { type: "dropped"; msg: number; words: number }
+  | { type: "sending"; msg: number }
   | { type: "stop"; text: string; source: StopRule["source"]; refused?: string };
 
 export type LoopFailure = "decide" | "send" | "send-unknown" | "too-long" | "budget";
@@ -563,6 +564,7 @@ export class DecideLoop {
 
   private send(phrases: readonly Phrase[], text: string): void {
     const msg = this.msg;
+    this.o.emit({ type: "sending", msg });
     this.sending = this.o.figaro.send(this.o.aria, text).then(
       () => {
         this.sending = undefined;

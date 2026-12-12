@@ -100,6 +100,7 @@
      "ready",
      "partial",
      "check",
+     "sending",
      "sent",
      "done"
     ],
@@ -129,6 +130,9 @@
      "done": {
       "msg": 2,
       "text": ""
+     },
+     "sending": {
+      "msg": 1
      }
     },
     "close": 1000,
@@ -481,6 +485,7 @@
      "ready",
      "partial",
      "check",
+     "sending",
      "error"
     ],
     "frames": {
@@ -536,6 +541,7 @@
      "ready",
      "partial",
      "check",
+     "sending",
      "sent",
      "error"
     ],
@@ -597,6 +603,7 @@
      "ready",
      "partial",
      "check",
+     "sending",
      "sent",
      "done"
     ],
@@ -651,6 +658,7 @@
      "ready",
      "partial",
      "check",
+     "sending",
      "error"
     ],
     "frames": {
@@ -2019,6 +2027,7 @@
      "ready",
      "partial",
      "check",
+     "sending",
      "error"
     ],
     "frames": {
@@ -2494,6 +2503,50 @@
      "send it now, over and out."
     ],
     "decides": 1
+   }
+  },
+  {
+   "name": "quiet carries clipped_ms: the gateway logs the number and nothing else",
+   "form": {},
+   "decide": {
+    "p": 0.5
+   },
+   "speech": [
+    []
+   ],
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "text": {
+      "type": "speaking",
+      "turn": 2
+     }
+    },
+    {
+     "text": {
+      "type": "quiet",
+      "clipped_ms": 340
+     }
+    },
+    {
+     "text": {
+      "type": "end"
+     }
+    }
+   ],
+   "expect": {
+    "types": [
+     "ready",
+     "done"
+    ],
+    "close": 1000,
+    "quas": [],
+    "decides": 0,
+    "logs": [
+     "^handsfree: quiet clipped_ms=340 session=-$"
+    ]
    }
   }
  ]
