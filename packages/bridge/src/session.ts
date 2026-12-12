@@ -52,3 +52,18 @@ export function onBehalfOf(base: Credential, user: string): Credential {
     },
   };
 }
+
+export interface GatewayCredentials {
+  forUser(user: string, session: string): Credential | undefined;
+  ownOnly(): Credential | undefined;
+}
+
+export function gatewayCredentials(base: () => Credential | undefined, o: { readonly onBehalfOf: boolean }): GatewayCredentials {
+  return {
+    forUser: (user, session) => {
+      const b = base();
+      return withSession(b && o.onBehalfOf ? onBehalfOf(b, user) : b, session);
+    },
+    ownOnly: () => base(),
+  };
+}

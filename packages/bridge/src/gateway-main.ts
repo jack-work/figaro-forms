@@ -4,9 +4,9 @@ import { join } from "node:path";
 import { parseArgs } from "node:util";
 import WebSocket from "ws";
 import { webSocketDial } from "figaro-forms";
-import { bearer, type Credential } from "figaro-forms/auth";
+import { bearer } from "figaro-forms/auth";
 import { redact } from "./proxy.js";
-import { onBehalfOf, withSession } from "./session.js";
+import { gatewayCredentials } from "./session.js";
 import { otlpExporter } from "./trace.js";
 import { otlpMetrics } from "./metrics.js";
 import { Dictations } from "./dictation.js";
@@ -159,7 +159,7 @@ try {
   if (!(threshold > 0 && threshold <= 1)) throw new Error("--handsfree-threshold must be above 0 and at most 1");
   const gapMs = Number(values["handsfree-gap-ms"] ?? "100");
   if (!(Number.isInteger(gapMs) && gapMs >= 0 && gapMs <= 60_000)) throw new Error("--handsfree-gap-ms must be a whole number of ms from 0 to 60000");
-  const ownCredential = (): Credential | undefined => (minter ? bearer(() => (minter as ClientCredentials).token()) : token ? bearer(token) : undefined);
+  const credentials = gatewayCredentials(() => (minter ? bearer(() => (minter as ClientCredentials).token()) : token ? bearer(token) : undefined), { onBehalfOf: values["on-behalf-of"] === true });
   const exporter = values["otlp-endpoint"] ? otlpExporter({ endpoint: values["otlp-endpoint"], service: "figaro-gateway", log: (line) => process.stderr.write(`figaro-gateway: ${line}\n`) }) : undefined;
   const attachments = values["no-attach"] ? undefined : new AttachStore({ tools: systemTools() });
   const dictations = new Dictations({ socket: values["speech-socket"], store: values.store, log: say });
@@ -174,8 +174,7 @@ try {
     listen,
     edge: { secret, admin: values.admin ?? "", ...(values.port ? { peers: values.peer ?? [] } : {}) },
     upstream: (user, session) => {
-      const base: Credential | undefined = minter ? bearer(() => (minter as ClientCredentials).token()) : token ? bearer(token) : undefined;
-      const credential = withSession(base && values["on-behalf-of"] ? onBehalfOf(base, user) : base, session);
+      const credential = credentials.forUser(user, session);
       const dial = webSocketDial({
         url,
         ...(credential ? { credential } : {}),
@@ -197,7 +196,7 @@ try {
             knobs: { threshold, gapMs },
             ...(values["handsfree-stop"] ? { defaultStop: values["handsfree-stop"] } : {}),
             decideUpstream: () => {
-              const credential = ownCredential();
+              const credential = credentials.ownOnly();
               const dial = webSocketDial({
                 url,
                 ...(credential ? { credential } : {}),
