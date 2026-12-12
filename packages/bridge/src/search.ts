@@ -3,6 +3,8 @@ export const searchLimitMax = 50;
 export const searchQueryMax = 64;
 export const searchListingMs = 5_000;
 
+export const searchRowFields = ["id", "short", "handle", "node", "name", "mantra", "roles", "state", "kind", "last_active", "created_at", "retired_at", "parent", "message_count"] as const;
+
 export interface Search {
   readonly terms: readonly string[];
   readonly limit: number;
@@ -47,7 +49,7 @@ function hits(r: Row, term: string): boolean {
   const t = bare(term);
   if (t === "") return false;
   if (bare(text(r.id)).startsWith(t) || bare(text(r.short)).startsWith(t)) return true;
-  const words = [r.handle, r.display, r.mantra, r.name].map(text).map(bare);
+  const words = [r.handle, r.mantra, r.name].map(text).map(bare);
   if (Array.isArray(r.roles)) for (const role of r.roles) words.push(bare(text(role)));
   return words.some((w) => w.includes(t));
 }
@@ -68,6 +70,12 @@ function order(a: Row, b: Row): number {
   return ia < ib ? -1 : ia > ib ? 1 : 0;
 }
 
+function project(row: Row): Row {
+  const out: Record<string, unknown> = {};
+  for (const k of searchRowFields) if (row[k] !== undefined) out[k] = row[k];
+  return out;
+}
+
 export function searchRows(rows: readonly unknown[], s: Search): { figaros: Row[]; next_before?: string } {
   let found = rows
     .filter((r): r is Row => typeof r === "object" && r !== null && !Array.isArray(r) && typeof (r as Row).id === "string")
@@ -77,8 +85,8 @@ export function searchRows(rows: readonly unknown[], s: Search): { figaros: Row[
     const cursor = { last_active: s.before.millis, id: s.before.id };
     found = found.filter((r) => order(r, cursor) > 0);
   }
-  if (found.length <= s.limit) return { figaros: found };
+  if (found.length <= s.limit) return { figaros: found.map(project) };
   const page = found.slice(0, s.limit);
   const last = page[page.length - 1] as Row;
-  return { figaros: page, next_before: `${millisOf(last)}:${idOf(last)}` };
+  return { figaros: page.map(project), next_before: `${millisOf(last)}:${idOf(last)}` };
 }

@@ -70,11 +70,13 @@ every request needs the edge secret in `X-Figaro-Edge` and the admin in
 `before` (the `next_before` of the previous page) and `global` (also forms); any
 other field, or a value out of range, is refused with an error naming it. The query
 is split on spaces and every term must hit, case-insensitively: a substring of
-`handle`, `display`, `mantra`, `name` or one of `roles`, or a prefix of `id` or
+`handle`, `mantra`, `name` or one of `roles`, or a prefix of `id` or
 `short` (a leading `@` is ignored on both sides). Reaped and anchor rows never
 match; retired and dormant ones do, with their state. Rows are ordered as the
 daemon pages a list (`last_active` newest first, then `id`), and `before` is the
-daemon's cursor `<last_active>:<id>`.
+daemon's cursor `<last_active>:<id>`. Each row carries only `id`, `short`,
+`handle`, `node`, `name`, `mantra`, `roles`, `state`, `kind`, `last_active`,
+`created_at`, `retired_at`, `parent` and `message_count`, those present.
 
 The gateway asks the upstream for the whole listing (`figaro.list`, `{}` or
 `{global: true}`) on the page's own connection, so the daemon's read rules for the

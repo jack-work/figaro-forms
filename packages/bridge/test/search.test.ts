@@ -15,6 +15,7 @@ describe("figaro.list with a query, as the gateway answers it", () => {
       const found = searchRows(fixture.listing, s);
       expect(found.figaros.map((r) => r.id)).toEqual(c.ids);
       expect(found.next_before).toBe("next_before" in c ? c.next_before : undefined);
+      if ("first" in c) expect(found.figaros[0]).toEqual(c.first);
     });
   }
 });
