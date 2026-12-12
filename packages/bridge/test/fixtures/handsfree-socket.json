@@ -2548,6 +2548,136 @@
      "^handsfree: quiet clipped_ms=340 session=-$"
     ]
    }
+  },
+  {
+   "name": "end during a hand-off that is then lost: done keeps the words and says maybe_sent, never plain unsent",
+   "form": {},
+   "decide": {
+    "p": 0.99
+   },
+   "speech": [
+    [
+     [
+      {
+       "type": "final",
+       "text": "bravo over and out",
+       "offset_ms": 0,
+       "duration_ms": 50
+      }
+     ]
+    ]
+   ],
+   "userDelayMs": {
+    "figaro.qua": 400
+   },
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "audio": 6
+    },
+    {
+     "until": "sending"
+    },
+    {
+     "text": {
+      "type": "end"
+     }
+    },
+    {
+     "sleep": 50
+    },
+    {
+     "dropUser": true
+    }
+   ],
+   "settleMs": 600,
+   "expect": {
+    "types": [
+     "ready",
+     "partial",
+     "check",
+     "sending",
+     "done"
+    ],
+    "frames": {
+     "done": {
+      "msg": 1,
+      "text": "bravo over and out",
+      "maybe_sent": true
+     }
+    },
+    "close": 1000,
+    "quas": [
+     "bravo over and out"
+    ],
+    "decides": 1
+   }
+  },
+  {
+   "name": "an idle failure during a hand-off that is then lost: the error says maybe_sent",
+   "form": {},
+   "decide": {
+    "p": 0.99
+   },
+   "speech": [
+    [
+     [
+      {
+       "type": "final",
+       "text": "bravo over and out",
+       "offset_ms": 0,
+       "duration_ms": 50
+      }
+     ]
+    ]
+   ],
+   "userDelayMs": {
+    "figaro.qua": 400
+   },
+   "hf": {
+    "idleMs": 150
+   },
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "audio": 6
+    },
+    {
+     "until": "sending"
+    },
+    {
+     "sleep": 200
+    },
+    {
+     "dropUser": true
+    }
+   ],
+   "settleMs": 600,
+   "expect": {
+    "types": [
+     "ready",
+     "partial",
+     "check",
+     "sending",
+     "error"
+    ],
+    "frames": {
+     "error": {
+      "code": "idle",
+      "kept": "bravo over and out",
+      "maybe_sent": true
+     }
+    },
+    "close": 1011,
+    "quas": [
+     "bravo over and out"
+    ],
+    "decides": 1
+   }
   }
  ]
 }

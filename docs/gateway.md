@@ -257,7 +257,10 @@ Server to client, text (JSON):
   follows it. After a clear during the hand-off, partials of a later message can
   precede it.
 - `{type:"stop", text, source}`: the rule changed on the form since the last read.
-- `{type:"done", msg, text}`: after `end`; `text` is the unsent remainder. Close 1000.
+- `{type:"done", msg, text, maybe_sent?}`: after `end`; `text` is the unsent remainder.
+  `maybe_sent: true` when a hand-off in flight was lost with its outcome unknown: the
+  words are kept, and they may also have reached the figaro. Close 1000. An `error` after
+  such a hand-off carries `maybe_sent: true` the same way.
 - `{type:"error", code, text, msg, kept}`, then close 1011 (1008 for `bad-request`);
   `kept` is the unsent remainder; the close reason is the code. A failure during a hand-off waits for it (at most
   15 s): if the aria took the words, `sent` comes first and `kept` never holds them;

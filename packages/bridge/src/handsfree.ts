@@ -266,6 +266,7 @@ export class DecideLoop {
   private playhead = 0;
   private windowTimer: (() => void) | undefined;
   private spentCalls = 0;
+  private unknown = false;
   private spentTokens = 0;
 
   constructor(private readonly o: LoopOptions) {
@@ -276,6 +277,10 @@ export class DecideLoop {
 
   get message(): number {
     return this.msg;
+  }
+
+  get maybeSent(): boolean {
+    return this.unknown;
   }
 
   get rule(): StopRule {
@@ -579,6 +584,7 @@ export class DecideLoop {
       },
       (e: unknown) => {
         this.sending = undefined;
+        if (e instanceof SendUnknown) this.unknown = true;
         if (this.frozen) return;
         this.freeze();
         const why = e instanceof Error ? e.message : String(e);

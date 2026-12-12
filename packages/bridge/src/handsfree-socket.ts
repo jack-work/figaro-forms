@@ -133,7 +133,7 @@ export function attendHandsfree(o: HandsfreeOptions, ws: WebSocket, req: Incomin
       const msg = loop?.message ?? 1;
       log(`handsfree: error code=${code} close=${close} after ${Date.now() - started} ms, msg ${msg}: ${text}`);
       finish();
-      send({ type: "error", code, text, msg, kept, ...(code === "send-unknown" ? { maybe_sent: true } : {}) });
+      send({ type: "error", code, text, msg, kept, ...(code === "send-unknown" || loop?.maybeSent ? { maybe_sent: true } : {}) });
       if (ws.readyState === ws.OPEN) ws.close(close, code);
     });
   };
@@ -378,7 +378,7 @@ export function attendHandsfree(o: HandsfreeOptions, ws: WebSocket, req: Incomin
         const msg = loop?.message ?? 1;
         log(`handsfree: ended after ${Date.now() - started} ms, ${total} bytes, msg ${msg}`);
         finish();
-        send({ type: "done", msg, text });
+        send({ type: "done", msg, text, ...(loop?.maybeSent ? { maybe_sent: true } : {}) });
         if (ws.readyState === ws.OPEN) ws.close(1000);
       });
       return;
