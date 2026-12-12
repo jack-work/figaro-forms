@@ -4,7 +4,7 @@ import { noSession, sessionHeader, sessionOf } from "./session.js";
 import { parseTraceparent } from "./trace.js";
 import { ariaParam } from "./stt-stream.js";
 import type { SayRegistry } from "./say-window.js";
-import { DecideLoop, defaultKnobs, defaultStop, stopRule, type Budget, type Clock, type HandsfreeFigaro, type LoopFailure, type LoopKnobs, type SpeechText } from "./handsfree.js";
+import { DecideLoop, cutIds, defaultKnobs, defaultStop, stopRule, type Budget, type Clock, type HandsfreeFigaro, type LoopFailure, type LoopKnobs, type SpeechText } from "./handsfree.js";
 
 export interface HandsfreeOptions {
   readonly socket: string;
@@ -50,7 +50,7 @@ interface Stream {
 
 export function attendHandsfree(o: HandsfreeOptions, ws: WebSocket, req: IncomingMessage, admit: () => (() => void) | undefined): void {
   const session = sessionOf(req, true);
-  const log = (line: string): void => o.log?.(`${line} session=${session}`);
+  const log = (line: string): void => o.log?.(`${cutIds(line)} session=${session}`);
   const q = new URL(req.url ?? "/", "http://gateway").searchParams;
   const aria = ariaParam.exec(q.get("aria") ?? "");
   const lang = q.get("lang") ?? "en-US";

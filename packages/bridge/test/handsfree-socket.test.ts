@@ -32,7 +32,7 @@ interface Gateway {
 
 interface Row {
   readonly name: string;
-  readonly form: { stop?: string } | "refused";
+  readonly form: { stop?: string; log?: "unreadable" | { stop?: Record<string, unknown>; system?: Record<string, unknown> } } | "refused";
   readonly decide: { p: number } | { error: string };
   readonly qua?: "refused";
   readonly speech: Record<string, unknown>[][][];
@@ -135,6 +135,11 @@ async function run(row: Row) {
   asUser.addAria(g.aria);
   if (row.form === "refused") asUser.refuseForm.set(g.aria, { code: -32020, message: "refused" });
   else asUser.forms.set(g.aria, { value: row.form.stop === undefined ? { name: "invented" } : { system: { handsfree: { stop: row.form.stop } } }, version: 1, incarnation: 1 });
+  const logOf = row.form === "refused" ? undefined : row.form.log;
+  if (logOf !== "unreadable") {
+    asUser.answers.set('figaro.form.log ["system.handsfree.stop"]', { records: [logOf?.stop ?? { version: 2, by: { principal: "user:1000" }, patch: {} }] } as never);
+    asUser.answers.set('figaro.form.log ["system"]', { records: [logOf?.system ?? logOf?.stop ?? { version: 2, by: { principal: "user:1000" }, patch: {} }] } as never);
+  }
   if (row.qua === "refused") asUser.refuseQua.set(g.aria, { code: -32020, message: "refused" });
   if ("p" in row.decide) own.answers.set("figaro.decide", { kind: "yes_no", rows: [{ option: "yes", probability: row.decide.p }, { option: "no", probability: 1 - row.decide.p }] });
   const state = { down: false, live: undefined as SocketEvents | undefined };

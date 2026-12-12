@@ -16,7 +16,7 @@ import type { Faults, Who } from "./faults.js";
 import { noMetrics, type Metrics } from "./metrics.js";
 import type { Dictations } from "./dictation.js";
 import { attendHandsfree, type HandsfreeOptions } from "./handsfree-socket.js";
-import { SendUnknown, type HandsfreeFigaro } from "./handsfree.js";
+import { SendUnknown, cutIds, type HandsfreeFigaro } from "./handsfree.js";
 import { SayRegistry } from "./say-window.js";
 
 export type GatewayListen = { readonly path: string; readonly mode?: number } | { readonly port: number; readonly host?: string };
@@ -168,7 +168,20 @@ export async function startGateway(o: GatewayOptions): Promise<Gateway> {
       await openWithin(c, hf.openMs ?? 5_000);
       const r = await c.connection.send<{ snapshot?: { system?: { handsfree?: { stop?: unknown } } } } | null>("figaro.form", { figaro_id: aria });
       const v = r?.snapshot?.system?.handsfree?.stop;
-      return { text: typeof v === "string" ? v : undefined };
+      if (typeof v !== "string" || v.trim() === "") return { text: undefined };
+      const lastOf = async (key: string): Promise<FormLogEntry | undefined> => {
+        const l = await c.connection.send<{ records?: FormLogEntry[] } | null>("figaro.form.log", { figaro_id: aria, key: [key], tail: true, limit: 1 });
+        return l?.records?.[l.records.length - 1];
+      };
+      try {
+        const [own, parent] = await Promise.all([lastOf("system.handsfree.stop"), lastOf("system")]);
+        if (!own || own.by?.aria) return { text: undefined, refused: v };
+        const later = parent && parent.version > own.version && parent.by?.aria && JSON.stringify(parent.patch ?? null).includes('"handsfree"');
+        return later ? { text: undefined, refused: v } : { text: v };
+      } catch (e) {
+        log(cutIds(`handsfree: the stop rule's history could not be read, so it is refused: ${e instanceof Error ? e.message : String(e)}`));
+        return { text: undefined, refused: v };
+      }
     },
     decide: async (question, context, deadlineMs) => {
       const c = asItself(hf);
@@ -508,6 +521,12 @@ export async function startGateway(o: GatewayOptions): Promise<Gateway> {
         server.closeAllConnections();
       }),
   };
+}
+
+interface FormLogEntry {
+  readonly version: number;
+  readonly by?: { readonly aria?: string };
+  readonly patch?: unknown;
 }
 
 function openWithin(c: AriaClient, ms: number): Promise<void> {

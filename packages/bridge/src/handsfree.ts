@@ -9,6 +9,8 @@ export interface HandsfreeFigaro {
   send(aria: string, text: string): Promise<void>;
 }
 
+export const cutIds = (line: string): string => line.replace(/\b([0-9a-f]{8})[0-9a-f]{24}\b/g, "$1");
+
 export class SendUnknown extends Error {
   constructor(why: string) {
     super(why);

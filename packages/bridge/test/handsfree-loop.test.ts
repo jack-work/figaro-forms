@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { DecideLoop, SendUnknown, question, quoteRule, stopRule, words, wordCount, type Clock, type LoopFrame, type SpeechText } from "../src/handsfree.js";
+import { DecideLoop, SendUnknown, cutIds, question, quoteRule, stopRule, words, wordCount, type Clock, type LoopFrame, type SpeechText } from "../src/handsfree.js";
 
 interface Answer {
   readonly ms: number;
@@ -198,7 +198,7 @@ describe("hands-free decide loop on settled text (fixtures/handsfree-loop.json)"
 
 interface WordsRow {
   readonly name: string;
-  readonly fn: "words" | "wordCount" | "question" | "quoteRule";
+  readonly fn: "words" | "wordCount" | "question" | "quoteRule" | "cutIds";
   readonly args: string[];
   readonly want: string | number;
 }
@@ -207,7 +207,7 @@ const wordsRows = (JSON.parse(readFileSync(new URL("./fixtures/handsfree-words.j
 
 describe("hands-free words (fixtures/handsfree-words.json)", () => {
   it.each(wordsRows.map((r) => [r.name, r] as const))("%s", (_name, row) => {
-    const fns = { words, wordCount, question, quoteRule } as Record<string, (...a: string[]) => string | number>;
+    const fns = { words, wordCount, question, quoteRule, cutIds } as Record<string, (...a: string[]) => string | number>;
     expect((fns[row.fn] as (...a: string[]) => string | number)(...row.args)).toBe(row.want);
   });
 });

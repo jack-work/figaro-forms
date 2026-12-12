@@ -176,7 +176,11 @@ speech out.
 The stop rule is the aria's form key `system.handsfree.stop`, read as the user when the
 socket opens (a read that does not answer within 5 s fails the session with `stop`)
 and again after every send; `system.*` never reaches the aria's context.
-Without it the gateway's `--handsfree-stop` applies (default: the speaker ends with the
+The value is taken only when the owner wrote it: the gateway reads the key's form log (and
+the latest write under `system`) as the user, and a value whose last write carries an aria,
+or that an aria's later write to `system.handsfree` may have changed, or whose history
+cannot be read, is refused; the default applies and `ready.stop` says `source: "refused"`
+with the refused text. Without a value the gateway's `--handsfree-stop` applies (default: the speaker ends with the
 words over and out). The threshold and the gap are gateway flags.
 
 The loop judges only SETTLED text: the consecutive final phrases of the message, once

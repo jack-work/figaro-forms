@@ -377,7 +377,8 @@ export class FakeAria {
         return;
       }
       default: {
-        const canned = this.answers.get(f.method);
+        const keyed = f.params && "key" in f.params ? this.answers.get(`${f.method} ${JSON.stringify(f.params.key)}`) : undefined;
+        const canned = keyed ?? this.answers.get(f.method);
         if (canned !== undefined) return this.reply(c, f.id, { result: canned });
       }
     }

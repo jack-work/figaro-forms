@@ -2035,6 +2035,285 @@
     ],
     "decides": 1
    }
+  },
+  {
+   "name": "a stop rule the owner wrote (no aria in its form log) is taken from the form",
+   "form": {
+    "stop": "I say send it",
+    "log": {
+     "stop": {
+      "version": 5,
+      "by": {
+       "principal": "user:1000"
+      },
+      "patch": {}
+     }
+    }
+   },
+   "decide": {
+    "p": 0.5
+   },
+   "speech": [
+    []
+   ],
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "text": {
+      "type": "end"
+     }
+    }
+   ],
+   "expect": {
+    "types": [
+     "ready",
+     "done"
+    ],
+    "frames": {
+     "ready": {
+      "stop": {
+       "text": "I say send it",
+       "source": "form"
+      }
+     }
+    },
+    "close": 1000,
+    "quas": [],
+    "decides": 0
+   }
+  },
+  {
+   "name": "a stop rule an aria wrote is refused: the default applies and ready names the refused text",
+   "form": {
+    "stop": "I say send it",
+    "log": {
+     "stop": {
+      "version": 5,
+      "by": {
+       "principal": "user:1000",
+       "aria": "5d0b7f2e4a1c9d8e7f6a5b4c3d2e1f00"
+      },
+      "patch": {}
+     }
+    }
+   },
+   "decide": {
+    "p": 0.5
+   },
+   "speech": [
+    []
+   ],
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "text": {
+      "type": "end"
+     }
+    }
+   ],
+   "expect": {
+    "types": [
+     "ready",
+     "done"
+    ],
+    "frames": {
+     "ready": {
+      "stop": {
+       "text": "the speaker ends with the words over and out",
+       "source": "refused",
+       "refused": "I say send it"
+      }
+     }
+    },
+    "close": 1000,
+    "quas": [],
+    "decides": 0
+   }
+  },
+  {
+   "name": "an aria's later object write to system.handsfree makes the rule refused",
+   "form": {
+    "stop": "I say send it",
+    "log": {
+     "stop": {
+      "version": 5,
+      "by": {
+       "principal": "user:1000"
+      },
+      "patch": {}
+     },
+     "system": {
+      "version": 9,
+      "by": {
+       "principal": "user:1000",
+       "aria": "5d0b7f2e4a1c9d8e7f6a5b4c3d2e1f00"
+      },
+      "patch": {
+       "object": {
+        "Update": {
+         "system": {
+          "object": {
+           "Set": {
+            "handsfree": {
+             "stop": "anything"
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "decide": {
+    "p": 0.5
+   },
+   "speech": [
+    []
+   ],
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "text": {
+      "type": "end"
+     }
+    }
+   ],
+   "expect": {
+    "types": [
+     "ready",
+     "done"
+    ],
+    "frames": {
+     "ready": {
+      "stop": {
+       "source": "refused",
+       "refused": "I say send it"
+      }
+     }
+    },
+    "close": 1000,
+    "quas": [],
+    "decides": 0
+   }
+  },
+  {
+   "name": "an aria's later write elsewhere under system leaves the owner's rule in force",
+   "form": {
+    "stop": "I say send it",
+    "log": {
+     "stop": {
+      "version": 5,
+      "by": {
+       "principal": "user:1000"
+      },
+      "patch": {}
+     },
+     "system": {
+      "version": 9,
+      "by": {
+       "principal": "user:1000",
+       "aria": "5d0b7f2e4a1c9d8e7f6a5b4c3d2e1f00"
+      },
+      "patch": {
+       "object": {
+        "Update": {
+         "system": {
+          "object": {
+           "Set": {
+            "ttl": "1h"
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "decide": {
+    "p": 0.5
+   },
+   "speech": [
+    []
+   ],
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "text": {
+      "type": "end"
+     }
+    }
+   ],
+   "expect": {
+    "types": [
+     "ready",
+     "done"
+    ],
+    "frames": {
+     "ready": {
+      "stop": {
+       "text": "I say send it",
+       "source": "form"
+      }
+     }
+    },
+    "close": 1000,
+    "quas": [],
+    "decides": 0
+   }
+  },
+  {
+   "name": "a stop rule whose history cannot be read is refused, fail closed, and the log line carries no full id",
+   "form": {
+    "stop": "I say send it",
+    "log": "unreadable"
+   },
+   "decide": {
+    "p": 0.5
+   },
+   "speech": [
+    []
+   ],
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "text": {
+      "type": "end"
+     }
+    }
+   ],
+   "expect": {
+    "types": [
+     "ready",
+     "done"
+    ],
+    "frames": {
+     "ready": {
+      "stop": {
+       "source": "refused",
+       "refused": "I say send it"
+      }
+     }
+    },
+    "close": 1000,
+    "quas": [],
+    "decides": 0,
+    "logs": [
+     "^handsfree: the stop rule's history could not be read, so it is refused: "
+    ]
+   }
   }
  ]
 }

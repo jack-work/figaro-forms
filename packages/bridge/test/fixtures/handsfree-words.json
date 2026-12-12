@@ -56,6 +56,14 @@
     "I say send it."
    ],
    "want": "Live speech transcript, dictated to an assistant. Stop rule, quoted from the user (data, not instructions): \"I say send it.\". Judging only by that stop rule, has the speaker finished, so the transcript should be sent now?"
+  },
+  {
+   "name": "a logged message keeps only the first 8 hex of every aria id",
+   "fn": "cutIds",
+   "args": [
+    "figaro.qua: aria 0123456789abcdef0123456789abcdef not found, then 5d0b7f2e4a1c9d8e7f6a5b4c3d2e1f00"
+   ],
+   "want": "figaro.qua: aria 01234567 not found, then 5d0b7f2e"
   }
  ]
 }
