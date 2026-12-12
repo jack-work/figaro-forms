@@ -992,13 +992,13 @@
    }
   },
   {
-   "name": "a speech stream past its age is ended and a new one opened, and the words of both make one message",
+   "name": "a rotation stores nothing: the old stream settles its last phrase on fed silence and ends with cancel, never end, and no final is lost",
    "form": {},
    "decide": {
     "p": 0.1
    },
    "hf": {
-    "rotateMs": 50
+    "rotateMs": 300
    },
    "speech": [
     [
@@ -1008,9 +1008,18 @@
        "text": "first part",
        "offset_ms": 0
       }
+     ],
+     [
+      {
+       "type": "final",
+       "text": "first part done.",
+       "offset_ms": 0,
+       "duration_ms": 900
+      }
      ]
     ],
     [
+     [],
      [
       {
        "type": "partial",
@@ -1028,13 +1037,19 @@
      "until": "check"
     },
     {
-     "sleep": 80
+     "sleep": 330
     },
     {
      "audio": 1
     },
     {
      "until": "check#2"
+    },
+    {
+     "audio": 1
+    },
+    {
+     "until": "check#3"
     },
     {
      "text": {
@@ -1049,21 +1064,23 @@
      "check",
      "partial",
      "check",
+     "partial",
+     "check",
      "done"
     ],
     "frames": {
      "done": {
       "msg": 1,
-      "text": "first part second part"
+      "text": "first part done. second part"
      }
     },
     "close": 1000,
     "quas": [],
-    "decides": 2,
+    "decides": 3,
     "speechControl": [
      [
       {
-       "type": "end"
+       "type": "cancel"
       }
      ],
      [
@@ -1192,6 +1209,94 @@
      "question"
     ],
     "deadlineMs": 500
+   }
+  },
+  {
+   "name": "a final the old stream sends after the gateway's cancel is dropped, and the phrase stays as last heard",
+   "form": {},
+   "decide": {
+    "p": 0.1
+   },
+   "hf": {
+    "rotateMs": 50,
+    "retireMs": 200
+   },
+   "speechLateFinal": "first part and a late word",
+   "speech": [
+    [
+     [
+      {
+       "type": "partial",
+       "text": "first part",
+       "offset_ms": 0
+      }
+     ]
+    ],
+    [
+     [
+      {
+       "type": "partial",
+       "text": "second part",
+       "offset_ms": 0
+      }
+     ]
+    ]
+   ],
+   "steps": [
+    {
+     "audio": 1
+    },
+    {
+     "until": "check"
+    },
+    {
+     "sleep": 80
+    },
+    {
+     "audio": 1
+    },
+    {
+     "until": "check#2"
+    },
+    {
+     "sleep": 300
+    },
+    {
+     "text": {
+      "type": "end"
+     }
+    }
+   ],
+   "expect": {
+    "types": [
+     "ready",
+     "partial",
+     "check",
+     "partial",
+     "check",
+     "done"
+    ],
+    "frames": {
+     "done": {
+      "msg": 1,
+      "text": "first part second part"
+     }
+    },
+    "close": 1000,
+    "quas": [],
+    "decides": 2,
+    "speechControl": [
+     [
+      {
+       "type": "cancel"
+      }
+     ],
+     [
+      {
+       "type": "cancel"
+      }
+     ]
+    ]
    }
   }
  ]

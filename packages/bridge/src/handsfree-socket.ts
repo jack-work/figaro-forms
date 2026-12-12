@@ -18,6 +18,7 @@ export interface HandsfreeOptions {
   readonly rotateBytes?: number;
   readonly stopReadMs?: number;
   readonly maxBytesPerSecond?: number;
+  readonly retireMs?: number;
   readonly settleMs?: number;
   readonly clock?: Clock;
   readonly log?: (line: string) => void;
@@ -38,6 +39,8 @@ interface Stream {
   held: Buffer[];
   heldBytes: number;
   retiring: boolean;
+  unsettled: boolean;
+  settle: (() => void) | undefined;
 }
 
 export function attendHandsfree(o: HandsfreeOptions, ws: WebSocket, req: IncomingMessage, admit: () => (() => void) | undefined): void {
@@ -83,6 +86,10 @@ export function attendHandsfree(o: HandsfreeOptions, ws: WebSocket, req: Incomin
   };
   const dropStreams = (): void => {
     for (const s of streams) {
+      if (s.settle) {
+        s.settle();
+        continue;
+      }
       s.up.removeAllListeners("message");
       if (s.ready && s.up.readyState === s.up.OPEN) {
         s.up.send(JSON.stringify({ type: "cancel" }));
@@ -135,6 +142,8 @@ export function attendHandsfree(o: HandsfreeOptions, ws: WebSocket, req: Incomin
       held: [],
       heldBytes: 0,
       retiring: false,
+      unsettled: false,
+      settle: undefined,
     };
     streams.add(s);
     s.up.on("message", (data, binary) => {
@@ -155,6 +164,8 @@ export function attendHandsfree(o: HandsfreeOptions, ws: WebSocket, req: Incomin
       if ((f.type === "partial" || f.type === "final") && typeof f.text === "string" && typeof f.offset_ms === "number") {
         if (loop) loop.speech(s.gen, f as SpeechText);
         else transcript.apply(s.gen, f as SpeechText);
+        s.unsettled = f.type === "partial";
+        if (!s.unsettled) s.settle?.();
         return;
       }
       if (f.type === "done" && s.retiring) {
@@ -218,9 +229,30 @@ export function attendHandsfree(o: HandsfreeOptions, ws: WebSocket, req: Incomin
   const rotate = (): void => {
     const old = current as Stream;
     old.retiring = true;
-    if (old.up.readyState === old.up.OPEN) old.up.send(JSON.stringify({ type: "end" }));
     current = open();
     log(`handsfree: speech stream ${old.gen} retired after ${Date.now() - old.opened} ms, ${old.bytes} bytes`);
+    retire(old);
+  };
+
+  const retire = (s: Stream): void => {
+    const silence = Buffer.alloc(3200);
+    let fed = 0;
+    const feed = setInterval(() => {
+      if (s.up.readyState === s.up.OPEN && fed++ < 15) s.up.send(silence, { binary: true });
+    }, 100);
+    const late = setTimeout(() => s.settle?.(), o.retireMs ?? 1500);
+    s.settle = () => {
+      s.settle = undefined;
+      clearInterval(feed);
+      clearTimeout(late);
+      s.up.removeAllListeners("message");
+      streams.delete(s);
+      if (s.up.readyState === s.up.OPEN) {
+        s.up.send(JSON.stringify({ type: "cancel" }));
+        s.up.close(1000);
+      } else s.up.terminate();
+    };
+    if (!s.unsettled) s.settle();
   };
 
   const toSpeech = (b: Buffer): void => {

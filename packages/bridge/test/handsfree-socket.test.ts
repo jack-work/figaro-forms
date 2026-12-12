@@ -37,6 +37,7 @@ interface Row {
   readonly speechReady?: boolean;
   readonly speechClosesOnEnd?: boolean;
   readonly speechMissing?: boolean;
+  readonly speechLateFinal?: string;
   readonly userDelayMs?: Record<string, number>;
   readonly query?: string;
   readonly headers?: Record<string, string>;
@@ -124,6 +125,7 @@ async function run(row: Row) {
   speech.streamFailAfter = row.speechFailAfter;
   speech.streamReady = row.speechReady ?? true;
   speech.streamClosesOnEnd = row.speechClosesOnEnd ?? true;
+  speech.streamLateFinal = row.speechLateFinal;
   const asUser = new FakeAria();
   const own = new FakeAria();
   asUser.addAria(g.aria);

@@ -209,8 +209,10 @@ principal `decide:outfit:<name>` and nothing more is needed; such a caller may n
 choose the provider or model, the outfit's `[system.decide]` does.
 
 Speech streams last at most 5 minutes, so the gateway ends its stream after 4.5
-minutes (or 8.64 MB) and opens the next one first; the old stream's last words still
-land, before the new stream's, and the gateway closes it on its `done`. A session holds
+minutes (or 8.64 MB) and opens the next one first. The old stream gets 1.5 s of
+silence so its last phrase settles; its final lands before the new stream's words, and
+the gateway then ends it with `cancel`, never `end`, so figchat-speech stores no clip. A
+final that arrives after that cancel is dropped. A session holds
 at most two speech streams: the next rotation waits until the retired one has closed.
 The client sees one stream. Words recognized before `ready` are held, not lost: they
 show in the first partial, and `done` or `error` returns them if the session ends
