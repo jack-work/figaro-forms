@@ -11,8 +11,7 @@
     "gapMs": 10,
     "failLimit": 2,
     "threshold": 0.9,
-    "supersedeMs": 700,
-    "hedgeMs": 600
+    "deadlineMs": 500
    },
    "openMs": 500,
    "enabled": true
@@ -1141,6 +1140,58 @@
     "close": 1000,
     "quas": [],
     "decides": 1
+   }
+  },
+  {
+   "name": "with the send-deadline option the gateway passes deadline_ms to figaro.decide",
+   "form": {},
+   "decide": {
+    "p": 0.5
+   },
+   "speech": [
+    [
+     [
+      {
+       "type": "partial",
+       "text": "still talking",
+       "offset_ms": 0
+      }
+     ]
+    ]
+   ],
+   "hf": {
+    "sendDeadline": true
+   },
+   "steps": [
+    {
+     "audio": 1
+    },
+    {
+     "until": "check"
+    },
+    {
+     "text": {
+      "type": "end"
+     }
+    }
+   ],
+   "expect": {
+    "types": [
+     "ready",
+     "partial",
+     "check",
+     "done"
+    ],
+    "close": 1000,
+    "quas": [],
+    "decides": 1,
+    "decideKeys": [
+     "context",
+     "deadline_ms",
+     "outfit",
+     "question"
+    ],
+    "deadlineMs": 500
    }
   }
  ]

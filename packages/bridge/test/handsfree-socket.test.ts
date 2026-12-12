@@ -51,6 +51,8 @@ interface Row {
     readonly reason?: string;
     readonly logs?: string[];
     readonly opens?: number;
+    readonly decideKeys?: string[];
+    readonly deadlineMs?: number;
     readonly quas: string[];
     readonly decides: number;
     readonly speechControl?: Record<string, unknown>[][];
@@ -196,7 +198,8 @@ describe("WS /stt/handsfree (fixtures/handsfree-socket.json)", () => {
     expect(got.delegatedDecides).toBe(0);
     expect(got.ownOther).toBe(0);
     for (const d of got.decideCalls) {
-      expect(Object.keys(d.params).sort()).toEqual(["context", "outfit", "question"]);
+      expect(Object.keys(d.params).sort()).toEqual(row.expect.decideKeys ?? ["context", "outfit", "question"]);
+      if (row.expect.deadlineMs !== undefined) expect(d.params.deadline_ms).toBe(row.expect.deadlineMs);
       expect(d.params.outfit).toBe(g.outfit);
     }
     const sent = got.got.find((f) => f.type === "sent");

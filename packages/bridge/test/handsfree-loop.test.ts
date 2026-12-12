@@ -24,6 +24,7 @@ interface Row {
     readonly failure: { at: number; code: string; kept: string } | null;
     readonly remainder: string;
     readonly maxInFlight?: number;
+    readonly abandoned?: number[];
   };
 }
 
@@ -74,6 +75,7 @@ async function run(row: Row, d: Defaults) {
   const decides: { at: number; context: string; rule: string }[] = [];
   const sends: { at: number; text: string }[] = [];
   let failure: { at: number; code: string; kept: string } | null = null;
+  const logs: { at: number; line: string }[] = [];
   let inFlight = 0;
   let maxInFlight = 0;
   const answered: number[] = [];
@@ -113,6 +115,7 @@ async function run(row: Row, d: Defaults) {
     },
     emit: (f) => frames.push({ at: clock.t, ...f }),
     fail: (code) => (failure = { at: clock.t, code, kept: loop.remainder() }),
+    log: (line) => logs.push({ at: clock.t, line }),
   });
   for (const ev of row.events) {
     await clock.runUntil(ev.at);
@@ -122,7 +125,7 @@ async function run(row: Row, d: Defaults) {
     await flush();
   }
   await clock.runUntil(row.until);
-  return { frames, decides, sends, failure, remainder: loop.remainder(), maxInFlight, answered, unusedDecides: decideAnswers.length, gap: knobs.gapMs as number, overlap: (knobs.supersedeMs as number) > 0 || (knobs.hedgeMs as number) > 0 };
+  return { frames, decides, sends, failure, remainder: loop.remainder(), maxInFlight, answered, unusedDecides: decideAnswers.length, gap: knobs.gapMs as number, overlap: (knobs.deadlineMs as number) > 0, logs };
 }
 
 const fixture = JSON.parse(readFileSync(new URL("./fixtures/handsfree-loop.json", import.meta.url), "utf8")) as { defaults: Defaults; rows: Row[] };
@@ -141,6 +144,7 @@ describe("hands-free decide loop (fixtures/handsfree-loop.json)", () => {
     expect(got.unusedDecides).toBe(0);
     expect(got.maxInFlight).toBeLessThanOrEqual(got.overlap ? 2 : 1);
     if (row.expect.maxInFlight !== undefined) expect(got.maxInFlight).toBe(row.expect.maxInFlight);
+    if (row.expect.abandoned !== undefined) expect(got.logs.filter((l) => l.line.startsWith("handsfree: decide abandoned")).map((l) => l.at)).toEqual(row.expect.abandoned);
     const gap = got.gap;
     const msgs = got.frames.filter((f) => f.type === "partial").map((f) => (f as { msg: number }).msg);
     for (const [i, m] of msgs.entries()) if (i > 0) expect(m).toBeGreaterThanOrEqual(msgs[i - 1] as number);

@@ -49,6 +49,7 @@ export type GatewayHandsfree = Omit<HandsfreeOptions, "socket" | "store" | "figa
   readonly decideUpstream: () => Dial;
   readonly maxSessions?: number;
   readonly openMs?: number;
+  readonly sendDeadline?: boolean;
 };
 
 export type GatewayRoute = (req: IncomingMessage, res: ServerResponse, path: string, user: string) => boolean;
@@ -167,10 +168,10 @@ export async function startGateway(o: GatewayOptions): Promise<Gateway> {
       const v = r?.snapshot?.system?.handsfree?.stop;
       return typeof v === "string" ? v : undefined;
     },
-    decide: async (question, context) => {
+    decide: async (question, context, deadlineMs) => {
       const c = asItself(hf);
       await openWithin(c, hf.openMs ?? 5_000);
-      const r = await c.connection.send<{ rows?: { option?: unknown; probability?: unknown }[] } | null>("figaro.decide", { outfit: hf.outfit, question, context });
+      const r = await c.connection.send<{ rows?: { option?: unknown; probability?: unknown }[] } | null>("figaro.decide", { outfit: hf.outfit, question, context, ...(hf.sendDeadline && deadlineMs !== undefined ? { deadline_ms: deadlineMs } : {}) });
       const yes = r?.rows?.find((row) => row.option === "yes")?.probability;
       if (typeof yes !== "number") throw new Error("decide answered without a yes row");
       return yes;
@@ -298,7 +299,7 @@ export async function startGateway(o: GatewayOptions): Promise<Gateway> {
       const speechSocket = o.speechSocket;
       wss.handleUpgrade(req, sock, head, (ws) => {
         track(ws);
-        const { outfit: _outfit, decideUpstream: _dial, maxSessions: _max, openMs: _open, ...rest } = hf;
+        const { outfit: _outfit, decideUpstream: _dial, maxSessions: _max, openMs: _open, sendDeadline: _send, ...rest } = hf;
         attendHandsfree({ ...rest, socket: speechSocket, store: o.store, figaro, log }, ws, req, handsfreeSlot);
       });
     } else if ((take = o.sockets?.(path))) {
