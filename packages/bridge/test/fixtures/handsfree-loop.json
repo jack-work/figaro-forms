@@ -1,5 +1,5 @@
 {
- "defends": "the hands-free decide loop on SETTLED text: decide judges only consecutive finals with 500 ms of client audio after the newest, never a partial; a forced final (rotation or promotion) waits for the new stream or 1.5 s of client audio; the cut point sends whole judged finals only; one call at a time with the 500 ms deadline waited out and the byte-identical rule; clear, the context bound, the call and token caps, errors and the send outcomes. Every transcript and id is invented.",
+ "defends": "the hands-free decide loop on SETTLED text: decide judges only consecutive finals with 500 ms of client audio after the newest, never a partial; a forced final (rotation or promotion) waits for the new stream or 1.5 s of client audio; the cut point sends whole judged finals only; one call at a time; a call the daemon cuts at its deadline is asked again at once, only an answer resets the cut count, and a cut after a failure waits the backoff; clear, the context bound, the call and token caps, errors and the send outcomes. Every transcript and id is invented.",
  "defaults": {
   "aria": "0123456789abcdef0123456789abcdef",
   "fallbackStop": "the speaker ends with the words over and out",
@@ -110,7 +110,7 @@
     ],
     "failure": null,
     "remainder": "",
-    "abandoned": []
+    "cuts": []
    }
   },
   {
@@ -140,7 +140,7 @@
     "sends": [],
     "failure": null,
     "remainder": "ship the change tomorrow morning over and out",
-    "abandoned": []
+    "cuts": []
    }
   },
   {
@@ -249,7 +249,7 @@
     ],
     "failure": null,
     "remainder": "",
-    "abandoned": []
+    "cuts": []
    }
   },
   {
@@ -335,7 +335,7 @@
     ],
     "failure": null,
     "remainder": "and also",
-    "abandoned": []
+    "cuts": []
    }
   },
   {
@@ -419,7 +419,7 @@
     ],
     "failure": null,
     "remainder": "",
-    "abandoned": []
+    "cuts": []
    }
   },
   {
@@ -492,7 +492,7 @@
     ],
     "failure": null,
     "remainder": "",
-    "abandoned": []
+    "cuts": []
    }
   },
   {
@@ -569,11 +569,11 @@
     ],
     "failure": null,
     "remainder": "",
-    "abandoned": [
-     2104
-    ],
     "logs": [
      "^handsfree: decide p=none settled=true words=6 ms=504 late=true cut=true \\(1 in a row\\)$"
+    ],
+    "cuts": [
+     2104
     ]
    }
   },
@@ -631,7 +631,7 @@
     "sends": [],
     "failure": null,
     "remainder": "new words",
-    "abandoned": []
+    "cuts": []
    }
   },
   {
@@ -681,7 +681,7 @@
     "sends": [],
     "failure": null,
     "remainder": "Check the build, over and out.",
-    "abandoned": []
+    "cuts": []
    },
    "knobs": {
     "contextChars": 15
@@ -753,7 +753,7 @@
      "kept": "First. Second."
     },
     "remainder": "First. Second.",
-    "abandoned": []
+    "cuts": []
    },
    "knobs": {
     "sessionCalls": 1
@@ -791,7 +791,7 @@
      "kept": "First."
     },
     "remainder": "First.",
-    "abandoned": []
+    "cuts": []
    },
    "budget": {
     "calls": 0,
@@ -856,7 +856,7 @@
      "kept": "Hello there."
     },
     "remainder": "Hello there.",
-    "abandoned": []
+    "cuts": []
    },
    "knobs": {
     "failLimit": 3
@@ -923,7 +923,7 @@
      "kept": "Do it now, over and out."
     },
     "remainder": "Do it now, over and out.",
-    "abandoned": []
+    "cuts": []
    },
    "send": [
     {
@@ -993,7 +993,7 @@
      "kept": "Do it now, over and out."
     },
     "remainder": "Do it now, over and out.",
-    "abandoned": []
+    "cuts": []
    },
    "send": [
     {
@@ -1027,7 +1027,7 @@
      "kept": "this is far more than twenty characters"
     },
     "remainder": "this is far more than twenty characters",
-    "abandoned": []
+    "cuts": []
    },
    "knobs": {
     "maxChars": 20
@@ -1100,7 +1100,7 @@
     ],
     "failure": null,
     "remainder": "",
-    "abandoned": []
+    "cuts": []
    },
    "send": [
     {
@@ -1209,7 +1209,7 @@
     ],
     "failure": null,
     "remainder": "Next thing, ship it.",
-    "abandoned": []
+    "cuts": []
    },
    "form": "I say send it",
    "stopReads": [
@@ -1263,7 +1263,7 @@
     "sends": [],
     "failure": null,
     "remainder": "Send it, over and out.",
-    "abandoned": []
+    "cuts": []
    }
   },
   {
@@ -1345,7 +1345,7 @@
     "sends": [],
     "failure": null,
     "remainder": "First. Second.",
-    "abandoned": []
+    "cuts": []
    },
    "knobs": {
     "gapMs": 500
@@ -1398,7 +1398,7 @@
     "sends": [],
     "failure": null,
     "remainder": "Send it, over and out.",
-    "abandoned": []
+    "cuts": []
    },
    "knobs": {
     "threshold": 0.95
@@ -1490,10 +1490,10 @@
     "sends": [],
     "failure": null,
     "remainder": "Ship it, over and out. Of the window.",
-    "abandoned": [],
     "logs": [
      "^handsfree: not sent msg=1 words=5 reason=late-changed$"
-    ]
+    ],
+    "cuts": []
    }
   },
   {
@@ -1567,7 +1567,7 @@
     ],
     "failure": null,
     "remainder": "",
-    "abandoned": []
+    "cuts": []
    }
   },
   {
@@ -1619,7 +1619,7 @@
     "sends": [],
     "failure": null,
     "remainder": "Almost done, over and out.",
-    "abandoned": []
+    "cuts": []
    }
   },
   {
@@ -1717,7 +1717,7 @@
     ],
     "failure": null,
     "remainder": "charlie",
-    "abandoned": []
+    "cuts": []
    },
    "send": [
     {
@@ -1799,7 +1799,7 @@
     "sends": [],
     "failure": null,
     "remainder": "Ship it, over and out.",
-    "abandoned": []
+    "cuts": []
    }
   },
   {
@@ -1877,7 +1877,7 @@
      "kept": "a long tail of words that pushes past the cap"
     },
     "remainder": "a long tail of words that pushes past the cap",
-    "abandoned": []
+    "cuts": []
    },
    "knobs": {
     "maxChars": 50
@@ -1967,7 +1967,7 @@
     "sends": [],
     "failure": null,
     "remainder": "First words. And more.",
-    "abandoned": []
+    "cuts": []
    },
    "knobs": {
     "deadlineMs": 500
@@ -2039,10 +2039,10 @@
     ],
     "failure": null,
     "remainder": "",
-    "abandoned": [],
     "logs": [
      "^handsfree: decide p=0.97 settled=true words=6 ms=2000 late=true$"
-    ]
+    ],
+    "cuts": []
    }
   },
   {
@@ -2099,7 +2099,7 @@
      "kept": "First words."
     },
     "remainder": "First words.",
-    "abandoned": [
+    "cuts": [
      1504,
      2008
     ]
@@ -2207,7 +2207,7 @@
      "kept": "First words. Then more."
     },
     "remainder": "First words. Then more.",
-    "abandoned": [
+    "cuts": [
      1504,
      2904,
      3708
@@ -2296,7 +2296,7 @@
     ],
     "failure": null,
     "remainder": "",
-    "abandoned": [
+    "cuts": [
      1804
     ]
    }
@@ -2395,7 +2395,7 @@
     ],
     "failure": null,
     "remainder": "",
-    "abandoned": []
+    "cuts": []
    }
   },
   {
@@ -2469,7 +2469,7 @@
     ],
     "failure": null,
     "remainder": "",
-    "abandoned": []
+    "cuts": []
    }
   },
   {
@@ -2543,7 +2543,7 @@
     ],
     "failure": null,
     "remainder": "",
-    "abandoned": []
+    "cuts": []
    }
   },
   {
@@ -2617,7 +2617,7 @@
     ],
     "failure": null,
     "remainder": "",
-    "abandoned": []
+    "cuts": []
    }
   },
   {
@@ -2715,10 +2715,10 @@
     ],
     "failure": null,
     "remainder": "",
-    "abandoned": [],
     "logs": [
      "^handsfree: not sent msg=1 words=5 reason=muted$"
-    ]
+    ],
+    "cuts": []
    }
   },
   {
@@ -2799,7 +2799,7 @@
     ],
     "failure": null,
     "remainder": "",
-    "abandoned": []
+    "cuts": []
    }
   },
   {
@@ -2869,7 +2869,7 @@
     ],
     "failure": null,
     "remainder": "",
-    "abandoned": []
+    "cuts": []
    }
   },
   {
@@ -2943,7 +2943,7 @@
     ],
     "failure": null,
     "remainder": "",
-    "abandoned": []
+    "cuts": []
    }
   },
   {
@@ -3032,7 +3032,7 @@
     ],
     "failure": null,
     "remainder": "",
-    "abandoned": []
+    "cuts": []
    }
   },
   {
@@ -3121,7 +3121,7 @@
     ],
     "failure": null,
     "remainder": "",
-    "abandoned": []
+    "cuts": []
    }
   },
   {
@@ -3207,7 +3207,7 @@
     ],
     "failure": null,
     "remainder": "",
-    "abandoned": []
+    "cuts": []
    }
   },
   {
@@ -3278,7 +3278,7 @@
     ],
     "failure": null,
     "remainder": "",
-    "abandoned": []
+    "cuts": []
    }
   },
   {
@@ -3364,7 +3364,7 @@
     ],
     "failure": null,
     "remainder": "",
-    "abandoned": []
+    "cuts": []
    }
   },
   {
@@ -3425,10 +3425,10 @@
     "sends": [],
     "failure": null,
     "remainder": "Send it, over and out.",
-    "abandoned": [],
     "logs": [
      "^handsfree: not sent msg=1 words=5 reason=no$"
-    ]
+    ],
+    "cuts": []
    }
   },
   {
@@ -3470,10 +3470,10 @@
     "sends": [],
     "failure": null,
     "remainder": "Still talking here.",
-    "abandoned": [],
     "logs": [
      "^handsfree: not sent msg=1 words=3 reason=ended$"
-    ]
+    ],
+    "cuts": []
    }
   },
   {
@@ -3542,7 +3542,7 @@
     ],
     "failure": null,
     "remainder": "Do it now, over and out.",
-    "abandoned": []
+    "cuts": []
    }
   },
   {
@@ -3614,7 +3614,7 @@
     "sends": [],
     "failure": null,
     "remainder": "Do it now, over and out.",
-    "abandoned": []
+    "cuts": []
    }
   }
  ]
