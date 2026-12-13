@@ -2673,6 +2673,62 @@
     "quas": [],
     "decides": 0
    }
+  },
+  {
+   "name": "speaking carries ms: a short stored reply ends the window at ms + 2 s, and later words are decided",
+   "form": {},
+   "decide": {
+    "p": 0.1
+   },
+   "speech": [
+    [
+     [
+      {
+       "type": "final",
+       "text": "my answer.",
+       "offset_ms": 0,
+       "duration_ms": 50
+      }
+     ]
+    ]
+   ],
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "text": {
+      "type": "speaking",
+      "turn": 2,
+      "ms": 1
+     }
+    },
+    {
+     "sleep": 2300
+    },
+    {
+     "audio": 6
+    },
+    {
+     "until": "check"
+    },
+    {
+     "text": {
+      "type": "end"
+     }
+    }
+   ],
+   "expect": {
+    "types": [
+     "ready",
+     "partial",
+     "check",
+     "done"
+    ],
+    "close": 1000,
+    "quas": [],
+    "decides": 1
+   }
   }
  ]
 }

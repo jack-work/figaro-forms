@@ -2841,6 +2841,159 @@
     "remainder": "",
     "abandoned": []
    }
+  },
+  {
+   "name": "speaking with the stored reply's length holds the window to that length + 2 s, past the 10 s cap",
+   "decide": [
+    {
+     "ms": 300,
+     "p": 0.97
+    }
+   ],
+   "events": [
+    {
+     "at": 1000,
+     "speaking": true,
+     "ms": 30000
+    },
+    {
+     "at": 20000,
+     "speech": {
+      "type": "final",
+      "text": "Reply echo late.",
+      "offset_ms": 19000,
+      "duration_ms": 400
+     }
+    },
+    {
+     "at": 34500,
+     "speech": {
+      "type": "final",
+      "text": "My answer, over and out.",
+      "offset_ms": 33500,
+      "duration_ms": 500
+     }
+    }
+   ],
+   "until": 38000,
+   "expect": {
+    "frames": [
+     {
+      "at": 20000,
+      "type": "dropped",
+      "msg": 1,
+      "words": 3
+     },
+     {
+      "at": 34500,
+      "type": "partial",
+      "msg": 1,
+      "text": "My answer, over and out."
+     },
+     {
+      "at": 34820,
+      "type": "check",
+      "msg": 1,
+      "p": 0.97,
+      "ms": 300
+     },
+     {
+      "at": 34820,
+      "type": "sending",
+      "msg": 1
+     },
+     {
+      "at": 34820,
+      "type": "sent",
+      "msg": 1,
+      "text": "My answer, over and out."
+     }
+    ],
+    "decides": [
+     {
+      "at": 34520,
+      "context": "My answer, over and out."
+     }
+    ],
+    "sends": [
+     {
+      "at": 34820,
+      "text": "My answer, over and out."
+     }
+    ],
+    "failure": null,
+    "remainder": "",
+    "abandoned": []
+   }
+  },
+  {
+   "name": "a stored reply's length is capped at 10 minutes",
+   "decide": [
+    {
+     "ms": 300,
+     "p": 0.97
+    }
+   ],
+   "events": [
+    {
+     "at": 1000,
+     "speaking": true,
+     "ms": 3600000
+    },
+    {
+     "at": 603500,
+     "speech": {
+      "type": "final",
+      "text": "My answer, over and out.",
+      "offset_ms": 603100,
+      "duration_ms": 300
+     }
+    }
+   ],
+   "until": 606000,
+   "expect": {
+    "frames": [
+     {
+      "at": 603500,
+      "type": "partial",
+      "msg": 1,
+      "text": "My answer, over and out."
+     },
+     {
+      "at": 604220,
+      "type": "check",
+      "msg": 1,
+      "p": 0.97,
+      "ms": 300
+     },
+     {
+      "at": 604220,
+      "type": "sending",
+      "msg": 1
+     },
+     {
+      "at": 604220,
+      "type": "sent",
+      "msg": 1,
+      "text": "My answer, over and out."
+     }
+    ],
+    "decides": [
+     {
+      "at": 603920,
+      "context": "My answer, over and out."
+     }
+    ],
+    "sends": [
+     {
+      "at": 604220,
+      "text": "My answer, over and out."
+     }
+    ],
+    "failure": null,
+    "remainder": "",
+    "abandoned": []
+   }
   }
  ]
 }

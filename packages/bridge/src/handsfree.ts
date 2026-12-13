@@ -67,6 +67,7 @@ const maxCalls = 1;
 const maxRuleChars = 300;
 const playBytesPerMs = 48;
 const windowTailMs = 2000;
+const maxStoredReplyMs = 10 * 60_000;
 
 export const defaultStop = "the speaker ends with the words over and out";
 
@@ -331,10 +332,11 @@ export class DecideLoop {
     if (!on) this.poke();
   }
 
-  speaking(): void {
+  speaking(ms?: number): void {
     if (this.window) return;
     this.openWindow();
-    this.closeAt(this.clock.now() + this.knobs.silentWindowMs);
+    const known = ms !== undefined && Number.isFinite(ms) && ms > 0 ? Math.min(ms, maxStoredReplyMs) + windowTailMs : undefined;
+    this.closeAt(this.clock.now() + (known ?? this.knobs.silentWindowMs));
   }
 
   sayEnded(why: "end" | "cancel" | "error" | "left"): void {

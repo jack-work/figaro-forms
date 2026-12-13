@@ -329,7 +329,8 @@ export function attendHandsfree(o: HandsfreeOptions, ws: WebSocket, req: Incomin
       return;
     }
     if (type === "speaking") {
-      loop?.speaking();
+      const ms = (parsed as { ms?: unknown }).ms;
+      loop?.speaking(typeof ms === "number" ? ms : undefined);
       return;
     }
     if (type === "quiet") {

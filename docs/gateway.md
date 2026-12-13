@@ -225,7 +225,10 @@ first.
 
 Speaking window and mute. `{"type":"speaking","turn":T}` and `{"type":"quiet"}` bracket a
 reply the client plays (it sends zeros in place of the microphone meanwhile). A say read
-aloud on the same aria and session opens the window from the gateway's side too, and if
+aloud on the same aria and session opens the window from the gateway's side too. A
+`speaking` with `ms` (a stored reply's length) holds the window to `ms` + 2 s, capped at
+10 minutes; a `speaking` with neither audio nor `ms` ends after 10 s, and a say that ends
+with cancel, error or a lost listener ends it 2 s later. If
 `quiet` never comes the window ends at the running playhead's end + 2 s. While it is open
 no decide runs, and every phrase that starts inside it is dropped: a dropped final with
 words is reported as `{type:"dropped", msg, words}` (a count, never the words).

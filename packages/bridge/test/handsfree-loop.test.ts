@@ -15,7 +15,7 @@ type Event = { at: number } & (
   | { end: true }
   | { rotate: number }
   | { promote: number }
-  | { speaking: true }
+  | { speaking: true; ms?: number }
   | { quiet: true }
   | { say: number }
   | { sayEnded: "end" | "cancel" | "error" | "left" }
@@ -154,7 +154,7 @@ async function run(row: Row, d: Defaults) {
       loop.retire(ev.rotate - 1, clock.t);
       loop.stream(ev.rotate, clock.t);
     } else if ("promote" in ev) loop.promote(ev.promote);
-    else if ("speaking" in ev) loop.speaking();
+    else if ("speaking" in ev) loop.speaking(ev.ms);
     else if ("quiet" in ev) loop.quiet();
     else if ("say" in ev) loop.sayChunk(ev.say);
     else if ("sayEnded" in ev) loop.sayEnded(ev.sayEnded);
