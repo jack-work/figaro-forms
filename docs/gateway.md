@@ -193,7 +193,7 @@ never judged. The gateway calls `figaro.decide` with that text as `context` (its
 (passed as quoted data, at most 300 characters), and `outfit` set to
 `--handsfree-outfit`. Never more than one decide call in flight; the next starts
 `--handsfree-gap-ms` after the last answer, and only on settled words that changed. A
-call is passed `deadline_ms` = `--handsfree-decide-deadline-ms` (500): the daemon cuts a call
+call is passed `deadline_ms` = `--handsfree-decide-deadline-ms` (700): the daemon cuts a call
 not answered by then, and the same settled text is asked again at once (5 cuts in a row
 end the session with `decide`; needs figaro 0.103.7 or later). An answer at or over
 `--handsfree-threshold` (0.95) sends exactly the judged phrases with `figaro.qua` as the user;

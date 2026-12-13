@@ -2962,7 +2962,7 @@
    }
   },
   {
-   "name": "with no deadline configured, decide carries the code default deadline_ms (one constant: 500 until the owner picks)",
+   "name": "with no deadline configured, decide carries the code default deadline_ms (700, the owner's choice 12-13)",
    "form": {},
    "decide": {
     "p": 0.5
@@ -3010,7 +3010,7 @@
     "close": 1000,
     "quas": [],
     "decides": 1,
-    "deadlineMs": 500
+    "deadlineMs": 700
    }
   }
  ]

@@ -60,7 +60,7 @@ Usage: figaro-gateway --upstream-url URL --speech-socket PATH --admin USER --sto
   --handsfree-threshold P  send once the decide model gives "complete" at least P (default 0.95)
   --handsfree-gap-ms N  pause between one decide answer and the next call (default 100)
   --handsfree-decide-deadline-ms N  passed to figaro.decide as deadline_ms: the daemon cuts a call
-                        not answered in N ms and the words are asked again at once (default 500;
+                        not answered in N ms and the words are asked again at once (default 700;
                         0 waits for every answer); one call at a time; 5 cuts in a row end the session
   --handsfree-stop TEXT the stop rule for a figaro whose form has no system.handsfree.stop
                         (default: the speaker ends with the words over and out)

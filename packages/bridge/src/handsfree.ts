@@ -57,7 +57,7 @@ export const defaultKnobs: LoopKnobs = {
   gapMs: 100,
   failLimit: 5,
   maxChars: 40_000,
-  deadlineMs: 500,
+  deadlineMs: 700,
   settleMs: 500,
   forcedMs: 1500,
   contextChars: 0,
