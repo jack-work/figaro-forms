@@ -568,10 +568,9 @@ export class DecideLoop {
         this.o.fail("decide", `the decide model did not answer within ${this.knobs.deadlineMs} ms ${this.missed} times in a row`);
         return;
       }
-      this.answeredAt = Number.NEGATIVE_INFINITY;
+      if (this.failures === 0) this.answeredAt = Number.NEGATIVE_INFINITY;
       return this.poke();
     }
-    this.missed = 0;
     if (this.frozen) return;
     this.failures++;
     this.o.log?.(`handsfree: decide failed (${this.failures} in a row): ${e instanceof Error ? e.message : String(e)}`);
