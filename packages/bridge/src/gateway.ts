@@ -540,6 +540,7 @@ export async function startGateway(o: GatewayOptions): Promise<Gateway> {
       new Promise<void>((ok) => {
         clearInterval(beat);
         hub.close();
+        dailyCounters?.flush();
         handsfreeAs?.close();
         handsfreeOwn?.close();
         for (const c of wss.clients) c.terminate();

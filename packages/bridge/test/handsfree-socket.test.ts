@@ -36,6 +36,7 @@ interface Row {
   readonly form: { stop?: string; log?: "unreadable" | { stop?: Record<string, unknown>; system?: Record<string, unknown> } } | "refused";
   readonly decide: { p: number } | { error: string };
   readonly qua?: "refused";
+  readonly quaRefusal?: string;
   readonly speech: Record<string, unknown>[][][];
   readonly speechFailAfter?: number;
   readonly speechReady?: boolean;
@@ -56,6 +57,7 @@ interface Row {
     readonly logs?: string[];
     readonly opens?: number;
     readonly noLog?: string[];
+    readonly clientFrames?: number[];
     readonly decideKeys?: string[];
     readonly deadlineMs?: number;
     readonly quas: string[];
@@ -134,7 +136,7 @@ async function run(row: Row) {
     asUser.answers.set('figaro.form.log ["system.handsfree.stop"]', { records: [logOf?.stop ?? { version: 2, by: { principal: "user:1000" }, patch: {} }] } as never);
     asUser.answers.set('figaro.form.log ["system"]', { records: [logOf?.system ?? logOf?.stop ?? { version: 2, by: { principal: "user:1000" }, patch: {} }] } as never);
   }
-  if (row.qua === "refused") asUser.refuseQua.set(g.aria, { code: -32020, message: "refused" });
+  if (row.qua === "refused") asUser.refuseQua.set(g.aria, { code: -32020, message: row.quaRefusal ?? "refused" });
   if ("p" in row.decide) own.answers.set("figaro.decide", { kind: "yes_no", rows: [{ option: "yes", probability: row.decide.p }, { option: "no", probability: 1 - row.decide.p }] });
   const state = { down: false, live: undefined as SocketEvents | undefined };
   const logs: string[] = [];
@@ -209,6 +211,7 @@ describe("WS /stt/handsfree (fixtures/handsfree-socket.json)", () => {
     for (const pattern of row.expect.logs ?? []) expect(got.logs.some((line) => new RegExp(pattern).test(line))).toBe(true);
     expect(got.logs.filter((line) => line.startsWith("handsfree: open "))).toHaveLength(row.expect.opens ?? 1);
     for (const line of got.logs) expect(line).not.toContain(g.aria);
+    if (row.expect.clientFrames) expect(got.speech.streams.map((st) => st.audio.filter((b) => b.some((x) => x !== 0)).length)).toEqual(row.expect.clientFrames);
     for (const pattern of row.expect.noLog ?? []) expect(got.logs.filter((line) => new RegExp(pattern).test(line))).toEqual([]);
     expect(got.quaCalls.map((x) => ({ figaro_id: x.params.figaro_id, text: x.params.text }))).toEqual(row.expect.quas.map((text) => ({ figaro_id: g.aria, text })));
     if (row.expect.decides !== null) expect(got.decideCalls).toHaveLength(row.expect.decides);

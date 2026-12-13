@@ -2994,6 +2994,90 @@
     "remainder": "",
     "abandoned": []
    }
+  },
+  {
+   "name": "speaking with ms keeps the window for the 2 s tail after the reply's length: a phrase inside the tail is dropped, one after it is kept",
+   "decide": [
+    {
+     "ms": 300,
+     "p": 0.97
+    }
+   ],
+   "events": [
+    {
+     "at": 1000,
+     "speaking": true,
+     "ms": 5000
+    },
+    {
+     "at": 7700,
+     "speech": {
+      "type": "final",
+      "text": "Echo tail.",
+      "offset_ms": 7500,
+      "duration_ms": 200
+     }
+    },
+    {
+     "at": 9000,
+     "speech": {
+      "type": "final",
+      "text": "My answer, over and out.",
+      "offset_ms": 8100,
+      "duration_ms": 500
+     }
+    }
+   ],
+   "until": 11000,
+   "expect": {
+    "frames": [
+     {
+      "at": 7700,
+      "type": "dropped",
+      "msg": 1,
+      "words": 2
+     },
+     {
+      "at": 9000,
+      "type": "partial",
+      "msg": 1,
+      "text": "My answer, over and out."
+     },
+     {
+      "at": 9420,
+      "type": "check",
+      "msg": 1,
+      "p": 0.97,
+      "ms": 300
+     },
+     {
+      "at": 9420,
+      "type": "sending",
+      "msg": 1
+     },
+     {
+      "at": 9420,
+      "type": "sent",
+      "msg": 1,
+      "text": "My answer, over and out."
+     }
+    ],
+    "decides": [
+     {
+      "at": 9120,
+      "context": "My answer, over and out."
+     }
+    ],
+    "sends": [
+     {
+      "at": 9420,
+      "text": "My answer, over and out."
+     }
+    ],
+    "failure": null,
+    "remainder": "",
+    "abandoned": []
+   }
   }
  ]
 }
