@@ -255,7 +255,9 @@ Server to client, text (JSON):
   `msg`.
 - `{type:"check", msg, p, ms, words, late}`: one decide answer (the probability of
   complete, the call's round trip, the settled words judged, and whether it came after
-  the deadline). A client may ignore it.
+  the deadline). `ms` and `late` are measured at the gateway, the decide connection's first
+  dial and the transit back included, so `late` can read true for an answer a cutting
+  daemon gave just under the deadline. A client may ignore it.
 - `{type:"unsent", msg, words, reason}`: words of message `msg` were not sent: a yes held
   back by the speaking window or mute (`muted`), a yes on words that changed while it was
   asked (`late-changed`), a yes whose hand-off failed without reaching the aria
