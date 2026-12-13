@@ -1,4 +1,4 @@
-import type { Anchor, AppliedFrame, AriaClient, AriaStream, Message, Node, TurnEnd } from "figaro-forms/aria";
+import type { Anchor, AppliedFrame, AriaClient, AriaStream, InquirySegment, Message, Node, TurnEnd } from "figaro-forms/aria";
 import { pcmFormat, type SpeechDial, type SpeechSession } from "./speech.js";
 import { takeSentences } from "./sentences.js";
 import { redact } from "./proxy.js";
@@ -8,6 +8,7 @@ import { noTracer, type Span, type SpanContext, type Tracer } from "./trace.js";
 import type { Metrics } from "./metrics.js";
 import { Say as LiveSay, defaultSayLimits, type Budget, type SayLimits, type SayStop } from "./say.js";
 import type { SayRegistry } from "./say-window.js";
+import { inputSelector, inputKey, sayFields, speechKey, type InputSelector } from "./audio-selector.js";
 
 export interface AudioListener {
   readonly session?: string;
@@ -73,9 +74,12 @@ interface Pending {
   readonly turn: number;
   readonly events: ((s: LiveSay) => void)[];
   stopped: SayStop | undefined;
+  readonly input?: InputSelector;
 }
 
 interface Replayed {
+  readonly inquiry?: string;
+  readonly segments?: readonly InquirySegment[];
   readonly sealed: boolean;
   readonly nodes: Map<number, Node>;
 }
@@ -145,6 +149,14 @@ class Follower {
     else if (tell && (a.written.length > 0 || a.buf !== "")) this.tell(a, { type: "audio.cancel", turn: a.turn, key: a.key, why });
   }
 
+  cancelSelected(listener: AudioListener, turn: unknown, selection: Record<string, unknown>): void {
+    const input = inputSelector(selection);
+    if (!sayFields(selection) || (selection.source !== undefined && !input) || !Number.isSafeInteger(turn)) return;
+    const p = this.pending.get(listener);
+    const active = this.lives.get(listener);
+    if ((p && p.turn === turn && p.input?.part === input?.part) || active?.matches(turn, input)) this.cancelSay(listener, "client");
+  }
+
   forget(listener: AudioListener): void {
     this.listeners.delete(listener);
     this.capped.delete(listener);
@@ -159,25 +171,27 @@ class Follower {
     this.lives.get(listener)?.cancel(why, tell);
   }
 
-  async say(client: AriaClient, listener: AudioListener, turn: unknown): Promise<void> {
+  async say(client: AriaClient, listener: AudioListener, turn: unknown, selection: Record<string, unknown> = {}): Promise<void> {
+    const input = inputSelector(selection);
     const refuse = (code: string, text: string, why?: string): void => {
-      this.log(`say refused aria=${shortAria(this.aria)} turn=${String(turn)} code=${code}${why ? " " + redact(why) : ""}`, [listener]);
-      listener.json({ type: "error", turn, code, text });
+      this.log(`say refused aria=${shortAria(this.aria)} turn=${typeof turn === "number" && Number.isSafeInteger(turn) ? turn : "invalid"} code=${code}${why ? " " + redact(why) : ""}`, [listener]);
+      listener.json({ type: "error", turn, ...input, code, text });
     };
     if (typeof turn !== "number" || !Number.isSafeInteger(turn) || turn < 1) return refuse("bad-turn", "turn must be a positive integer");
+    if (!sayFields({ type: "say", turn, ...selection }) || (selection.source !== undefined && !input)) return refuse("bad-selector", "say identifies a reply turn or an input part; it does not accept text");
     if (this.lives.has(listener) || this.pending.has(listener)) return refuse("busy", "a say is already running on this socket");
-    return this.sayTurn(client, listener, turn, refuse);
+    return this.sayTurn(client, listener, turn, refuse, input);
   }
 
-  private async sayTurn(client: AriaClient, listener: AudioListener, turn: number, refuse: (code: string, text: string, why?: string) => void): Promise<void> {
-    const p: Pending = { turn, events: [], stopped: undefined };
+  private async sayTurn(client: AriaClient, listener: AudioListener, turn: number, refuse: (code: string, text: string, why?: string) => void, input?: InputSelector): Promise<void> {
+    const p: Pending = { turn, events: [], stopped: undefined, ...input && { input } };
     this.pending.set(listener, p);
     const drop = (): void => {
       if (this.pending.get(listener) === p) this.pending.delete(listener);
     };
     let replayed: Replayed | undefined;
     try {
-      replayed = await this.replay(client, turn);
+      replayed = await this.replay(client, turn, input !== undefined);
     } catch (e) {
       drop();
       if (!p.stopped) refuse("upstream", "could not read the turn", e instanceof Error ? e.message : String(e));
@@ -188,23 +202,28 @@ class Follower {
       drop();
       return refuse("bad-turn", `no turn ${turn}`);
     }
-    if (!replayed.sealed && !listener.sayOnly) {
+    const inputText = input ? (replayed.segments?.length ? replayed.segments[input.part]?.text : input.part === 0 ? replayed.inquiry : undefined) : undefined;
+    if (input && (typeof inputText !== "string" || inputText.trim() === "")) {
+      drop();
+      return refuse("bad-selector", "the selected input part is missing or empty");
+    }
+    if (!input && !replayed.sealed && !listener.sayOnly) {
       drop();
       return refuse("open", `turn ${turn} is still running`);
     }
     const ids = [...replayed.nodes.keys()].sort((x, y) => x - y);
-    const key = replayed.sealed ? audioKey(this.hub.options.store, this.aria, turn) : undefined;
-    if (replayed.sealed) {
-      if (!ids.some((id) => spoken(replayed.nodes.get(id) as Node))) {
+    const key = input ? inputKey(this.hub.options.store, this.aria, turn, input) : replayed.sealed ? audioKey(this.hub.options.store, this.aria, turn) : undefined;
+    if (input || replayed.sealed) {
+      if (!input && !ids.some((id) => spoken(replayed.nodes.get(id) as Node))) {
         drop();
         return refuse("silent", `turn ${turn} has no output prose`);
       }
-      const have = await (this.hub.options.stored?.(key as string, sessionField(this.sessions([listener]))) ?? Promise.resolve(false)).catch(() => false);
+      const have = await (this.hub.options.stored?.(speechKey(key as string) as string, sessionField(this.sessions([listener]))) ?? Promise.resolve(false)).catch(() => false);
       if (p.stopped) return;
       if (have) {
         drop();
         this.log(`say stored aria=${shortAria(this.aria)} turn=${turn}`, [listener]);
-        listener.json({ type: "audio.stored", turn, key });
+        listener.json({ type: "audio.stored", turn, ...input, key });
         return;
       }
     }
@@ -214,7 +233,8 @@ class Follower {
       aria: this.aria,
       turn,
       key,
-      live: !replayed.sealed,
+      live: !input && !replayed.sealed,
+      ...(input ? { input, speechKey: speechKey(key as string) as string } : {}),
       listener,
       speech: o.speech,
       voice: (o.voiceOf?.(this.aria) ?? Promise.resolve(undefined)).catch(() => undefined),
@@ -230,6 +250,11 @@ class Follower {
     });
     this.lives.set(listener, say);
     this.log(`say seen aria=${shortAria(this.aria)} turn=${turn}${replayed.sealed ? "" : " live"}`, [listener]);
+    if (input) {
+      say.prose(0, inputText as string);
+      say.finish();
+      return;
+    }
     for (const id of ids) {
       const n = replayed.nodes.get(id) as Node;
       if (spoken(n)) say.prose(id, n.markdown ?? "");
@@ -239,9 +264,11 @@ class Follower {
     if (replayed.sealed) say.finish();
   }
 
-  private async replay(client: AriaClient, turn: number): Promise<Replayed | undefined> {
+  private async replay(client: AriaClient, turn: number, headOnly = false): Promise<Replayed | undefined> {
     const nodes = new Map<number, Node>();
     let found = false;
+    let inquiry: string | undefined;
+    let segments: readonly InquirySegment[] | undefined;
     let sealed = true;
     let at: Anchor = { turn, node: 0 };
     for (;;) {
@@ -249,13 +276,17 @@ class Follower {
       for (const part of page.parts) {
         if (part.turn !== turn) continue;
         found = true;
+        if (part.from === 0) {
+          inquiry ??= part.inquiry;
+          segments ??= part.inquiry_segments;
+        }
         sealed = sealed && part.sealed;
-        (part.nodes ?? []).forEach((n, i) => nodes.set(part.from + i, n));
+        if (!headOnly) (part.nodes ?? []).forEach((n, i) => nodes.set(part.from + i, n));
       }
-      if (!page.next || page.next.turn !== turn) break;
+      if (headOnly || !page.next || page.next.turn !== turn) break;
       at = page.next;
     }
-    return found ? { sealed, nodes } : undefined;
+    return found ? { sealed, nodes, ...(inquiry !== undefined ? { inquiry } : {}), ...(segments ? { segments } : {}) } : undefined;
   }
 
   private tell(a: Active, frame: Record<string, unknown>): void {
@@ -295,8 +326,8 @@ class Follower {
   }
 
   private toSays(turn: number, fn: (s: LiveSay) => void): void {
-    for (const s of [...this.lives.values()]) if (s.turn === turn) fn(s);
-    for (const p of this.pending.values()) if (p.turn === turn) p.events.push(fn);
+    for (const s of [...this.lives.values()]) if (s.live && s.turn === turn) fn(s);
+    for (const p of this.pending.values()) if (!p.input && p.turn === turn) p.events.push(fn);
   }
 
   private onFrame(frame: AppliedFrame): void {
@@ -315,8 +346,8 @@ class Follower {
   }
 
   private toEarlierSays(turn: number, fn: (s: LiveSay) => void): void {
-    for (const s of [...this.lives.values()]) if (s.turn < turn) fn(s);
-    for (const p of this.pending.values()) if (p.turn < turn) p.events.push(fn);
+    for (const s of [...this.lives.values()]) if (s.live && s.turn < turn) fn(s);
+    for (const p of this.pending.values()) if (!p.input && p.turn < turn) p.events.push(fn);
   }
 
   private onTurnEnd(e: TurnEnd): void {
@@ -646,10 +677,14 @@ export class AudioHub {
     if (listener) f?.cancelSay(listener, why);
   }
 
-  async say(aria: string, listener: AudioListener, turn: unknown): Promise<void> {
+  cancelSelected(aria: string, listener: AudioListener, turn: unknown, selection: Record<string, unknown>): void {
+    this.followers.get(aria)?.cancelSelected(listener, turn, selection);
+  }
+
+  async say(aria: string, listener: AudioListener, turn: unknown, selection: Record<string, unknown> = {}): Promise<void> {
     const f = this.followers.get(aria);
     if (!f || !this.client) return;
-    await f.say(this.client, listener, turn);
+    await f.say(this.client, listener, turn, selection);
   }
 
   close(): void {

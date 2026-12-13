@@ -399,6 +399,37 @@ newline, or 160 characters), not when a node closes. Thinking, tools, steering
 daemon's `turn.done`: `interrupted` cancels the audio (`why: "interrupt"`), any
 other end finishes it. Markdown stripping is the speech service's.
 
+## Reading a tapped input message
+
+On the same authenticated `/audio/<aria>?follow=say` socket, send
+`{type:"say",turn:T,source:"input",from:0,part:P}`. There is no text field.
+`part` is the original `inquiry_segments` ordinal; when that list is absent or
+empty, `inquiry` is part 0. The gateway reads the turn head under the attended
+aria's existing authorization, validates the selector, and speaks only that
+input text, never the reply. Input is finite even if the reply is still running.
+The native inquiry anchor is `from:0`; other values are refused, not interpreted
+as output nodes. Missing/empty parts, unknown sources, extra fields (including
+text), invalid ordinals and orphan selector fields produce `bad-selector`.
+
+Every input start/chunk/end/stored/cancel/error frame carries
+`{turn:T,source:"input",from:0,part:P}`. Format, PCM chunk framing, voice,
+filtering and all character budgets are unchanged. Input node is 0, not an
+output highlight. Reply requests and frame identities remain unchanged.
+
+Input cache keys are `<store>/<aria>:<turn>/input-0-<part>/out`, distinct from
+reply `/out` and STT `/in`. They are replayable through the existing
+`/audio/key/<key>` route. The gateway translates them to domain-separated SHA256
+speech aliases in the speech service's existing grammar; no speech upgrade is
+needed. Validation/read happens before stored lookup. A repeated input request
+can return `audio.stored` but never a reply or sibling part's cache.
+
+Feed and player identity must include aria, turn, source, from and part (source
+is output by default). On a dedicated socket `{type:"cancel"}` still works. On
+a shared socket send `{type:"cancel",turn:T,source:"input",from:0,part:P}` to
+cancel only that pending/running job. A stale cancellation cannot stop a later
+part or reply. Closing the socket cancels its own job. Reply cancellation can
+also specify its turn alone.
+
 ## Log
 
 Each `/audio` connection writes to stderr (the journal), never a token or query

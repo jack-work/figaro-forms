@@ -1,3 +1,4 @@
+import type { InputSelector } from "./audio-selector.js";
 import { pcmFormat, type SpeechDial, type SpeechSession } from "./speech.js";
 import { takeSentences } from "./sentences.js";
 import type { SayEnd, SayWatcher } from "./say-window.js";
@@ -27,6 +28,8 @@ export interface SayOptions {
   readonly aria: string;
   readonly turn: number;
   readonly key: string | undefined;
+  readonly input?: InputSelector;
+  readonly speechKey?: string;
   readonly live: boolean;
   readonly listener: SayListener;
   readonly speech: SpeechDial;
@@ -89,6 +92,10 @@ export class Say {
     return this.o.turn;
   }
 
+  matches(turn: unknown, input?: InputSelector): boolean {
+    return this.o.turn === turn && this.o.input?.source === input?.source && this.o.input?.part === input?.part;
+  }
+
   get live(): boolean {
     return this.o.live;
   }
@@ -130,6 +137,7 @@ export class Say {
     if (this.dead || this.ended) return;
     this.feed(this.buf);
     this.buf = "";
+    if (this.dead) return;
     this.ended = true;
     this.clearIdle();
     if (this.run || this.opening) this.endRun();
@@ -144,7 +152,7 @@ export class Say {
     this.run?.cancel();
     this.run = undefined;
     this.o.log(`say cancelled aria=${shortAria(this.o.aria)} turn=${this.o.turn} why=${why} runs=${this.runs} bytes=${this.offset}`);
-    if (tell && (this.started || this.fed > 0)) this.o.listener.json({ type: "audio.cancel", turn: this.o.turn, ...(this.o.key ? { key: this.o.key } : {}), why });
+    if (tell && (this.started || this.fed > 0)) this.o.listener.json({ type: "audio.cancel", turn: this.o.turn, ...this.o.input, ...(this.o.key ? { key: this.o.key } : {}), why });
     this.notifyEnd(why === "left" || why === "reaped" ? "left" : "cancel");
     this.o.settled();
   }
@@ -253,7 +261,7 @@ export class Say {
   private dial(voice: string | undefined): SpeechSession {
     const single = this.o.key !== undefined && this.runs === 1;
     return this.o.speech(
-      { ...(single ? { key: this.o.key } : {}), ...(voice ? { voice } : {}), sessions: this.o.sessions, ...(this.o.traceparent ? { traceparent: this.o.traceparent } : {}) },
+      { ...(single ? { key: this.o.speechKey ?? this.o.key } : {}), ...(voice ? { voice } : {}), sessions: this.o.sessions, ...(this.o.traceparent ? { traceparent: this.o.traceparent } : {}) },
       {
         audio: (pcm) => {
           if (this.dead) return;
@@ -295,10 +303,10 @@ export class Say {
     const l = this.o.listener;
     if (!this.started) {
       this.started = true;
-      l.json({ type: "audio.start", turn: this.o.turn, ...(this.o.key ? { key: this.o.key } : {}), say: true, ...(this.o.live ? { live: true } : {}), ...pcmFormat, node: this.node, chars: this.fed, cursor: this.o.cursor() });
+      l.json({ type: "audio.start", turn: this.o.turn, ...this.o.input, ...(this.o.key ? { key: this.o.key } : {}), say: true, ...(this.o.live ? { live: true } : {}), ...pcmFormat, node: this.node, chars: this.fed, cursor: this.o.cursor() });
       for (const w of this.o.watchers()) w.started(this.o.turn);
     }
-    l.json({ type: "audio.chunk", turn: this.o.turn, node: this.node, chars: this.fed, cursor: this.o.cursor(), bytes: out.length, offset: this.offset });
+    l.json({ type: "audio.chunk", turn: this.o.turn, ...this.o.input, node: this.node, chars: this.fed, cursor: this.o.cursor(), bytes: out.length, offset: this.offset });
     l.binary(out);
     const at = Date.now();
     for (const w of this.o.watchers()) w.chunk(this.o.turn, out.length, at);
@@ -309,11 +317,11 @@ export class Say {
     this.dead = true;
     this.clearIdle();
     if (this.fed === 0) {
-      this.o.listener.json({ type: "error", turn: this.o.turn, code: "silent", text: `turn ${this.o.turn} has no output prose` });
+      this.o.listener.json({ type: "error", turn: this.o.turn, ...this.o.input, code: "silent", text: `turn ${this.o.turn} has no output prose` });
     } else {
       this.o.log(`say done aria=${shortAria(this.o.aria)} turn=${this.o.turn} runs=${this.runs} chars=${this.fed} bytes=${this.offset}${this.cut ? " cut" : ""}`);
       const id = this.o.key !== undefined && this.runs === 1 && this.audioId !== undefined ? { audio_id: this.audioId } : {};
-      this.o.listener.json({ type: "audio.end", turn: this.o.turn, ...(this.o.key ? { key: this.o.key } : {}), ...(this.cut ? { cut: true } : {}), ...id });
+      this.o.listener.json({ type: "audio.end", turn: this.o.turn, ...this.o.input, ...(this.o.key ? { key: this.o.key } : {}), ...(this.cut ? { cut: true } : {}), ...id });
     }
     this.notifyEnd("end");
     this.o.settled();
@@ -326,7 +334,7 @@ export class Say {
     this.run?.cancel();
     this.run = undefined;
     this.o.log(`say failed aria=${shortAria(this.o.aria)} turn=${this.o.turn} code=${code} runs=${this.runs} bytes=${this.offset}`);
-    this.o.listener.json({ type: "error", turn: this.o.turn, code, text });
+    this.o.listener.json({ type: "error", turn: this.o.turn, ...this.o.input, code, text });
     this.notifyEnd("error");
     this.o.settled();
   }

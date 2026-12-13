@@ -6,6 +6,7 @@ import { AriaClient, ariaRefusal, AriaUnavailable } from "figaro-forms/aria";
 import { AudioHub, ariaIdPattern, type AudioListener } from "./audio.js";
 import { proxyUpstream, redact } from "./proxy.js";
 import { shortAria } from "./ids.js";
+import { speechKey } from "./audio-selector.js";
 import { noSession, sessionHeader, sessionOf } from "./session.js";
 import { edgeRefusal, type EdgeGate } from "./edge.js";
 import type { SpeechDial } from "./speech.js";
@@ -78,7 +79,6 @@ export interface Gateway {
 }
 
 const decideCutPrefix = "decide: deadline";
-const keyPattern = /^[a-z0-9-]{1,63}\/[0-9a-f]{32}:\d{1,20}\/(in|out)$/;
 const bufferCeiling = 8 << 20;
 
 function pathOf(req: IncomingMessage): string | undefined {
@@ -265,7 +265,7 @@ export async function startGateway(o: GatewayOptions): Promise<Gateway> {
     const sp = tracer.recording ? tracer.start(`http ${req.method ?? "-"} ${routeOf(path)}`, asked, { "http.request.method": req.method ?? "-", "figchat.session": session }) : undefined;
     if (sp) req.headers.traceparent = sp.traceparent;
     res.once("finish", () => {
-      log(`http ${req.method ?? "-"} ${redact(path)} ${res.statusCode} ${Date.now() - started} ms session=${session}`);
+      log(`http ${req.method ?? "-"} ${path.startsWith("/audio/key/") ? "/audio/key" : redact(path)} ${res.statusCode} ${Date.now() - started} ms session=${session}`);
       sp?.set("http.response.status_code", res.statusCode);
       if (res.statusCode >= 500) sp?.fail(`status ${res.statusCode}`);
       sp?.end();
@@ -499,10 +499,13 @@ export async function startGateway(o: GatewayOptions): Promise<Gateway> {
         return;
       }
       try {
-        const f = JSON.parse(data.toString()) as { type?: unknown; turn?: unknown };
-        if (f.type === "cancel") hub.cancel(aria, "client", listener);
+        const f = JSON.parse(data.toString()) as Record<string, unknown>;
+        if (f.type === "cancel") {
+          if (f.source !== undefined || f.turn !== undefined) hub.cancelSelected(aria, listener, f.turn, f);
+          else hub.cancel(aria, "client", listener);
+        }
         else if (f.type === "say") void joined.then(async (ok) => {
-          if (ok && !closed) await hub.say(aria, listener, f.turn);
+          if (ok && !closed) await hub.say(aria, listener, f.turn, Object.fromEntries(Object.entries(f).filter(([k]) => k !== "type" && k !== "turn")));
         });
       } catch {
         ws.close(1007, "not JSON");
@@ -597,7 +600,8 @@ function replay(socket: string | undefined, store: string, key: string, req: Inc
     res.writeHead(405, { Allow: "GET, HEAD" }).end();
     return;
   }
-  if (!socket || !keyPattern.test(key)) {
+  const storedKey = speechKey(key);
+  if (!socket || storedKey === undefined) {
     res.writeHead(socket ? 400 : 404).end();
     return;
   }
@@ -609,7 +613,7 @@ function replay(socket: string | undefined, store: string, key: string, req: Inc
   if (typeof req.headers.range === "string") headers.range = req.headers.range;
   if (session !== noSession) headers[sessionHeader] = session;
   if (typeof req.headers.traceparent === "string" && parseTraceparent(req.headers.traceparent)) headers.traceparent = req.headers.traceparent;
-  const up = request({ socketPath: socket, path: `/audio/key/${key}`, method: req.method, headers }, (r) => {
+  const up = request({ socketPath: socket, path: `/audio/key/${storedKey}`, method: req.method, headers }, (r) => {
     const keep = ["content-type", "content-length", "content-range", "accept-ranges", "cache-control"];
     const out: Record<string, string> = { "x-content-type-options": "nosniff", "cache-control": "no-store" };
     for (const k of keep) if (typeof r.headers[k] === "string") out[k] = r.headers[k] as string;
