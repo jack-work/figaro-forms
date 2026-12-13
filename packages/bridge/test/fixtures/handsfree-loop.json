@@ -3475,6 +3475,147 @@
      "^handsfree: not sent msg=1 words=3 reason=ended$"
     ]
    }
+  },
+  {
+   "name": "a session that ends while a hand-off is still in flight logs no unsent: the words may yet be sent",
+   "decide": [
+    {
+     "ms": 300,
+     "p": 0.97
+    }
+   ],
+   "send": [
+    {
+     "ms": 5000
+    }
+   ],
+   "events": [
+    {
+     "at": 600,
+     "speech": {
+      "type": "final",
+      "text": "Do it now, over and out.",
+      "offset_ms": 0,
+      "duration_ms": 500
+     }
+    },
+    {
+     "at": 1500,
+     "end": true
+    }
+   ],
+   "until": 2500,
+   "expect": {
+    "frames": [
+     {
+      "at": 600,
+      "type": "partial",
+      "msg": 1,
+      "text": "Do it now, over and out."
+     },
+     {
+      "at": 1300,
+      "type": "check",
+      "msg": 1,
+      "p": 0.97,
+      "ms": 300,
+      "words": 6,
+      "late": false
+     },
+     {
+      "at": 1300,
+      "type": "sending",
+      "msg": 1
+     }
+    ],
+    "decides": [
+     {
+      "at": 1000,
+      "context": "Do it now, over and out."
+     }
+    ],
+    "sends": [
+     {
+      "at": 1300,
+      "text": "Do it now, over and out."
+     }
+    ],
+    "failure": null,
+    "remainder": "Do it now, over and out.",
+    "abandoned": []
+   }
+  },
+  {
+   "name": "a session that ends after a yes held back by the speaking window logs the words as not sent, reason muted",
+   "decide": [
+    {
+     "ms": 300,
+     "p": 0.97
+    }
+   ],
+   "events": [
+    {
+     "at": 600,
+     "speech": {
+      "type": "final",
+      "text": "Do it now, over and out.",
+      "offset_ms": 0,
+      "duration_ms": 500
+     }
+    },
+    {
+     "at": 1100,
+     "speaking": true
+    },
+    {
+     "at": 1500,
+     "end": true
+    }
+   ],
+   "until": 2500,
+   "expect": {
+    "frames": [
+     {
+      "at": 600,
+      "type": "partial",
+      "msg": 1,
+      "text": "Do it now, over and out."
+     },
+     {
+      "at": 1300,
+      "type": "check",
+      "msg": 1,
+      "p": 0.97,
+      "ms": 300,
+      "words": 6,
+      "late": false
+     },
+     {
+      "at": 1300,
+      "type": "unsent",
+      "msg": 1,
+      "words": 6,
+      "reason": "muted"
+     },
+     {
+      "at": 1500,
+      "type": "unsent",
+      "msg": 1,
+      "words": 6,
+      "reason": "muted"
+     }
+    ],
+    "decides": [
+     {
+      "at": 1000,
+      "context": "Do it now, over and out."
+     }
+    ],
+    "sends": [],
+    "failure": null,
+    "remainder": "Do it now, over and out.",
+    "abandoned": []
+   }
   }
  ]
 }

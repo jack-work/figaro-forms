@@ -452,6 +452,9 @@
       "code": "send",
       "msg": 1,
       "kept": "do it now over and out"
+     },
+     "unsent": {
+      "reason": "send-failed"
      }
     },
     "close": 1011,
@@ -626,6 +629,9 @@
       "code": "send",
       "msg": 1,
       "kept": "bravo over and out"
+     },
+     "unsent": {
+      "reason": "send-failed"
      }
     },
     "close": 1011,
@@ -2904,6 +2910,9 @@
     "frames": {
      "error": {
       "code": "send"
+     },
+     "unsent": {
+      "reason": "send-failed"
      }
     },
     "close": 1011,

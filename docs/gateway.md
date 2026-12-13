@@ -258,8 +258,11 @@ Server to client, text (JSON):
   the deadline). A client may ignore it.
 - `{type:"unsent", msg, words, reason}`: words of message `msg` were not sent: a yes held
   back by the speaking window or mute (`muted`), a yes on words that changed while it was
-  asked (`late-changed`), or the session ending with pending words after a no (`no`) or
-  before any answer (`ended`). Counts only, never the words.
+  asked (`late-changed`), a yes whose hand-off failed without reaching the aria
+  (`send-failed`: the figaro refused it, or the user's upstream was down), the session
+  ending with pending words after a no (`no`), or ending before those words were judged
+  (`ended`). Each reason other than `ended` holds only while the pending settled words are
+  the ones that answer was on. Counts only, never the words.
 - `{type:"sending", msg}`: a yes started the hand-off of message `msg`; `sent` or an
   error follows.
 - `{type:"sent", msg, text}`: the aria took `text` as a prompt. No partial of `msg`
@@ -286,7 +289,7 @@ A socket is one session: a client that reconnects starts again at message 1.
 Per decide: `handsfree: decide p=<2dp> settled=true words=<n> ms=<n> late=<bool>`, or for a
 cut `decide p=none ... late=true cut=true (N in a row)`; per send `handsfree: sent msg=<n>
 words=<n> via=decide`; per unsent message `handsfree: not sent msg=<n> words=<n>
-reason=<no|late-changed|ended|muted>`. Counts only.
+reason=<no|late-changed|muted|send-failed|ended>`. Counts only.
 Log lines: `handsfree: open aria= lang=` for every upgrade (the aria's first 8 hex, or
 `invalid`), `handsfree: refused code= close= reason=` for every refusal before the
 session starts, `handsfree: error code= close= after ...` for every failure,

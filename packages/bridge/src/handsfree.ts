@@ -90,8 +90,10 @@ export type LoopFrame =
   | { type: "sent"; msg: number; text: string }
   | { type: "dropped"; msg: number; words: number }
   | { type: "sending"; msg: number }
-  | { type: "unsent"; msg: number; words: number; reason: "no" | "late-changed" | "ended" | "muted" }
+  | { type: "unsent"; msg: number; words: number; reason: Unsent }
   | { type: "stop"; text: string; source: StopRule["source"]; refused?: string };
+
+export type Unsent = "no" | "late-changed" | "muted" | "send-failed" | "ended";
 
 export type LoopFailure = "decide" | "send" | "send-unknown" | "too-long" | "budget";
 
@@ -274,7 +276,7 @@ export class DecideLoop {
   private windowTimer: (() => void) | undefined;
   private spentCalls = 0;
   private unknown = false;
-  private lastNo: string | undefined;
+  private outcome: { said: string; reason: Exclude<Unsent, "ended"> } | undefined;
   private spentTokens = 0;
 
   constructor(private readonly o: LoopOptions) {
@@ -519,7 +521,7 @@ export class DecideLoop {
     const n = wordCount(this.transcript.text());
     if (n === 0 || this.sending || this.unknown) return;
     const settled = words(join(this.transcript.settled()));
-    const reason = this.lastNo !== undefined && this.lastNo === settled ? "no" : "ended";
+    const reason: Unsent = this.outcome !== undefined && this.outcome.said === settled ? this.outcome.reason : "ended";
     this.o.log?.(`handsfree: not sent msg=${this.msg} words=${n} reason=${reason}`);
     this.o.emit({ type: "unsent", msg: this.msg, words: n, reason });
   }
@@ -546,10 +548,11 @@ export class DecideLoop {
     this.o.emit({ type: "check", msg: c.msg, p, ms, words: n, late });
     const now = this.transcript.settled();
     const yes = p >= this.knobs.threshold;
-    if (!yes) this.lastNo = c.said;
+    if (!yes) this.outcome = { said: c.said, reason: "no" };
     if (yes && !held && words(join(now)) === c.said) return this.send(now, join(now));
     if (yes) {
       const reason = held ? "muted" : "late-changed";
+      this.outcome = { said: c.said, reason };
       this.o.log?.(`handsfree: not sent msg=${c.msg} words=${n} reason=${reason}`);
       this.o.emit({ type: "unsent", msg: c.msg, words: n, reason });
     }
@@ -601,6 +604,7 @@ export class DecideLoop {
       (e: unknown) => {
         this.sending = undefined;
         if (e instanceof SendUnknown) this.unknown = true;
+        else this.outcome = { said: words(text), reason: "send-failed" };
         if (this.frozen) return;
         this.freeze();
         const why = e instanceof Error ? e.message : String(e);
