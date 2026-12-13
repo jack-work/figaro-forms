@@ -99,7 +99,6 @@ const { values } = parseArgs({
     "handsfree-gap-ms": { type: "string" },
     "handsfree-stop": { type: "string" },
     "handsfree-decide-deadline-ms": { type: "string" },
-
     "no-handsfree": { type: "boolean" },
     "say-max-chars": { type: "string" },
     "say-session-chars": { type: "string" },
