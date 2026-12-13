@@ -106,9 +106,9 @@ export function attendHandsfree(o: HandsfreeOptions, ws: WebSocket, req: Incomin
     }
     streams.clear();
   };
-  const finish = (): void => {
+  const finish = (report: boolean): void => {
     if (finished) return;
-    loop?.notSentAtEnd();
+    if (report) loop?.notSentAtEnd();
     finished = true;
     stopTimers();
     loop?.freeze();
@@ -131,7 +131,7 @@ export function attendHandsfree(o: HandsfreeOptions, ws: WebSocket, req: Incomin
       const kept = loop?.remainder() ?? "";
       const msg = loop?.message ?? 1;
       log(`handsfree: error code=${code} close=${close} after ${Date.now() - started} ms, msg ${msg}: ${text}`);
-      finish();
+      finish(true);
       send({ type: "error", code, text, msg, kept, ...(code === "send-unknown" || loop?.maybeSent ? { maybe_sent: true } : {}) });
       if (ws.readyState === ws.OPEN) ws.close(close, code);
     });
@@ -377,7 +377,7 @@ export function attendHandsfree(o: HandsfreeOptions, ws: WebSocket, req: Incomin
         const text = loop?.remainder() ?? "";
         const msg = loop?.message ?? 1;
         log(`handsfree: ended after ${Date.now() - started} ms, ${total} bytes, msg ${msg}`);
-        finish();
+        finish(true);
         send({ type: "done", msg, text, ...(loop?.maybeSent ? { maybe_sent: true } : {}) });
         if (ws.readyState === ws.OPEN) ws.close(1000);
       });
@@ -385,7 +385,7 @@ export function attendHandsfree(o: HandsfreeOptions, ws: WebSocket, req: Incomin
     }
     if (type === "cancel") {
       log(`handsfree: cancelled after ${Date.now() - started} ms, ${total} bytes`);
-      finish();
+      finish(false);
       ws.close(1000);
       return;
     }
@@ -394,6 +394,6 @@ export function attendHandsfree(o: HandsfreeOptions, ws: WebSocket, req: Incomin
   ws.once("close", () => {
     if (finished) return;
     log(`handsfree: client left after ${Date.now() - started} ms, ${total} bytes`);
-    finish();
+    finish(false);
   });
 }

@@ -262,7 +262,9 @@ Server to client, text (JSON):
   (`send-failed`: the figaro refused it, or the user's upstream was down), the session
   ending with pending words after a no (`no`), or ending before those words were judged
   (`ended`). Each reason other than `ended` holds only while the pending settled words are
-  the ones that answer was on. Counts only, never the words.
+  the ones that answer was on. It comes only after `ready`, before `done` or `error`, never on
+  `cancel` or when the client leaves, and never while a hand-off is in flight. Counts
+  only, never the words.
 - `{type:"sending", msg}`: a yes started the hand-off of message `msg`; `sent` or an
   error follows.
 - `{type:"sent", msg, text}`: the aria took `text` as a prompt. No partial of `msg`

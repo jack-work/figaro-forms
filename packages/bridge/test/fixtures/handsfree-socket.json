@@ -400,7 +400,6 @@
    ],
    "expect": {
     "types": [
-     "unsent",
      "done"
     ],
     "frames": {
@@ -914,8 +913,7 @@
     "types": [
      "ready",
      "partial",
-     "check",
-     "unsent"
+     "check"
     ],
     "close": 1000,
     "quas": [],
@@ -1133,8 +1131,7 @@
     "types": [
      "ready",
      "partial",
-     "check",
-     "unsent"
+     "check"
     ],
     "close": 1000,
     "quas": [],

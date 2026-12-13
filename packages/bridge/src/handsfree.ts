@@ -519,7 +519,7 @@ export class DecideLoop {
 
   notSentAtEnd(): void {
     const n = wordCount(this.transcript.text());
-    if (n === 0 || this.sending || this.unknown) return;
+    if (!this.started || n === 0 || this.sending || this.unknown) return;
     const settled = words(join(this.transcript.settled()));
     const reason: Unsent = this.outcome !== undefined && this.outcome.said === settled ? this.outcome.reason : "ended";
     this.o.log?.(`handsfree: not sent msg=${this.msg} words=${n} reason=${reason}`);
