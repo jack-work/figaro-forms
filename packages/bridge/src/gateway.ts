@@ -17,7 +17,7 @@ import type { Faults, Who } from "./faults.js";
 import { noMetrics, type Metrics } from "./metrics.js";
 import type { Dictations } from "./dictation.js";
 import { attendHandsfree, type HandsfreeOptions } from "./handsfree-socket.js";
-import { DecideCut, SendUnknown, cutIds, type HandsfreeFigaro } from "./handsfree.js";
+import { DecideCut, SendUnknown, cutIds, defaultKnobs, type HandsfreeFigaro } from "./handsfree.js";
 import { SayRegistry } from "./say-window.js";
 import { DailyCounters } from "./daily-counters.js";
 import { join as joinPath } from "node:path";
@@ -62,6 +62,7 @@ export type GatewayHandsfree = Omit<HandsfreeOptions, "socket" | "store" | "figa
   readonly decideUpstream: () => Dial;
   readonly maxSessions?: number;
   readonly openMs?: number;
+  readonly decideMarginMs?: number;
   readonly daily?: { readonly decideCalls?: number; readonly decideTokens?: number; readonly sttMs?: number };
 };
 
@@ -183,7 +184,10 @@ export async function startGateway(o: GatewayOptions): Promise<Gateway> {
   const quaTimeoutMs = 10_000;
   if (hf && (hf.settleMs ?? 15_000) <= quaTimeoutMs) throw new Error(`the hands-free settle wait (${hf.settleMs} ms) must be longer than the hand-off timeout (${quaTimeoutMs} ms), or a lost hand-off could be reported as unsent`);
   const asUser = (): AriaClient => (handsfreeAs ??= new AriaClient({ dial: upstreamFor(e.admin, noSession, { session: noSession, audio: false }), callTimeoutMs: quaTimeoutMs }));
-  const asItself = (h: GatewayHandsfree): AriaClient => (handsfreeOwn ??= new AriaClient({ dial: upstreamFor("", noSession, { session: noSession, audio: false }, h.decideUpstream()) }));
+  const decideDeadlineMs = hf?.knobs?.deadlineMs ?? defaultKnobs.deadlineMs;
+  const decideWaitMs = decideDeadlineMs > 0 ? decideDeadlineMs + (hf?.decideMarginMs ?? 2_000) : 10_000;
+  if (hf && decideDeadlineMs > 0 && decideWaitMs <= decideDeadlineMs) throw new Error(`the hands-free decide wait (${decideWaitMs} ms) must be longer than the decide deadline (${decideDeadlineMs} ms), or every cut would arrive as a timeout`);
+  const asItself = (h: GatewayHandsfree): AriaClient => (handsfreeOwn ??= new AriaClient({ dial: upstreamFor("", noSession, { session: noSession, audio: false }, h.decideUpstream()), callTimeoutMs: decideWaitMs }));
   const handsfreeFigaro: HandsfreeFigaro | undefined = hf && {
     stop: async (aria) => {
       const c = asUser();
@@ -345,7 +349,7 @@ export async function startGateway(o: GatewayOptions): Promise<Gateway> {
       const speechSocket = o.speechSocket;
       wss.handleUpgrade(req, sock, head, (ws) => {
         track(ws);
-        const { outfit: _outfit, decideUpstream: _dial, maxSessions: _max, openMs: _open, daily, ...rest } = hf;
+        const { outfit: _outfit, decideUpstream: _dial, maxSessions: _max, openMs: _open, decideMarginMs: _margin, daily, ...rest } = hf;
         const counted = dailyCounters
           ? { daily: { counters: dailyCounters, decideCalls: daily?.decideCalls ?? 10_000, decideTokens: daily?.decideTokens ?? 10_000_000, sttMs: daily?.sttMs ?? 6 * 3600_000 } }
           : {};

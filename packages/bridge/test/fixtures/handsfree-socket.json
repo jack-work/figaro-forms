@@ -3010,6 +3010,59 @@
    }
   },
   {
+   "name": "a daemon that ignores deadline_ms is waited for only up to the deadline plus the margin, then the call counts as a failure",
+   "form": {},
+   "decide": {
+    "p": 0.97
+   },
+   "decideDelayMs": 1500,
+   "hf": {
+    "decideMarginMs": 100
+   },
+   "speech": [
+    [
+     [
+      {
+       "type": "final",
+       "text": "hello there",
+       "offset_ms": 0,
+       "duration_ms": 50
+      }
+     ]
+    ]
+   ],
+   "steps": [
+    {
+     "audio": 6
+    }
+   ],
+   "expect": {
+    "types": [
+     "ready",
+     "partial",
+     "unsent",
+     "error"
+    ],
+    "frames": {
+     "error": {
+      "code": "decide",
+      "kept": "hello there"
+     }
+    },
+    "close": 1011,
+    "quas": [],
+    "decides": null,
+    "logs": [
+     "^handsfree: decide failed \\(1 in a row\\): figaro.decide: no answer in 600 ms",
+     "^handsfree: decide failed \\(2 in a row\\): figaro.decide: no answer in 600 ms"
+    ],
+    "noLog": [
+     "cut=true",
+     "^handsfree: decide p="
+    ]
+   }
+  },
+  {
    "name": "with no deadline configured, decide carries the code default deadline_ms (700, the owner's choice 12-13)",
    "form": {},
    "decide": {

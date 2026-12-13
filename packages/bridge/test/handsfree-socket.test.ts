@@ -44,6 +44,7 @@ interface Row {
   readonly speechMissing?: boolean;
   readonly speechLateFinal?: string;
   readonly userDelayMs?: Record<string, number>;
+  readonly decideDelayMs?: number;
   readonly query?: string;
   readonly headers?: Record<string, string>;
   readonly hf?: Record<string, unknown>;
@@ -93,29 +94,35 @@ function dial(port: number, query: string, headers: Record<string, string>) {
   return { ws, got, closed, opened };
 }
 
+function delayed(sock: { send(f: string): void; close(): void }, delays: Record<string, number>) {
+  return {
+    send: (f: string) => {
+      const method = /"method":"([^"]+)"/.exec(f)?.[1] ?? "";
+      const ms = delays[method];
+      if (ms === undefined) sock.send(f);
+      else
+        setTimeout(() => {
+          try {
+            sock.send(f);
+          } catch {
+            return;
+          }
+        }, ms);
+    },
+    close: () => sock.close(),
+  };
+}
+
 function userDial(fake: FakeAria, row: Row, state: { down: boolean; live: SocketEvents | undefined }): Dial {
   return async (events) => {
     if (state.down) throw new Error("upstream down");
     state.live = events;
-    const sock = await fake.dial(events);
-    const delays = row.userDelayMs ?? {};
-    return {
-      send: (f: string) => {
-        const method = /"method":"([^"]+)"/.exec(f)?.[1] ?? "";
-        const ms = delays[method];
-        if (ms === undefined) sock.send(f);
-        else
-          setTimeout(() => {
-            try {
-              sock.send(f);
-            } catch {
-              return;
-            }
-          }, ms);
-      },
-      close: () => sock.close(),
-    };
+    return delayed(await fake.dial(events), row.userDelayMs ?? {});
   };
+}
+
+function ownDial(fake: FakeAria, row: Row): Dial {
+  return async (events) => delayed(await fake.dial(events), row.decideDelayMs === undefined ? {} : { "figaro.decide": row.decideDelayMs });
 }
 
 async function run(row: Row) {
@@ -152,7 +159,7 @@ async function run(row: Row) {
     speechSocket: speechPath,
     store: g.store,
     log: (line) => logs.push(line),
-    handsfree: { outfit: g.outfit, decideUpstream: () => own.dial, ...g.hf, ...row.hf } as never,
+    handsfree: { outfit: g.outfit, decideUpstream: () => ownDial(own, row), ...g.hf, ...row.hf } as never,
   });
   cleanups.push(() => gw.close());
   const addr = gw.server.address();

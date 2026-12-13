@@ -1897,6 +1897,78 @@
    }
   },
   {
+   "name": "a daemon that does not cut answers past the deadline: a yes on unchanged words still counts, late, and sends",
+   "knobs": {
+    "deadlineMs": 700
+   },
+   "decide": [
+    {
+     "ms": 2000,
+     "p": 0.97
+    }
+   ],
+   "events": [
+    {
+     "at": 600,
+     "speech": {
+      "type": "final",
+      "text": "Ship the patch, over and out.",
+      "offset_ms": 0,
+      "duration_ms": 500
+     }
+    }
+   ],
+   "until": 4000,
+   "expect": {
+    "frames": [
+     {
+      "at": 600,
+      "type": "partial",
+      "msg": 1,
+      "text": "Ship the patch, over and out."
+     },
+     {
+      "at": 3000,
+      "type": "check",
+      "msg": 1,
+      "p": 0.97,
+      "ms": 2000,
+      "words": 6,
+      "late": true
+     },
+     {
+      "at": 3000,
+      "type": "sending",
+      "msg": 1
+     },
+     {
+      "at": 3000,
+      "type": "sent",
+      "msg": 1,
+      "text": "Ship the patch, over and out."
+     }
+    ],
+    "decides": [
+     {
+      "at": 1000,
+      "context": "Ship the patch, over and out."
+     }
+    ],
+    "sends": [
+     {
+      "at": 3000,
+      "text": "Ship the patch, over and out."
+     }
+    ],
+    "failure": null,
+    "remainder": "",
+    "abandoned": [],
+    "logs": [
+     "^handsfree: decide p=0.97 settled=true words=6 ms=2000 late=true$"
+    ]
+   }
+  },
+  {
    "name": "cuts in a row up to the fail limit end the session with decide",
    "knobs": {
     "deadlineMs": 500,
