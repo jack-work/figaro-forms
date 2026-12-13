@@ -137,7 +137,7 @@ async function run(row: Row) {
     asUser.answers.set('figaro.form.log ["system"]', { records: [logOf?.system ?? logOf?.stop ?? { version: 2, by: { principal: "user:1000" }, patch: {} }] } as never);
   }
   if (row.qua === "refused") asUser.refuseQua.set(g.aria, { code: -32020, message: row.quaRefusal ?? "refused" });
-  if ("error" in row.decide && row.decide.error.startsWith("decide: deadline")) own.refuseMethod.set("figaro.decide", { code: -32000, message: row.decide.error });
+  if ("error" in row.decide) own.refuseMethod.set("figaro.decide", { code: -32000, message: row.decide.error });
   if ("p" in row.decide) own.answers.set("figaro.decide", { kind: "yes_no", rows: [{ option: "yes", probability: row.decide.p }, { option: "no", probability: 1 - row.decide.p }] });
   const state = { down: false, live: undefined as SocketEvents | undefined };
   const logs: string[] = [];

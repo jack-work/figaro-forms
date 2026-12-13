@@ -2962,6 +2962,54 @@
    }
   },
   {
+   "name": "an error that only mentions a deadline, without figaro's 'decide: deadline' prefix, is a plain failure, not a cut",
+   "form": {},
+   "decide": {
+    "error": "upstream relay: the deadline of 500 ms passed at the provider"
+   },
+   "speech": [
+    [
+     [
+      {
+       "type": "final",
+       "text": "hello there",
+       "offset_ms": 0,
+       "duration_ms": 50
+      }
+     ]
+    ]
+   ],
+   "steps": [
+    {
+     "audio": 6
+    }
+   ],
+   "expect": {
+    "types": [
+     "ready",
+     "partial",
+     "unsent",
+     "error"
+    ],
+    "frames": {
+     "error": {
+      "code": "decide",
+      "kept": "hello there"
+     }
+    },
+    "close": 1011,
+    "quas": [],
+    "decides": 2,
+    "logs": [
+     "^handsfree: decide failed \\(1 in a row\\): ",
+     "^handsfree: decide failed \\(2 in a row\\): "
+    ],
+    "noLog": [
+     "cut=true"
+    ]
+   }
+  },
+  {
    "name": "with no deadline configured, decide carries the code default deadline_ms (700, the owner's choice 12-13)",
    "form": {},
    "decide": {

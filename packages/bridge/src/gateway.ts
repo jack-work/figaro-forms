@@ -76,6 +76,7 @@ export interface Gateway {
   close(): Promise<void>;
 }
 
+const decideCutPrefix = "decide: deadline";
 const keyPattern = /^[a-z0-9-]{1,63}\/[0-9a-f]{32}:\d{1,20}\/(in|out)$/;
 const bufferCeiling = 8 << 20;
 
@@ -209,7 +210,7 @@ export async function startGateway(o: GatewayOptions): Promise<Gateway> {
       await openWithin(c, hf.openMs ?? 5_000);
       const r = await c.connection.send<{ rows?: { option?: unknown; probability?: unknown }[] } | null>("figaro.decide", { outfit: hf.outfit, question, context, ...(deadlineMs !== undefined ? { deadline_ms: deadlineMs } : {}) }).catch((e: unknown) => {
         const why = e instanceof Error ? e.message : String(e);
-        throw /deadline of \d+ ms passed/.test(why) ? new DecideCut(why) : e;
+        throw why.startsWith(decideCutPrefix) ? new DecideCut(why) : e;
       });
       const yes = r?.rows?.find((row) => row.option === "yes")?.probability;
       if (typeof yes !== "number") throw new Error("decide answered without a yes row");
