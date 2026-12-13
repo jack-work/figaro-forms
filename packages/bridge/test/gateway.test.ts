@@ -408,7 +408,7 @@ describe("figaro gateway", () => {
     const ws = await open(`ws://127.0.0.1:${port}/audio/${id}`);
     const got = collect(ws);
     await until("ready", () => ofType(got, "ready").length === 1);
-    expect(ofType(got, "ready")[0]).toEqual({ type: "ready", aria: id, store: "gluck" });
+    expect(ofType(got, "ready")[0]).toEqual({ type: "ready", aria: id, store: "gluck", input: true });
     fake.openTurn(id, 1, "hi");
     fake.update(id, 1, [prose(0, "Hello there. Rest")]);
     await until("audio", () => got.some((f) => Buffer.isBuffer(f)));
@@ -507,7 +507,7 @@ describe("figaro gateway", () => {
     expect(lines.join("\n")).toContain("store spain is not served here");
     const own = await open(`ws://127.0.0.1:${port}/audio/gluck/${id}`);
     await until("ready", () => ofType(collect(own), "ready").length === 1);
-    expect(ofType(collect(own), "ready")[0]).toEqual({ type: "ready", aria: id, store: "gluck" });
+    expect(ofType(collect(own), "ready")[0]).toEqual({ type: "ready", aria: id, store: "gluck", input: true });
   });
 
   it("answers a speech service that cannot be reached with a speech error frame and a log line", async () => {

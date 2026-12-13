@@ -521,7 +521,7 @@ export async function startGateway(o: GatewayOptions): Promise<Gateway> {
       leave = left;
       ready(true);
       log(`audio: follow ready aria=${shortAria(aria)} session=${session}`);
-      listener.json({ type: "ready", aria, store: o.store, ...(sayOnly ? { follow: "say" } : {}) });
+      listener.json({ type: "ready", aria, store: o.store, input: true, ...(sayOnly ? { follow: "say" } : {}) });
     } catch (err) {
       const text = err instanceof Error ? err.message : String(err);
       log(`audio: follow failed aria=${shortAria(aria)} code=${refusalCode(err)} text=${redact(text)} session=${session}`);

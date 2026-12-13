@@ -11,7 +11,8 @@
           "type": "ready",
           "aria": "0123456789abcdef0123456789abcdef",
           "store": "gluck",
-          "follow": "say"
+          "follow": "say",
+          "input": true
         },
         "watcher": [
           "started 1",
@@ -57,7 +58,8 @@
         "ready": {
           "type": "ready",
           "aria": "0123456789abcdef0123456789abcdef",
-          "store": "gluck"
+          "store": "gluck",
+          "input": true
         },
         "frames": [
           "ready",

@@ -2,6 +2,7 @@
   "about": "Synthetic user and reply texts differ. Authenticated gateway fetches canonical inquiry segment; no client text is accepted. Frame expectations omit only metadata unrelated to identity. Keys are synthetic constants, not captured data.",
   "aria": "aabbccddeeff00112233445566778899",
   "store": "demo",
+  "ready": { "input": true },
   "rows": [
     {
       "name": "tapped second input is spoken not the reply while reply remains open",

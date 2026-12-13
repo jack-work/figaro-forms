@@ -31,7 +31,7 @@ interface Row {
   };
 }
 
-const fixture = JSON.parse(readFileSync(new URL("./fixtures/input-say.json", import.meta.url), "utf8")) as { aria: string; store: string; rows: Row[] };
+const fixture = JSON.parse(readFileSync(new URL("./fixtures/input-say.json", import.meta.url), "utf8")) as { aria: string; store: string; ready: Record<string, unknown>; rows: Row[] };
 const cleanups: (() => Promise<void> | void)[] = [];
 afterEach(async () => {
   for (const c of cleanups.splice(0).reverse()) await c();
@@ -96,6 +96,7 @@ describe("tapped input over authenticated /audio (fixtures)", () => {
         return;
       }
       await until("ready", () => got.some((f) => f.type === "ready"));
+      expect(got.find((f) => f.type === "ready")).toMatchObject(fixture.ready);
       if (row.readRefused) fake.refuseRead.set(fixture.aria, { code: -32020, message: row.readRefused });
       for (const step of row.steps) {
         if (step.send) ws.send(JSON.stringify(step.send));
@@ -107,6 +108,7 @@ describe("tapped input over authenticated /audio (fixtures)", () => {
           ws.close();
           ws = connect();
           await until("reconnected ready", () => got.filter((f) => f.type === "ready").length > ready);
+          expect(got.filter((f) => f.type === "ready").slice(-1)[0]).toMatchObject(fixture.ready);
         } else if (step.holdReads) fake.holdReads = true;
         else if (step.releaseReads) fake.release();
         else if (step.reply) fake.update(fixture.aria, 41, [{ id: 0, set: { type: "prose", role: "output", markdown: step.reply as string } }]);

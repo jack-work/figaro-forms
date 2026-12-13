@@ -401,8 +401,15 @@ other end finishes it. Markdown stripping is the speech service's.
 
 ## Reading a tapped input message
 
-On the same authenticated `/audio/<aria>?follow=say` socket, send
-`{type:"say",turn:T,source:"input",from:0,part:P}`. There is no text field.
+Both default-follow and `follow=say` authenticated `/audio/<aria>` sockets
+advertise `input:true` in their `ready` frame. Absent means false. A client MUST
+NOT enable input actions or send an input selector until it has seen `input:true`
+on that connection. Queued input selectors wait for negotiation on reconnect,
+never fall back to a reply say, and remain disabled on old/rolled-back gateways.
+Reply actions are unchanged.
+
+On that socket send `{type:"say",turn:T,source:"input",from:0,part:P}`.
+There is no text field.
 `part` is the original `inquiry_segments` ordinal; when that list is absent or
 empty, `inquiry` is part 0. The gateway reads the turn head under the attended
 aria's existing authorization, validates the selector, and speaks only that
