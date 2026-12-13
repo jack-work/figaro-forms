@@ -180,7 +180,9 @@ export async function startGateway(o: GatewayOptions): Promise<Gateway> {
   let handsfreeOwn: AriaClient | undefined;
   let handsfreeOpen = 0;
   const hf = o.handsfree;
-  const asUser = (): AriaClient => (handsfreeAs ??= new AriaClient({ dial: upstreamFor(e.admin, noSession, { session: noSession, audio: false }) }));
+  const quaTimeoutMs = 10_000;
+  if (hf && (hf.settleMs ?? 15_000) <= quaTimeoutMs) throw new Error(`the hands-free settle wait (${hf.settleMs} ms) must be longer than the hand-off timeout (${quaTimeoutMs} ms), or a lost hand-off could be reported as unsent`);
+  const asUser = (): AriaClient => (handsfreeAs ??= new AriaClient({ dial: upstreamFor(e.admin, noSession, { session: noSession, audio: false }), callTimeoutMs: quaTimeoutMs }));
   const asItself = (h: GatewayHandsfree): AriaClient => (handsfreeOwn ??= new AriaClient({ dial: upstreamFor("", noSession, { session: noSession, audio: false }, h.decideUpstream()) }));
   const handsfreeFigaro: HandsfreeFigaro | undefined = hf && {
     stop: async (aria) => {
