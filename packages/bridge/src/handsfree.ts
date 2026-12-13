@@ -11,6 +11,13 @@ export interface HandsfreeFigaro {
 
 export { cutIds } from "./ids.js";
 
+export class DecideCut extends Error {
+  constructor(why: string) {
+    super(why);
+    this.name = "DecideCut";
+  }
+}
+
 export class SendUnknown extends Error {
   constructor(why: string) {
     super(why);
@@ -79,10 +86,11 @@ export interface StopRule {
 
 export type LoopFrame =
   | { type: "partial"; msg: number; text: string }
-  | { type: "check"; msg: number; p: number; ms: number }
+  | { type: "check"; msg: number; p: number; ms: number; words: number; late: boolean }
   | { type: "sent"; msg: number; text: string }
   | { type: "dropped"; msg: number; words: number }
   | { type: "sending"; msg: number }
+  | { type: "unsent"; msg: number; words: number; reason: "no" | "late-changed" | "ended" | "muted" }
   | { type: "stop"; text: string; source: StopRule["source"]; refused?: string };
 
 export type LoopFailure = "decide" | "send" | "send-unknown" | "too-long" | "budget";
@@ -225,8 +233,6 @@ interface Check {
   readonly rule: string;
   readonly started: number;
   done: boolean;
-  stale: boolean;
-  deadline: (() => void) | undefined;
 }
 
 export interface LoopOptions {
@@ -268,6 +274,7 @@ export class DecideLoop {
   private windowTimer: (() => void) | undefined;
   private spentCalls = 0;
   private unknown = false;
+  private lastNo: string | undefined;
   private spentTokens = 0;
 
   constructor(private readonly o: LoopOptions) {
@@ -498,7 +505,7 @@ export class DecideLoop {
     }
     this.spentCalls++;
     this.spentTokens += tokens;
-    const c: Check = { text, said, phrases, msg: this.msg, rule: this.stop.text, started: this.clock.now(), done: false, stale: false, deadline: undefined };
+    const c: Check = { text, said, phrases, msg: this.msg, rule: this.stop.text, started: this.clock.now(), done: false };
     this.live = c;
     this.calls++;
     const limit = this.knobs.deadlineMs > 0 ? this.knobs.deadlineMs : undefined;
@@ -506,57 +513,64 @@ export class DecideLoop {
       (p) => this.answered(c, p),
       (e: unknown) => this.failedCall(c, e),
     );
-    if (limit !== undefined)
-      c.deadline = this.clock.after(limit, () => {
-        c.deadline = undefined;
-        if (c.done || this.live !== c) return;
-        c.stale = true;
-        this.live = undefined;
-        this.missed++;
-        this.o.log?.(`handsfree: decide abandoned at ${limit} ms (${this.missed} in a row), msg ${c.msg}; the call still runs`);
-        if (this.frozen) return;
-        if (this.missed >= this.knobs.failLimit) {
-          this.freeze();
-          this.o.fail("decide", `the decide model did not answer within ${limit} ms ${this.missed} times in a row`);
-          return;
-        }
-        this.poke();
-      });
+  }
+
+  notSentAtEnd(): void {
+    const n = wordCount(this.transcript.text());
+    if (n === 0 || this.sending || this.unknown) return;
+    const settled = words(join(this.transcript.settled()));
+    const reason = this.lastNo !== undefined && this.lastNo === settled ? "no" : "ended";
+    this.o.log?.(`handsfree: not sent msg=${this.msg} words=${n} reason=${reason}`);
+    this.o.emit({ type: "unsent", msg: this.msg, words: n, reason });
   }
 
   private settle(c: Check): void {
     c.done = true;
-    c.deadline?.();
-    c.deadline = undefined;
     if (this.live === c) this.live = undefined;
     this.answeredAt = this.clock.now();
   }
 
-  private waitedOutStillHolds(c: Check): boolean {
-    return !c.done && !this.frozen && !this.sending && !this.live && c.msg === this.msg && c.rule === this.stop.text && join(this.transcript.settled()) === c.text;
-  }
-
   private answered(c: Check, p: number): void {
     this.calls--;
-    if (c.stale && !this.waitedOutStillHolds(c)) return this.poke();
-    c.stale = false;
     this.settle(c);
     this.missed = 0;
+    const ms = this.answeredAt - c.started;
+    const late = this.knobs.deadlineMs > 0 && ms > this.knobs.deadlineMs;
+    const n = wordCount(c.text);
+    this.o.log?.(`handsfree: decide p=${p.toFixed(2)} settled=true words=${n} ms=${ms} late=${late}`);
     if (this.frozen) return;
     this.failures = 0;
     if (c.msg !== this.msg || c.rule !== this.stop.text) return this.poke();
     const held = this.window !== undefined || this.muted;
     if (!held) this.judged = c.said;
-    this.o.emit({ type: "check", msg: c.msg, p, ms: this.answeredAt - c.started });
+    this.o.emit({ type: "check", msg: c.msg, p, ms, words: n, late });
     const now = this.transcript.settled();
-    if (p >= this.knobs.threshold && !held && words(join(now)) === c.said) return this.send(now, join(now));
+    const yes = p >= this.knobs.threshold;
+    if (!yes) this.lastNo = c.said;
+    if (yes && !held && words(join(now)) === c.said) return this.send(now, join(now));
+    if (yes) {
+      const reason = held ? "muted" : "late-changed";
+      this.o.log?.(`handsfree: not sent msg=${c.msg} words=${n} reason=${reason}`);
+      this.o.emit({ type: "unsent", msg: c.msg, words: n, reason });
+    }
     this.poke();
   }
 
   private failedCall(c: Check, e: unknown): void {
     this.calls--;
-    if (c.stale) return this.poke();
     this.settle(c);
+    if (e instanceof DecideCut) {
+      this.missed++;
+      this.o.log?.(`handsfree: decide p=none settled=true words=${wordCount(c.text)} ms=${this.answeredAt - c.started} late=true cut=true (${this.missed} in a row)`);
+      if (this.frozen) return;
+      if (this.missed >= this.knobs.failLimit) {
+        this.freeze();
+        this.o.fail("decide", `the decide model did not answer within ${this.knobs.deadlineMs} ms ${this.missed} times in a row`);
+        return;
+      }
+      this.answeredAt = Number.NEGATIVE_INFINITY;
+      return this.poke();
+    }
     this.missed = 0;
     if (this.frozen) return;
     this.failures++;
@@ -579,6 +593,7 @@ export class DecideLoop {
         this.msg = Math.max(this.msg, msg + 1);
         this.judged = undefined;
         this.o.emit({ type: "sent", msg, text });
+        this.o.log?.(`handsfree: sent msg=${msg} words=${wordCount(text)} via=decide`);
         if (this.frozen) return;
         this.show();
         this.restop();

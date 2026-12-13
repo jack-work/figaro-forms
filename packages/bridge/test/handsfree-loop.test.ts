@@ -1,12 +1,13 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { DecideLoop, SendUnknown, cutIds, question, quoteRule, stopRule, words, wordCount, type Clock, type LoopFrame, type SpeechText } from "../src/handsfree.js";
+import { DecideCut, DecideLoop, SendUnknown, cutIds, question, quoteRule, stopRule, words, wordCount, type Clock, type LoopFrame, type SpeechText } from "../src/handsfree.js";
 
 interface Answer {
   readonly ms: number;
   readonly p?: number;
   readonly error?: string;
   readonly unknown?: boolean;
+  readonly cut?: boolean;
 }
 
 type Event = { at: number } & (
@@ -39,6 +40,7 @@ interface Row {
     readonly failure: { at: number; code: string; kept: string } | null;
     readonly remainder: string;
     readonly abandoned?: number[];
+    readonly logs?: string[];
   };
 }
 
@@ -95,7 +97,7 @@ async function run(row: Row, d: Defaults) {
   const stopReads = [...(row.stopReads ?? [])];
   const later = <T>(a: Answer, value: T): Promise<T> =>
     new Promise((ok, fail) =>
-      clock.after(a.ms, () => (a.error !== undefined ? fail(a.unknown ? new SendUnknown(a.error) : new Error(a.error)) : ok(value))),
+      clock.after(a.ms, () => (a.cut ? fail(new DecideCut(`decide: deadline of ${a.ms} ms passed before the decision model answered`)) : a.error !== undefined ? fail(a.unknown ? new SendUnknown(a.error) : new Error(a.error)) : ok(value))),
     );
   let budgetLeft = row.budget ? { ...row.budget } : undefined;
   const knobs = { ...d.knobs, ...row.knobs };
@@ -159,7 +161,10 @@ async function run(row: Row, d: Defaults) {
     else if ("say" in ev) loop.sayChunk(ev.say);
     else if ("sayEnded" in ev) loop.sayEnded(ev.sayEnded);
     else if ("mute" in ev) loop.mute(ev.mute);
-    else await Promise.race([loop.end(), clock.runUntil(row.until)]);
+    else {
+      await Promise.race([loop.end(), clock.runUntil(row.until)]);
+      loop.notSentAtEnd();
+    }
     await flush();
   }
   await clock.runUntil(row.until);
@@ -171,8 +176,10 @@ async function run(row: Row, d: Defaults) {
     remainder: loop.remainder(),
     maxInFlight,
     unusedDecides: decideAnswers.length,
-    abandoned: logs.filter((l) => l.line.startsWith("handsfree: decide abandoned")).map((l) => l.at),
+    abandoned: logs.filter((l) => l.line.startsWith("handsfree: decide p=none")).map((l) => l.at),
+    logs,
     stopRule: loop.rule.text,
+    deadline: knobs.deadlineMs,
   };
 }
 
@@ -181,6 +188,11 @@ const fixture = JSON.parse(readFileSync(new URL("./fixtures/handsfree-loop.json"
 describe("hands-free decide loop on settled text (fixtures/handsfree-loop.json)", () => {
   it.each(fixture.rows.map((r) => [r.name, r] as const))("%s", async (_name, row) => {
     const got = await run(row, fixture.defaults);
+    const checks = got.frames.filter((f) => f.type === "check") as unknown as { at: number; p: number; ms: number; words: number }[];
+    for (const c of checks) expect(got.logs.some((l) => l.at === c.at && l.line === `handsfree: decide p=${c.p.toFixed(2)} settled=true words=${c.words} ms=${c.ms} late=${c.ms > (got.deadline as number) && (got.deadline as number) > 0}`)).toBe(true);
+    for (const f of got.frames) if (f.type === "sent") expect(got.logs.some((l) => l.line === `handsfree: sent msg=${f.msg} words=${wordCount(f.text)} via=decide`)).toBe(true);
+    for (const pattern of row.expect.logs ?? []) expect(got.logs.some((l) => new RegExp(pattern).test(l.line))).toBe(true);
+    for (const l of got.logs) expect(l.line).not.toMatch(/over and out|answer|words\./i);
     if (process.env.HANDSFREE_DUMP) console.log(JSON.stringify({ name: row.name, frames: got.frames, decides: got.decides.map(({ at, context }) => ({ at, context })), sends: got.sends, failure: got.failure, remainder: got.remainder, abandoned: got.abandoned }));
     expect(got.frames).toEqual(row.expect.frames);
     expect(got.decides.map(({ at, context }) => ({ at, context }))).toEqual(row.expect.decides);

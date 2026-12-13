@@ -108,6 +108,7 @@ export function attendHandsfree(o: HandsfreeOptions, ws: WebSocket, req: Incomin
   };
   const finish = (): void => {
     if (finished) return;
+    loop?.notSentAtEnd();
     finished = true;
     stopTimers();
     loop?.freeze();

@@ -144,6 +144,7 @@
      "ready",
      "partial",
      "check",
+     "unsent",
      "done"
     ],
     "frames": {
@@ -203,6 +204,7 @@
      "ready",
      "partial",
      "check",
+     "unsent",
      "done"
     ],
     "frames": {
@@ -398,6 +400,7 @@
    ],
    "expect": {
     "types": [
+     "unsent",
      "done"
     ],
     "frames": {
@@ -441,6 +444,7 @@
      "partial",
      "check",
      "sending",
+     "unsent",
      "error"
     ],
     "frames": {
@@ -614,6 +618,7 @@
      "partial",
      "check",
      "sending",
+     "unsent",
      "error"
     ],
     "frames": {
@@ -655,6 +660,7 @@
     "types": [
      "ready",
      "partial",
+     "unsent",
      "error"
     ],
     "frames": {
@@ -704,6 +710,7 @@
      "ready",
      "partial",
      "check",
+     "unsent",
      "error"
     ],
     "frames": {
@@ -901,7 +908,8 @@
     "types": [
      "ready",
      "partial",
-     "check"
+     "check",
+     "unsent"
     ],
     "close": 1000,
     "quas": [],
@@ -1119,7 +1127,8 @@
     "types": [
      "ready",
      "partial",
-     "check"
+     "check",
+     "unsent"
     ],
     "close": 1000,
     "quas": [],
@@ -1127,7 +1136,7 @@
    }
   },
   {
-   "name": "with the send-deadline option the gateway passes deadline_ms to figaro.decide",
+   "name": "decide carries deadline_ms from the deadline knob",
    "form": {},
    "decide": {
     "p": 0.5
@@ -1144,9 +1153,6 @@
      ]
     ]
    ],
-   "hf": {
-    "sendDeadline": true
-   },
    "steps": [
     {
      "audio": 6
@@ -1165,6 +1171,7 @@
      "ready",
      "partial",
      "check",
+     "unsent",
      "done"
     ],
     "close": 1000,
@@ -1857,6 +1864,7 @@
      "check",
      "partial",
      "check",
+     "unsent",
      "done"
     ],
     "frames": {
@@ -1925,6 +1933,7 @@
      "ready",
      "partial",
      "check",
+     "unsent",
      "error"
     ],
     "frames": {
@@ -2357,6 +2366,7 @@
     "types": [
      "ready",
      "partial",
+     "unsent",
      "error"
     ],
     "frames": {
@@ -2723,6 +2733,7 @@
      "ready",
      "partial",
      "check",
+     "unsent",
      "done"
     ],
     "close": 1000,
@@ -2848,6 +2859,7 @@
      "ready",
      "partial",
      "check",
+     "unsent",
      "done"
     ],
     "close": 1000,
@@ -2886,6 +2898,7 @@
      "partial",
      "check",
      "sending",
+     "unsent",
      "error"
     ],
     "frames": {
@@ -2901,6 +2914,103 @@
     "logs": [
      "^handsfree: error code=send close=1011 after .* aria 01234567 is busy session=-$"
     ]
+   }
+  },
+  {
+   "name": "the daemon's deadline error is a cut: the same words are asked again at once, and cuts up to the limit end the session with decide",
+   "form": {},
+   "decide": {
+    "error": "decide: deadline of 500 ms passed before the decision model answered"
+   },
+   "speech": [
+    [
+     [
+      {
+       "type": "final",
+       "text": "hello there",
+       "offset_ms": 0,
+       "duration_ms": 50
+      }
+     ]
+    ]
+   ],
+   "steps": [
+    {
+     "audio": 6
+    }
+   ],
+   "expect": {
+    "types": [
+     "ready",
+     "partial",
+     "unsent",
+     "error"
+    ],
+    "frames": {
+     "error": {
+      "code": "decide",
+      "kept": "hello there"
+     }
+    },
+    "close": 1011,
+    "quas": [],
+    "decides": 2,
+    "logs": [
+     "^handsfree: decide p=none settled=true words=2 ms=\\d+ late=true cut=true \\(1 in a row\\) session=-$",
+     "^handsfree: decide p=none settled=true words=2 ms=\\d+ late=true cut=true \\(2 in a row\\) session=-$"
+    ]
+   }
+  },
+  {
+   "name": "with no deadline configured, decide carries the code default deadline_ms (one constant: 500 until the owner picks)",
+   "form": {},
+   "decide": {
+    "p": 0.5
+   },
+   "speech": [
+    [
+     [
+      {
+       "type": "final",
+       "text": "still talking",
+       "offset_ms": 0,
+       "duration_ms": 50
+      }
+     ]
+    ]
+   ],
+   "hf": {
+    "knobs": {
+     "gapMs": 10,
+     "failLimit": 2,
+     "threshold": 0.9
+    }
+   },
+   "steps": [
+    {
+     "audio": 6
+    },
+    {
+     "until": "check"
+    },
+    {
+     "text": {
+      "type": "end"
+     }
+    }
+   ],
+   "expect": {
+    "types": [
+     "ready",
+     "partial",
+     "check",
+     "unsent",
+     "done"
+    ],
+    "close": 1000,
+    "quas": [],
+    "decides": 1,
+    "deadlineMs": 500
    }
   }
  ]

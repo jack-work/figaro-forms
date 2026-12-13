@@ -25,8 +25,7 @@ Usage: figaro-gateway --upstream-url URL --speech-socket PATH --admin USER --sto
                        [--upstream-token-file PATH | --token-url URL --client-id ID --client-secret-file PATH [--audience URL]]
                        [--otlp-endpoint URL] [--no-attach] [--no-deflate] [--fault-socket PATH]
                        [--handsfree-outfit NAME] [--handsfree-threshold P] [--handsfree-gap-ms N]
-                       [--handsfree-stop TEXT] [--handsfree-decide-deadline-ms N]
-                       [--handsfree-send-deadline] [--no-handsfree]
+                       [--handsfree-stop TEXT] [--handsfree-decide-deadline-ms N] [--no-handsfree]
 
   --upstream-url URL     the figaro daemon's endpoint, e.g. wss://gluck.tailnet.ts.net:7445/door
                         (ws+unix://PATH:/door for a daemon's web socket)
@@ -60,11 +59,9 @@ Usage: figaro-gateway --upstream-url URL --speech-socket PATH --admin USER --sto
                         user, so the daemon must grant it decide:outfit:NAME
   --handsfree-threshold P  send once the decide model gives "complete" at least P (default 0.95)
   --handsfree-gap-ms N  pause between one decide answer and the next call (default 100)
-  --handsfree-decide-deadline-ms N  a decide call not answered in N ms is abandoned: one call at a
-                        time, so the next check waits for it, and its answer counts only on a
-                        byte-identical transcript (default 500; 0 off); 5 misses in a row end it
-  --handsfree-send-deadline  also send the deadline to the daemon as figaro.decide deadline_ms,
-                        so it cuts the provider call (needs a figaro that knows the field)
+  --handsfree-decide-deadline-ms N  passed to figaro.decide as deadline_ms: the daemon cuts a call
+                        not answered in N ms and the words are asked again at once (default 500;
+                        0 waits for every answer); one call at a time; 5 cuts in a row end the session
   --handsfree-stop TEXT the stop rule for a figaro whose form has no system.handsfree.stop
                         (default: the speaker ends with the words over and out)
   --no-handsfree        answer /stt/handsfree with 404
@@ -102,7 +99,7 @@ const { values } = parseArgs({
     "handsfree-gap-ms": { type: "string" },
     "handsfree-stop": { type: "string" },
     "handsfree-decide-deadline-ms": { type: "string" },
-    "handsfree-send-deadline": { type: "boolean" },
+
     "no-handsfree": { type: "boolean" },
     "say-max-chars": { type: "string" },
     "say-session-chars": { type: "string" },
@@ -183,7 +180,7 @@ try {
     if (!(Number.isInteger(v) && v >= 0 && v <= 60_000)) throw new Error(`--${name} must be a whole number of ms from 0 to 60000`);
     return v;
   };
-  const deadlineMs = msFlag("handsfree-decide-deadline-ms", 500);
+  const deadlineMs = values["handsfree-decide-deadline-ms"] === undefined ? undefined : msFlag("handsfree-decide-deadline-ms", 0);
   const count = (name: "say-max-chars" | "say-session-chars" | "say-daily-chars", fallback: number): number => {
     const v = Number(values[name] ?? String(fallback));
     if (!(Number.isInteger(v) && v >= 0 && v <= 10_000_000)) throw new Error(`--${name} must be a whole number from 0 to 10000000`);
@@ -228,8 +225,7 @@ try {
       : {
           handsfree: {
             outfit: values["handsfree-outfit"] ?? "handsfree-decide",
-            knobs: { ...(threshold !== undefined ? { threshold } : {}), gapMs, deadlineMs },
-            sendDeadline: values["handsfree-send-deadline"] === true,
+            knobs: { ...(threshold !== undefined ? { threshold } : {}), gapMs, ...(deadlineMs !== undefined ? { deadlineMs } : {}) },
             ...(values["handsfree-stop"] ? { defaultStop: values["handsfree-stop"] } : {}),
             decideUpstream: () => {
               const credential = credentials.ownOnly();

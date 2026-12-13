@@ -137,6 +137,7 @@ async function run(row: Row) {
     asUser.answers.set('figaro.form.log ["system"]', { records: [logOf?.system ?? logOf?.stop ?? { version: 2, by: { principal: "user:1000" }, patch: {} }] } as never);
   }
   if (row.qua === "refused") asUser.refuseQua.set(g.aria, { code: -32020, message: row.quaRefusal ?? "refused" });
+  if ("error" in row.decide && row.decide.error.startsWith("decide: deadline")) own.refuseMethod.set("figaro.decide", { code: -32000, message: row.decide.error });
   if ("p" in row.decide) own.answers.set("figaro.decide", { kind: "yes_no", rows: [{ option: "yes", probability: row.decide.p }, { option: "no", probability: 1 - row.decide.p }] });
   const state = { down: false, live: undefined as SocketEvents | undefined };
   const logs: string[] = [];
@@ -203,6 +204,7 @@ const said = (row: Row): string[] => [
 describe("WS /stt/handsfree (fixtures/handsfree-socket.json)", () => {
   it.each(fixture.rows.map((r) => [r.name, r] as const))("%s", async (_name, row) => {
     const got = await run(row);
+    if (process.env.HANDSFREE_DUMP) console.log(JSON.stringify({ name: row.name, types: got.got.map((f) => f.type), unsent: got.got.filter((f) => f.type === "unsent") }));
     if (row.expect.types !== null) expect(got.got.map((f) => f.type)).toEqual(row.expect.types);
     for (const st of got.speech.streams) expect(st.frames.map((f) => f.type)).not.toContain("end");
     for (const [type, want] of Object.entries(row.expect.frames ?? {})) expect(got.got.find((f) => f.type === type)).toMatchObject(want);
@@ -218,7 +220,7 @@ describe("WS /stt/handsfree (fixtures/handsfree-socket.json)", () => {
     expect(got.delegatedDecides).toBe(0);
     expect(got.ownOther).toBe(0);
     for (const d of got.decideCalls) {
-      expect(Object.keys(d.params).sort()).toEqual(row.expect.decideKeys ?? ["context", "outfit", "question"]);
+      expect(Object.keys(d.params).sort()).toEqual(row.expect.decideKeys ?? ["context", "deadline_ms", "outfit", "question"]);
       if (row.expect.deadlineMs !== undefined) expect(d.params.deadline_ms).toBe(row.expect.deadlineMs);
       expect(d.params.outfit).toBe(g.outfit);
     }

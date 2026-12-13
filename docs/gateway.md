@@ -193,8 +193,9 @@ never judged. The gateway calls `figaro.decide` with that text as `context` (its
 (passed as quoted data, at most 300 characters), and `outfit` set to
 `--handsfree-outfit`. Never more than one decide call in flight; the next starts
 `--handsfree-gap-ms` after the last answer, and only on settled words that changed. A
-call not answered within `--handsfree-decide-deadline-ms` (500) is abandoned but waited
-out; its answer counts only if the settled text is byte-identical. An answer at or over
+call is passed `deadline_ms` = `--handsfree-decide-deadline-ms` (500): the daemon cuts a call
+not answered by then, and the same settled text is asked again at once (5 cuts in a row
+end the session with `decide`; needs figaro 0.103.7 or later). An answer at or over
 `--handsfree-threshold` (0.95) sends exactly the judged phrases with `figaro.qua` as the user;
 anything begun after them stays as the next message. Each session may make 1500 decide
 calls and spend 1.5M estimated input tokens; a shared daily budget may refuse a call;
@@ -252,8 +253,13 @@ Server to client, text (JSON):
 - `{type:"partial", msg, text}`: the whole pending transcript of message `msg`
   (from 1; across partials it never goes down); each replaces the last for the same
   `msg`.
-- `{type:"check", msg, p, ms}`: one decide answer (the probability of complete, the
-  call's round trip). A client may ignore it.
+- `{type:"check", msg, p, ms, words, late}`: one decide answer (the probability of
+  complete, the call's round trip, the settled words judged, and whether it came after
+  the deadline). A client may ignore it.
+- `{type:"unsent", msg, words, reason}`: words of message `msg` were not sent: a yes held
+  back by the speaking window or mute (`muted`), a yes on words that changed while it was
+  asked (`late-changed`), or the session ending with pending words after a no (`no`) or
+  before any answer (`ended`). Counts only, never the words.
 - `{type:"sending", msg}`: a yes started the hand-off of message `msg`; `sent` or an
   error follows.
 - `{type:"sent", msg, text}`: the aria took `text` as a prompt. No partial of `msg`
@@ -277,6 +283,10 @@ Server to client, text (JSON):
 
 A socket is one session: a client that reconnects starts again at message 1.
 
+Per decide: `handsfree: decide p=<2dp> settled=true words=<n> ms=<n> late=<bool>`, or for a
+cut `decide p=none ... late=true cut=true (N in a row)`; per send `handsfree: sent msg=<n>
+words=<n> via=decide`; per unsent message `handsfree: not sent msg=<n> words=<n>
+reason=<no|late-changed|ended|muted>`. Counts only.
 Log lines: `handsfree: open aria= lang=` for every upgrade (the aria's first 8 hex, or
 `invalid`), `handsfree: refused code= close= reason=` for every refusal before the
 session starts, `handsfree: error code= close= after ...` for every failure,

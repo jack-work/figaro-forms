@@ -80,7 +80,9 @@
       "type": "check",
       "msg": 1,
       "p": 0.97,
-      "ms": 300
+      "ms": 300,
+      "words": 6,
+      "late": false
      },
      {
       "at": 1900,
@@ -217,7 +219,9 @@
       "type": "check",
       "msg": 1,
       "p": 0.97,
-      "ms": 300
+      "ms": 300,
+      "words": 7,
+      "late": false
      },
      {
       "at": 3260,
@@ -295,7 +299,9 @@
       "type": "check",
       "msg": 1,
       "p": 0.97,
-      "ms": 300
+      "ms": 300,
+      "words": 5,
+      "late": false
      },
      {
       "at": 1820,
@@ -383,7 +389,9 @@
       "type": "check",
       "msg": 1,
       "p": 0.97,
-      "ms": 300
+      "ms": 300,
+      "words": 4,
+      "late": false
      },
      {
       "at": 3020,
@@ -454,7 +462,9 @@
       "type": "check",
       "msg": 1,
       "p": 0.97,
-      "ms": 300
+      "ms": 300,
+      "words": 4,
+      "late": false
      },
      {
       "at": 4300,
@@ -486,10 +496,17 @@
    }
   },
   {
-   "name": "a deadline-abandoned call is waited out, and its yes counts when the settled text is byte-identical",
+   "name": "a call cut by the daemon at its deadline frees the slot at once, and the same settled text is asked again",
+   "knobs": {
+    "deadlineMs": 500
+   },
    "decide": [
     {
-     "ms": 2000,
+     "ms": 504,
+     "cut": true
+    },
+    {
+     "ms": 200,
      "p": 0.97
     }
    ],
@@ -504,7 +521,7 @@
      }
     }
    ],
-   "until": 5000,
+   "until": 4000,
    "expect": {
     "frames": [
      {
@@ -514,19 +531,21 @@
       "text": "Check the build, over and out."
      },
      {
-      "at": 3600,
+      "at": 2304,
       "type": "check",
       "msg": 1,
       "p": 0.97,
-      "ms": 2000
+      "ms": 200,
+      "words": 6,
+      "late": false
      },
      {
-      "at": 3600,
+      "at": 2304,
       "type": "sending",
       "msg": 1
      },
      {
-      "at": 3600,
+      "at": 2304,
       "type": "sent",
       "msg": 1,
       "text": "Check the build, over and out."
@@ -536,98 +555,26 @@
      {
       "at": 1600,
       "context": "Check the build, over and out."
+     },
+     {
+      "at": 2104,
+      "context": "Check the build, over and out."
      }
     ],
     "sends": [
      {
-      "at": 3600,
+      "at": 2304,
       "text": "Check the build, over and out."
      }
     ],
     "failure": null,
     "remainder": "",
     "abandoned": [
-     2100
-    ]
-   },
-   "knobs": {
-    "deadlineMs": 500
-   }
-  },
-  {
-   "name": "a new final during the wait discards the late yes, and the new settled text is asked",
-   "decide": [
-    {
-     "ms": 2000,
-     "p": 0.99
-    },
-    {
-     "ms": 200,
-     "p": 0.1
-    }
-   ],
-   "events": [
-    {
-     "at": 1200,
-     "speech": {
-      "type": "final",
-      "text": "Check the build, over and out.",
-      "offset_ms": 0,
-      "duration_ms": 1100
-     }
-    },
-    {
-     "at": 2500,
-     "speech": {
-      "type": "final",
-      "text": "And then more.",
-      "offset_ms": 1700,
-      "duration_ms": 700
-     }
-    }
-   ],
-   "until": 5000,
-   "expect": {
-    "frames": [
-     {
-      "at": 1200,
-      "type": "partial",
-      "msg": 1,
-      "text": "Check the build, over and out."
-     },
-     {
-      "at": 2500,
-      "type": "partial",
-      "msg": 1,
-      "text": "Check the build, over and out. And then more."
-     },
-     {
-      "at": 3800,
-      "type": "check",
-      "msg": 1,
-      "p": 0.1,
-      "ms": 200
-     }
+     2104
     ],
-    "decides": [
-     {
-      "at": 1600,
-      "context": "Check the build, over and out."
-     },
-     {
-      "at": 3600,
-      "context": "Check the build, over and out. And then more."
-     }
-    ],
-    "sends": [],
-    "failure": null,
-    "remainder": "Check the build, over and out. And then more.",
-    "abandoned": [
-     2100
+    "logs": [
+     "^handsfree: decide p=none settled=true words=6 ms=504 late=true cut=true \\(1 in a row\\)$"
     ]
-   },
-   "knobs": {
-    "deadlineMs": 500
    }
   },
   {
@@ -720,7 +667,9 @@
       "type": "check",
       "msg": 1,
       "p": 0.1,
-      "ms": 300
+      "ms": 300,
+      "words": 6,
+      "late": false
      }
     ],
     "decides": [
@@ -780,7 +729,9 @@
       "type": "check",
       "msg": 1,
       "p": 0.1,
-      "ms": 100
+      "ms": 100,
+      "words": 1,
+      "late": false
      },
      {
       "at": 1600,
@@ -944,7 +895,9 @@
       "type": "check",
       "msg": 1,
       "p": 0.99,
-      "ms": 300
+      "ms": 300,
+      "words": 6,
+      "late": false
      },
      {
       "at": 1300,
@@ -1012,7 +965,9 @@
       "type": "check",
       "msg": 1,
       "p": 0.99,
-      "ms": 300
+      "ms": 300,
+      "words": 6,
+      "late": false
      },
      {
       "at": 1300,
@@ -1115,7 +1070,9 @@
       "type": "check",
       "msg": 1,
       "p": 0.97,
-      "ms": 300
+      "ms": 300,
+      "words": 5,
+      "late": false
      },
      {
       "at": 1900,
@@ -1197,7 +1154,9 @@
       "type": "check",
       "msg": 1,
       "p": 0.96,
-      "ms": 300
+      "ms": 300,
+      "words": 5,
+      "late": false
      },
      {
       "at": 1300,
@@ -1227,7 +1186,9 @@
       "type": "check",
       "msg": 2,
       "p": 0.2,
-      "ms": 300
+      "ms": 300,
+      "words": 4,
+      "late": false
      }
     ],
     "decides": [
@@ -1288,7 +1249,9 @@
       "type": "check",
       "msg": 1,
       "p": 0.89,
-      "ms": 300
+      "ms": 300,
+      "words": 5,
+      "late": false
      }
     ],
     "decides": [
@@ -1349,7 +1312,9 @@
       "type": "check",
       "msg": 1,
       "p": 0.1,
-      "ms": 100
+      "ms": 100,
+      "words": 1,
+      "late": false
      },
      {
       "at": 1100,
@@ -1362,7 +1327,9 @@
       "type": "check",
       "msg": 1,
       "p": 0.1,
-      "ms": 100
+      "ms": 100,
+      "words": 2,
+      "late": false
      }
     ],
     "decides": [
@@ -1417,7 +1384,9 @@
       "type": "check",
       "msg": 1,
       "p": 0.93,
-      "ms": 300
+      "ms": 300,
+      "words": 5,
+      "late": false
      }
     ],
     "decides": [
@@ -1487,14 +1456,25 @@
       "type": "check",
       "msg": 1,
       "p": 0.97,
-      "ms": 300
+      "ms": 300,
+      "words": 5,
+      "late": false
+     },
+     {
+      "at": 1300,
+      "type": "unsent",
+      "msg": 1,
+      "words": 5,
+      "reason": "late-changed"
      },
      {
       "at": 1700,
       "type": "check",
       "msg": 1,
       "p": 0.1,
-      "ms": 300
+      "ms": 300,
+      "words": 8,
+      "late": false
      }
     ],
     "decides": [
@@ -1510,7 +1490,10 @@
     "sends": [],
     "failure": null,
     "remainder": "Ship it, over and out. Of the window.",
-    "abandoned": []
+    "abandoned": [],
+    "logs": [
+     "^handsfree: not sent msg=1 words=5 reason=late-changed$"
+    ]
    }
   },
   {
@@ -1550,7 +1533,9 @@
       "type": "check",
       "msg": 1,
       "p": 0.95,
-      "ms": 300
+      "ms": 300,
+      "words": 5,
+      "late": false
      },
      {
       "at": 1550,
@@ -1616,6 +1601,13 @@
       "type": "partial",
       "msg": 1,
       "text": "Almost done, over and out."
+     },
+     {
+      "at": 1100,
+      "type": "unsent",
+      "msg": 1,
+      "words": 5,
+      "reason": "ended"
      }
     ],
     "decides": [
@@ -1689,7 +1681,9 @@
       "type": "check",
       "msg": 1,
       "p": 0.97,
-      "ms": 300
+      "ms": 300,
+      "words": 4,
+      "late": false
      },
      {
       "at": 1300,
@@ -1772,7 +1766,9 @@
       "type": "check",
       "msg": 1,
       "p": 0.97,
-      "ms": 300
+      "ms": 300,
+      "words": 4,
+      "late": false
      },
      {
       "at": 1300,
@@ -1867,14 +1863,18 @@
       "type": "check",
       "msg": 1,
       "p": 0.1,
-      "ms": 300
+      "ms": 300,
+      "words": 2,
+      "late": false
      },
      {
       "at": 1600,
       "type": "check",
       "msg": 1,
       "p": 0.1,
-      "ms": 200
+      "ms": 200,
+      "words": 4,
+      "late": false
      }
     ],
     "decides": [
@@ -1897,95 +1897,19 @@
    }
   },
   {
-   "name": "a clear while a late call is waited out discards its answer, even when the same words come again",
-   "decide": [
-    {
-     "ms": 2000,
-     "p": 0.99
-    },
-    {
-     "ms": 200,
-     "p": 0.1
-    }
-   ],
-   "events": [
-    {
-     "at": 600,
-     "speech": {
-      "type": "final",
-      "text": "Scratch this, over and out.",
-      "offset_ms": 0,
-      "duration_ms": 500
-     }
-    },
-    {
-     "at": 1200,
-     "clear": true
-    },
-    {
-     "at": 1800,
-     "speech": {
-      "type": "final",
-      "text": "Scratch this, over and out.",
-      "offset_ms": 1300,
-      "duration_ms": 400
-     }
-    }
-   ],
-   "until": 5000,
-   "expect": {
-    "frames": [
-     {
-      "at": 600,
-      "type": "partial",
-      "msg": 1,
-      "text": "Scratch this, over and out."
-     },
-     {
-      "at": 1800,
-      "type": "partial",
-      "msg": 2,
-      "text": "Scratch this, over and out."
-     },
-     {
-      "at": 3200,
-      "type": "check",
-      "msg": 2,
-      "p": 0.1,
-      "ms": 200
-     }
-    ],
-    "decides": [
-     {
-      "at": 1000,
-      "context": "Scratch this, over and out."
-     },
-     {
-      "at": 3000,
-      "context": "Scratch this, over and out."
-     }
-    ],
-    "sends": [],
-    "failure": null,
-    "remainder": "Scratch this, over and out.",
-    "abandoned": [
-     1500
-    ]
-   },
+   "name": "cuts in a row up to the fail limit end the session with decide",
    "knobs": {
-    "deadlineMs": 500
-   }
-  },
-  {
-   "name": "deadline misses up to the fail limit end the session with decide",
+    "deadlineMs": 500,
+    "failLimit": 2
+   },
    "decide": [
     {
-     "ms": 3000,
-     "p": 0.1
+     "ms": 504,
+     "cut": true
     },
     {
-     "ms": 3000,
-     "p": 0.1
+     "ms": 504,
+     "cut": true
     }
    ],
    "events": [
@@ -1997,18 +1921,9 @@
       "offset_ms": 0,
       "duration_ms": 500
      }
-    },
-    {
-     "at": 1300,
-     "speech": {
-      "type": "final",
-      "text": "And more.",
-      "offset_ms": 1200,
-      "duration_ms": 50
-     }
     }
    ],
-   "until": 9000,
+   "until": 4000,
    "expect": {
     "frames": [
      {
@@ -2016,12 +1931,6 @@
       "type": "partial",
       "msg": 1,
       "text": "First words."
-     },
-     {
-      "at": 1300,
-      "type": "partial",
-      "msg": 1,
-      "text": "First words. And more."
      }
     ],
     "decides": [
@@ -2030,25 +1939,21 @@
       "context": "First words."
      },
      {
-      "at": 4000,
-      "context": "First words. And more."
+      "at": 1504,
+      "context": "First words."
      }
     ],
     "sends": [],
     "failure": {
-     "at": 4500,
+     "at": 2008,
      "code": "decide",
-     "kept": "First words. And more."
+     "kept": "First words."
     },
-    "remainder": "First words. And more.",
+    "remainder": "First words.",
     "abandoned": [
-     1500,
-     4500
+     1504,
+     2008
     ]
-   },
-   "knobs": {
-    "deadlineMs": 500,
-    "failLimit": 2
    }
   },
   {
@@ -2115,7 +2020,9 @@
       "type": "check",
       "msg": 1,
       "p": 0.97,
-      "ms": 300
+      "ms": 300,
+      "words": 5,
+      "late": false
      },
      {
       "at": 4220,
@@ -2187,7 +2094,9 @@
       "type": "check",
       "msg": 1,
       "p": 0.97,
-      "ms": 300
+      "ms": 300,
+      "words": 5,
+      "late": false
      },
      {
       "at": 2300,
@@ -2259,7 +2168,9 @@
       "type": "check",
       "msg": 1,
       "p": 0.97,
-      "ms": 300
+      "ms": 300,
+      "words": 5,
+      "late": false
      },
      {
       "at": 5100,
@@ -2331,7 +2242,9 @@
       "type": "check",
       "msg": 1,
       "p": 0.97,
-      "ms": 300
+      "ms": 300,
+      "words": 5,
+      "late": false
      },
      {
       "at": 2300,
@@ -2407,14 +2320,25 @@
       "type": "check",
       "msg": 1,
       "p": 0.97,
-      "ms": 300
+      "ms": 300,
+      "words": 5,
+      "late": false
+     },
+     {
+      "at": 1300,
+      "type": "unsent",
+      "msg": 1,
+      "words": 5,
+      "reason": "muted"
      },
      {
       "at": 2300,
       "type": "check",
       "msg": 1,
       "p": 0.97,
-      "ms": 300
+      "ms": 300,
+      "words": 5,
+      "late": false
      },
      {
       "at": 2300,
@@ -2446,7 +2370,10 @@
     ],
     "failure": null,
     "remainder": "",
-    "abandoned": []
+    "abandoned": [],
+    "logs": [
+     "^handsfree: not sent msg=1 words=5 reason=muted$"
+    ]
    }
   },
   {
@@ -2497,7 +2424,9 @@
       "type": "check",
       "msg": 1,
       "p": 0.97,
-      "ms": 300
+      "ms": 300,
+      "words": 5,
+      "late": false
      },
      {
       "at": 1300,
@@ -2565,7 +2494,9 @@
       "type": "check",
       "msg": 1,
       "p": 0.97,
-      "ms": 300
+      "ms": 300,
+      "words": 5,
+      "late": false
      },
      {
       "at": 13100,
@@ -2637,7 +2568,9 @@
       "type": "check",
       "msg": 1,
       "p": 0.97,
-      "ms": 300
+      "ms": 300,
+      "words": 5,
+      "late": false
      },
      {
       "at": 5220,
@@ -2724,7 +2657,9 @@
       "type": "check",
       "msg": 1,
       "p": 0.97,
-      "ms": 300
+      "ms": 300,
+      "words": 5,
+      "late": false
      },
      {
       "at": 6300,
@@ -2811,7 +2746,9 @@
       "type": "check",
       "msg": 1,
       "p": 0.97,
-      "ms": 300
+      "ms": 300,
+      "words": 5,
+      "late": false
      },
      {
       "at": 6820,
@@ -2895,7 +2832,9 @@
       "type": "check",
       "msg": 1,
       "p": 0.97,
-      "ms": 300
+      "ms": 300,
+      "words": 5,
+      "late": false
      },
      {
       "at": 34820,
@@ -2964,7 +2903,9 @@
       "type": "check",
       "msg": 1,
       "p": 0.97,
-      "ms": 300
+      "ms": 300,
+      "words": 5,
+      "late": false
      },
      {
       "at": 604220,
@@ -3048,7 +2989,9 @@
       "type": "check",
       "msg": 1,
       "p": 0.97,
-      "ms": 300
+      "ms": 300,
+      "words": 5,
+      "late": false
      },
      {
       "at": 9420,
@@ -3077,6 +3020,115 @@
     "failure": null,
     "remainder": "",
     "abandoned": []
+   }
+  },
+  {
+   "name": "a session that ends after a no logs the pending words as not sent, reason no",
+   "decide": [
+    {
+     "ms": 300,
+     "p": 0.2
+    }
+   ],
+   "events": [
+    {
+     "at": 600,
+     "speech": {
+      "type": "final",
+      "text": "Send it, over and out.",
+      "offset_ms": 0,
+      "duration_ms": 500
+     }
+    },
+    {
+     "at": 1500,
+     "end": true
+    }
+   ],
+   "until": 3000,
+   "expect": {
+    "frames": [
+     {
+      "at": 600,
+      "type": "partial",
+      "msg": 1,
+      "text": "Send it, over and out."
+     },
+     {
+      "at": 1300,
+      "type": "check",
+      "msg": 1,
+      "p": 0.2,
+      "ms": 300,
+      "words": 5,
+      "late": false
+     },
+     {
+      "at": 1500,
+      "type": "unsent",
+      "msg": 1,
+      "words": 5,
+      "reason": "no"
+     }
+    ],
+    "decides": [
+     {
+      "at": 1000,
+      "context": "Send it, over and out."
+     }
+    ],
+    "sends": [],
+    "failure": null,
+    "remainder": "Send it, over and out.",
+    "abandoned": [],
+    "logs": [
+     "^handsfree: not sent msg=1 words=5 reason=no$"
+    ]
+   }
+  },
+  {
+   "name": "a session that ends before any answer logs the pending words as not sent, reason ended",
+   "decide": [],
+   "events": [
+    {
+     "at": 600,
+     "speech": {
+      "type": "final",
+      "text": "Still talking here.",
+      "offset_ms": 0,
+      "duration_ms": 500
+     }
+    },
+    {
+     "at": 800,
+     "end": true
+    }
+   ],
+   "until": 3000,
+   "expect": {
+    "frames": [
+     {
+      "at": 600,
+      "type": "partial",
+      "msg": 1,
+      "text": "Still talking here."
+     },
+     {
+      "at": 800,
+      "type": "unsent",
+      "msg": 1,
+      "words": 3,
+      "reason": "ended"
+     }
+    ],
+    "decides": [],
+    "sends": [],
+    "failure": null,
+    "remainder": "Still talking here.",
+    "abandoned": [],
+    "logs": [
+     "^handsfree: not sent msg=1 words=3 reason=ended$"
+    ]
    }
   }
  ]

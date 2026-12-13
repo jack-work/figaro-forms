@@ -17,7 +17,7 @@ import type { Faults, Who } from "./faults.js";
 import { noMetrics, type Metrics } from "./metrics.js";
 import type { Dictations } from "./dictation.js";
 import { attendHandsfree, type HandsfreeOptions } from "./handsfree-socket.js";
-import { SendUnknown, cutIds, type HandsfreeFigaro } from "./handsfree.js";
+import { DecideCut, SendUnknown, cutIds, type HandsfreeFigaro } from "./handsfree.js";
 import { SayRegistry } from "./say-window.js";
 import { DailyCounters } from "./daily-counters.js";
 import { join as joinPath } from "node:path";
@@ -62,7 +62,6 @@ export type GatewayHandsfree = Omit<HandsfreeOptions, "socket" | "store" | "figa
   readonly decideUpstream: () => Dial;
   readonly maxSessions?: number;
   readonly openMs?: number;
-  readonly sendDeadline?: boolean;
   readonly daily?: { readonly decideCalls?: number; readonly decideTokens?: number; readonly sttMs?: number };
 };
 
@@ -208,7 +207,10 @@ export async function startGateway(o: GatewayOptions): Promise<Gateway> {
     decide: async (question, context, deadlineMs) => {
       const c = asItself(hf);
       await openWithin(c, hf.openMs ?? 5_000);
-      const r = await c.connection.send<{ rows?: { option?: unknown; probability?: unknown }[] } | null>("figaro.decide", { outfit: hf.outfit, question, context, ...(hf.sendDeadline && deadlineMs !== undefined ? { deadline_ms: deadlineMs } : {}) });
+      const r = await c.connection.send<{ rows?: { option?: unknown; probability?: unknown }[] } | null>("figaro.decide", { outfit: hf.outfit, question, context, ...(deadlineMs !== undefined ? { deadline_ms: deadlineMs } : {}) }).catch((e: unknown) => {
+        const why = e instanceof Error ? e.message : String(e);
+        throw /deadline of \d+ ms passed/.test(why) ? new DecideCut(why) : e;
+      });
       const yes = r?.rows?.find((row) => row.option === "yes")?.probability;
       if (typeof yes !== "number") throw new Error("decide answered without a yes row");
       return yes;
@@ -342,7 +344,7 @@ export async function startGateway(o: GatewayOptions): Promise<Gateway> {
       const speechSocket = o.speechSocket;
       wss.handleUpgrade(req, sock, head, (ws) => {
         track(ws);
-        const { outfit: _outfit, decideUpstream: _dial, maxSessions: _max, openMs: _open, sendDeadline: _send, daily, ...rest } = hf;
+        const { outfit: _outfit, decideUpstream: _dial, maxSessions: _max, openMs: _open, daily, ...rest } = hf;
         const counted = dailyCounters
           ? { daily: { counters: dailyCounters, decideCalls: daily?.decideCalls ?? 10_000, decideTokens: daily?.decideTokens ?? 10_000_000, sttMs: daily?.sttMs ?? 6 * 3600_000 } }
           : {};

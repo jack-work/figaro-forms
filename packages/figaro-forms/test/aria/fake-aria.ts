@@ -382,6 +382,8 @@ export class FakeAria {
         return;
       }
       default: {
+        const refusedAny = this.refuseMethod.get(f.method);
+        if (refusedAny && f.method === "figaro.decide") return err(refusedAny.message, refusedAny.code);
         const keyed = f.params && "key" in f.params ? this.answers.get(`${f.method} ${JSON.stringify(f.params.key)}`) : undefined;
         const canned = keyed ?? this.answers.get(f.method);
         if (canned !== undefined) return this.reply(c, f.id, { result: canned });
