@@ -28,6 +28,8 @@ interface Row {
     readonly speechKey?: string;
     readonly replayKey?: string;
     readonly speechCalls?: number;
+    readonly storedLookups?: number;
+    readonly replays?: number;
   };
 }
 
@@ -112,7 +114,11 @@ describe("tapped input over authenticated /audio (fixtures)", () => {
         } else if (step.holdReads) fake.holdReads = true;
         else if (step.releaseReads) fake.release();
         else if (step.reply) fake.update(fixture.aria, 41, [{ id: 0, set: { type: "prose", role: "output", markdown: step.reply as string } }]);
-        else if (step.replay) {
+        else if (step.replayDenied) {
+          const r = await fetch(gw.address + "/audio/key/" + encodeURIComponent(step.replayDenied as string), { headers: { ...headers, "remote-user": "other-synthetic-reader" } });
+          expect(r.status).toBe(403);
+          await r.arrayBuffer();
+        } else if (step.replay) {
           const r = await fetch(gw.address + "/audio/key/" + encodeURIComponent(step.replay as string), { headers });
           expect(r.status).toBe(200);
           expect(await r.text()).toBe("MP3DATA");
@@ -132,6 +138,8 @@ describe("tapped input over authenticated /audio (fixtures)", () => {
       if (row.expect.speechKey) expect(new URL(speech.calls[0]!.url, "http://speech").searchParams.get("key")).toBe(row.expect.speechKey);
       if (row.expect.replayKey) expect(speech.replays[0]?.url).toBe(`/audio/key/${row.expect.replayKey}`);
       if (row.expect.speechCalls !== undefined) expect(speech.calls.length).toBe(row.expect.speechCalls);
+      if (row.expect.storedLookups !== undefined) expect(speech.lookups.length).toBe(row.expect.storedLookups);
+      if (row.expect.replays !== undefined) expect(speech.replays.length).toBe(row.expect.replays);
       if (row.voice && speech.calls.length) expect(new URL(speech.calls[0]!.url, "http://speech").searchParams.get("voice")).toBe(row.voice);
       for (const text of [row.inquiry, row.reply, ...(row.segments?.map((s) => s.text) ?? [])]) if (text) expect(lines.join("\n")).not.toContain(text);
       for (const step of row.steps) {

@@ -2,7 +2,9 @@
   "about": "Synthetic user and reply texts differ. Authenticated gateway fetches canonical inquiry segment; no client text is accepted. Frame expectations omit only metadata unrelated to identity. Keys are synthetic constants, not captured data.",
   "aria": "aabbccddeeff00112233445566778899",
   "store": "demo",
-  "ready": { "input": true },
+  "ready": {
+    "input": true
+  },
   "rows": [
     {
       "name": "tapped second input is spoken not the reply while reply remains open",
@@ -1413,6 +1415,83 @@
       },
       "voice": "en-US-AvaMultilingualNeural",
       "deniedUser": "other-synthetic-reader"
+    },
+    {
+      "name": "canonical read refusal precedes stored input lookup even with a cached alias",
+      "inquiry": "Composite inquiry fallback.",
+      "segments": [
+        {
+          "text": "First original user text."
+        },
+        {
+          "text": "Second tapped user text.",
+          "sender": "another-invented-user",
+          "name": "Synthetic Sender"
+        }
+      ],
+      "reply": "Distinct reply must never replace the user message.",
+      "steps": [
+        {
+          "send": {
+            "type": "say",
+            "turn": 41,
+            "source": "input",
+            "from": 0,
+            "part": 1
+          }
+        },
+        {
+          "wait": "error"
+        }
+      ],
+      "expect": {
+        "frames": [
+          {
+            "type": "error",
+            "code": "upstream",
+            "turn": 41,
+            "source": "input",
+            "from": 0,
+            "part": 1
+          }
+        ],
+        "spoken": "",
+        "speechCalls": 0,
+        "storedLookups": 0
+      },
+      "readRefused": "figaro.read: aria aabbccddeeff00112233445566778899 denied",
+      "cached": {
+        "key": "demo/a928d99e9894989c9d7464ead625ca22:41/out",
+        "id": "synthetic-audio-id"
+      }
+    },
+    {
+      "name": "HTTP replay of input refuses another edge identity before speech lookup",
+      "inquiry": "Composite inquiry fallback.",
+      "segments": [
+        {
+          "text": "First original user text."
+        },
+        {
+          "text": "Second tapped user text.",
+          "sender": "another-invented-user",
+          "name": "Synthetic Sender"
+        }
+      ],
+      "reply": "Distinct reply must never replace the user message.",
+      "steps": [
+        {
+          "replayDenied": "demo/aabbccddeeff00112233445566778899:41/input-0-1/out"
+        }
+      ],
+      "expect": {
+        "frames": [],
+        "spoken": "",
+        "speechCalls": 0,
+        "storedLookups": 0,
+        "replays": 0
+      },
+      "voice": "en-US-AvaMultilingualNeural"
     }
   ]
 }
