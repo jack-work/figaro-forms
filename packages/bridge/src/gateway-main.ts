@@ -28,8 +28,8 @@ Usage: figaro-gateway --upstream-url URL --speech-socket PATH --admin USER --sto
                        [--handsfree-stop TEXT] [--handsfree-decide-deadline-ms N]
                        [--handsfree-send-deadline] [--no-handsfree]
 
-  --upstream-url URL     the figaro daemon's endpoint, e.g. wss://gluck.tailnet.ts.net:7445/door
-                        (ws+unix://PATH:/door for a daemon's web socket)
+  --upstream-url URL     the figaro daemon's endpoint, e.g. wss://gluck.tailnet.ts.net:7445/
+                        (ws+unix://PATH:/ for a daemon's web socket)
   --upstream-token-file P  bearer for the upstream (default $CREDENTIALS_DIRECTORY/upstream-token);
                         without a file the upstream is dialled with no credential
   --token-url URL       mint the upstream bearer with an OAuth client_credentials grant at URL

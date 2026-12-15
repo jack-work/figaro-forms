@@ -18,7 +18,7 @@ Imports point down the list. Nothing in a lower layer knows a higher one exists.
 2. Transport. `rpc.ts` is one JSON-RPC connection over an injected `Dial`,
    with reconnect and backoff. `link.ts` is the base of both clients: it owns
    the connection options, the hello and capability check, the reconnect on
-   `door.lapsed` and the state fan-out. `wire.ts` is the form protocol,
+   `endpoint.lapsed` and the state fan-out. `wire.ts` is the form protocol,
    `websocket.ts` the only `Dial`, `auth/` the credentials and endpoint URLs,
    `access.ts` the client-side copy of the daemon's refusal rules.
 3. Form state. `replica.ts` is one form, `client.ts` (`FormsClient`) is one

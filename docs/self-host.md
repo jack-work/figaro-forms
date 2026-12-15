@@ -19,7 +19,7 @@ browser ──https──> reverse proxy (TLS, forward-auth to your IdP)
                      │  /rpc, /audio, /chat/stt  + X-Figaro-Edge, Remote-User
                      ▼
                figaro-gateway  (unix socket, behind the proxy only)
-                 │  /rpc    raw JSON-RPC passthrough  ─────────> figaro daemon [door.web]
+                 │  /rpc    raw JSON-RPC passthrough  ─────────> figaro daemon [endpoint.web]
                  │  /audio  follows an aria, voices its prose        (bearer, TLS front)
                  │  /stt    dictation in
                  ▼
@@ -121,7 +121,7 @@ issuer = "https://auth.kelliher.info"
 jwks   = "https://auth.kelliher.info/jwks.json"
 clients = { "figaro-gateway" = "service" }
 
-[door.web]
+[endpoint.web]
 path  = "/run/user/1000/figaro/web.sock"
 mode  = "0660"
 authn = "bearer"
@@ -147,7 +147,7 @@ principals = ["service:figaro-gateway@auth.kelliher.info"]
 
 Naming a policy file makes every grant explicit, so the owner bind is required or you
 lock yourself out. `figaro outfit reload` reloads the policy (a policy that fails to
-load leaves the old one in force); restart the daemon for `[door.web]` and the issuer.
+load leaves the old one in force); restart the daemon for `[endpoint.web]` and the issuer.
 
 Notes:
 
@@ -188,12 +188,12 @@ Notes:
 
 The gateway dials the daemon with `--upstream-url` over `wss://`. If the gateway runs on
 the same host as the daemon, point it at the unix socket instead:
-`--upstream-url ws+unix:///run/user/1000/figaro/web.sock:/door`. If it runs elsewhere
+`--upstream-url ws+unix:///run/user/1000/figaro/web.sock:/`. If it runs elsewhere
 (the example: gateway on spain, daemon on gluck's desktop), put a TLS front on the
 daemon host that terminates TLS and forwards to `web.sock`, listen on a private
 address (the example: a tailnet address, port 7445), and allow only the gateway's
 host to connect (a firewall rule on that port). The bearer protects the daemon, TLS protects the bearer, the private
-network keeps it off the internet. The daemon serves its websocket at `/door`.
+network keeps it off the internet. The daemon serves its websocket on every path.
 
 ## 4. The speech service
 
@@ -250,7 +250,7 @@ Build: `nix build .#bridge` in figaro-forms gives `bin/figaro-gateway`; without 
 
 ```
 figaro-gateway \
-  --upstream-url wss://daemon.example.net:7445/door \
+  --upstream-url wss://daemon.example.net:7445/ \
   --token-url https://auth.kelliher.info/api/oidc/token \
   --client-id figaro-gateway \
   --client-secret-file $CREDENTIALS_DIRECTORY/client-secret \
@@ -353,7 +353,7 @@ Run them in order; stop at the first failure.
 2. **Daemon endpoint.** With that token, upgrade a websocket on the unix socket: `curl
    -sS -o /dev/null -w '%{http_code}\n' --unix-socket web.sock -H "Authorization:
    Bearer $T" -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H
-   'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: x3JJHMbDL1EzLkh9GBhXDw==' http://daemon/door`.
+   'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: x3JJHMbDL1EzLkh9GBhXDw==' http://daemon/`.
    Expect 101; without the bearer, 401.
 3. **Speech.** `figchat-speech stt --socket /run/figchat/speech.sock clip.webm`
    prints the transcript and timings; `figchat-speech tts --socket ... text.txt`
@@ -405,7 +405,7 @@ Run them in order; stop at the first failure.
 - Identity: Authelia at `auth.kelliher.info` over lldap, group `site-fig-access` on
   the site's rule, a second factor required; the gateway is the OIDC client
   `figaro-gateway`.
-- The daemon runs on gluck's desktop with `[door.web]` as a unix socket and a TLS
+- The daemon runs on gluck's desktop with `[endpoint.web]` as a unix socket and a TLS
   front on a tailnet address, port 7445, fenced to spain.
 - Spain runs `figchat-speech` (socket `/run/figchat/speech.sock`), the gateway (socket
   `/run/figaro-gateway/gateway.sock`) and the Caddy routes. Garage on spain holds
