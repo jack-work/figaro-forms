@@ -150,7 +150,7 @@ export const commandDocs: readonly CommandDoc[] = [
     ],
     "group": "Prompt",
     "help": "Send a prompt to an aria",
-    "usage": "send [--id \u003cid\u003e] [-O \u003cspec\u003e] [-S \u003ck=v\u003e] [-D \u003cpaths\u003e] [-r] [-v] [-o] [-l] [-x] [-n] [-y] [-f] [-j] [--image \u003cfile\u003e]... [--stdin | -- \u003cprompt\u003e]",
+    "usage": "send [\u003cid\u003e | --id \u003cid\u003e] [-O \u003cspec\u003e] [-S \u003ck=v\u003e] [-D \u003cpaths\u003e] [-r] [-v] [-o|-t] [-l] [-x] [-n] [-y] [-f] [-j] [--stay] [--record \u003ctape\u003e] [--image \u003cfile\u003e]... [--stdin | -- \u003cprompt\u003e]",
     "args": [
       {
         "name": "aria",
@@ -301,7 +301,7 @@ export const commandDocs: readonly CommandDoc[] = [
     "name": "new",
     "group": "Prompt",
     "help": "Start a fresh aria and prompt it",
-    "usage": "new [-j|--json] [-O \u003cspec\u003e] [-C [\u003c@form\u003e]] [--log] [--image \u003cfile\u003e]... [--stdin | -- \u003cprompt\u003e]",
+    "usage": "new [-j|--json] [-O \u003cspec\u003e] [-S \u003ck=v\u003e] [-D \u003cpaths\u003e] [-C [\u003c@form\u003e]] [--log] [-r] [-v] [-o] [-l] [-f] [--record \u003ctape\u003e] [--image \u003cfile\u003e]... [--stdin | -- \u003cprompt\u003e]",
     "args": [
       {
         "name": "prompt",
@@ -412,7 +412,7 @@ export const commandDocs: readonly CommandDoc[] = [
     "name": "listen",
     "group": "Prompt",
     "help": "Open an aria in the pager without sending a prompt",
-    "usage": "listen [\u003cid\u003e]",
+    "usage": "listen [\u003cid\u003e] [--record \u003ctape\u003e] [--note \u003ctext\u003e]",
     "args": [
       {
         "name": "aria",
@@ -924,7 +924,7 @@ export const commandDocs: readonly CommandDoc[] = [
     "name": "fork",
     "group": "Session",
     "help": "Branch a conversation: keep this id, mint an alternative",
-    "usage": "fork [--id \u003cid\u003e | \u003cid\u003e[:\u003cturn\u003e[.\u003cnode\u003e]]] [--stay] [--no-studies] [-r|-v|-o|-l|-x|-n|-y|-f|-j] [-- \u003cprompt\u003e]",
+    "usage": "fork [--id \u003cid\u003e | \u003cid\u003e[:\u003cturn\u003e[.\u003cnode\u003e]]] [--stay] [--no-studies] [-O \u003cnames\u003e] [-S \u003ck=v\u003e] [-D \u003ckeys\u003e] [-r|-v|-o|-l|-x|-n|-y|-f|-j] [-- \u003cprompt\u003e]",
     "args": [
       {
         "name": "aria",
@@ -1252,7 +1252,7 @@ export const commandDocs: readonly CommandDoc[] = [
     "name": "succeed",
     "group": "Session",
     "help": "Hand a role to a successor and wind the old aria down",
-    "usage": "succeed \u003c@role\u003e [--turn \u003cn\u003e|head | --successor \u003caria\u003e] [--no-studies] [--title \u003ct\u003e] [-O \u003coutfits\u003e] [-S \u003ck=v\u003e] [-D \u003ckeys\u003e] [--ttl \u003cd\u003e] [--abdication retire|linger] [--stay] [-j] -- \u003cprompt\u003e",
+    "usage": "succeed \u003c@role\u003e [--turn empty|\u003cn\u003e|head | --successor \u003caria\u003e] [--no-studies] [--title \u003ct\u003e] [-O \u003coutfits\u003e] [-S \u003ck=v\u003e] [-D \u003ckeys\u003e] [--ttl \u003cd\u003e | --linger \u003cd\u003e] [--stay] [-j] -- \u003cprompt\u003e",
     "args": [
       {
         "name": "role",
@@ -1270,7 +1270,7 @@ export const commandDocs: readonly CommandDoc[] = [
       {
         "long": "turn",
         "value": "word",
-        "help": "Fork the predecessor at this turn, or head to keep every turn (default 2)"
+        "help": "What the successor keeps: empty (default) for no turns, N for turns 1..N-1, head for every turn"
       },
       {
         "long": "successor",
@@ -1285,12 +1285,12 @@ export const commandDocs: readonly CommandDoc[] = [
       {
         "long": "ttl",
         "value": "duration",
-        "help": "Reap the predecessor this long from now; 0 kills it (default 10m)"
+        "help": "Retire the predecessor now and reap it this long from now; 0 kills it (default 10m)"
       },
       {
-        "long": "abdication",
-        "value": "word",
-        "help": "retire (refuse prompts) or linger (keep taking them)"
+        "long": "linger",
+        "value": "duration",
+        "help": "Keep the predecessor answering prompts this long, then reap it (default the role's succession-policy.linger)"
       },
       {
         "long": "stay",
@@ -1298,7 +1298,7 @@ export const commandDocs: readonly CommandDoc[] = [
       },
       {
         "long": "no-studies",
-        "help": "The successor studies what the predecessor studied at --turn, not what it studies now"
+        "help": "The successor studies what the predecessor studied at --turn, not what it studies now; a fresh one studies nothing"
       },
       {
         "long": "outfit",
@@ -1468,7 +1468,7 @@ export const commandDocs: readonly CommandDoc[] = [
     ],
     "group": "State",
     "help": "Show the form, or shape it",
-    "usage": "state [show] [\u003cid\u003e] | state set \u003ck\u003e \u003cv\u003e | state delete \u003cpaths\u003e | state new [-O \u003cnames\u003e] [-S \u003ck=v\u003e] | state outfit \u003cnames\u003e",
+    "usage": "state [show] [\u003cid\u003e] | state set \u003ck\u003e \u003cv\u003e | state delete \u003cpaths\u003e | state new [-O \u003cnames\u003e] [-S \u003ck=v\u003e] | state outfit \u003cnames\u003e | form log [\u003cid\u003e] [-k \u003cpath\u003e] [--since \u003cv|time\u003e] [-n N] [-j]",
     "args": [
       {
         "name": "verb",
@@ -1518,6 +1518,10 @@ export const commandDocs: readonly CommandDoc[] = [
           {
             "name": "listen",
             "help": "follow the form as it changes"
+          },
+          {
+            "name": "log",
+            "help": "the form's history: one record per change, when and by whom"
           },
           {
             "name": "help",
@@ -1632,6 +1636,33 @@ export const commandDocs: readonly CommandDoc[] = [
         "help": "rm: also remove the form's live branches",
         "subwords": [
           "rm"
+        ]
+      },
+      {
+        "long": "key",
+        "short": "k",
+        "value": "key",
+        "help": "log: only changes at, under or over this path; a segment may be *; repeats",
+        "subwords": [
+          "log"
+        ],
+        "repeats": true
+      },
+      {
+        "long": "since",
+        "value": "word",
+        "help": "log: a version (records after it) or a time: RFC 3339, 6h, 30d",
+        "subwords": [
+          "log"
+        ]
+      },
+      {
+        "long": "limit",
+        "short": "n",
+        "value": "count",
+        "help": "log: only the newest N records",
+        "subwords": [
+          "log"
         ]
       }
     ],
@@ -2015,8 +2046,8 @@ export const commandDocs: readonly CommandDoc[] = [
   {
     "name": "troupe",
     "group": "System",
-    "help": "Sign in to a troupe's door, list troupes, and hold this node's troupe keys",
-    "usage": "troupe \u003clogin \u003cname\u003e | ls | join \u003cname\u003e | leave \u003cname\u003e | revoke \u003cname\u003e \u003cnode\u003e | renewer \u003cname\u003e \u003cnode\u003e \u003crenewer\u003e | keygen --out \u003cdir\u003e | leaf \u003cname\u003e --for \u003cnode-id\u003e --public-key \u003chex\u003e --door \u003chost:port\u003e --out \u003cdir\u003e [--ttl \u003cdays\u003e] | policy show \u003cname\u003e | policy set \u003cname\u003e \u003cfile|-\u003e | apikey mint|ls|revoke \u003cname\u003e ... | create \u003cname\u003e | intermediate \u003cname\u003e [--for \u003cnode-id\u003e --out \u003cdir\u003e]\u003e [-j]",
+    "help": "Sign in to a troupe's endpoint, list troupes, and hold this node's troupe keys",
+    "usage": "troupe \u003clogin \u003cname\u003e | ls | join \u003cname\u003e | leave \u003cname\u003e | revoke \u003cname\u003e \u003cnode\u003e | renewer \u003cname\u003e \u003cnode\u003e \u003crenewer\u003e | keygen --out \u003cdir\u003e | leaf \u003cname\u003e --for \u003cnode-id\u003e --public-key \u003chex\u003e --endpoint \u003chost:port\u003e --out \u003cdir\u003e [--ttl \u003cdays\u003e] | policy show \u003cname\u003e | policy set \u003cname\u003e \u003cfile|-\u003e | apikey mint|ls|revoke \u003cname\u003e ... | create \u003cname\u003e | intermediate \u003cname\u003e [--for \u003cnode-id\u003e --out \u003cdir\u003e]\u003e [-j]",
     "args": [
       {
         "name": "verb",
@@ -2024,7 +2055,7 @@ export const commandDocs: readonly CommandDoc[] = [
         "choices": [
           {
             "name": "login",
-            "help": "sign in to a troupe's door",
+            "help": "sign in to a troupe's endpoint",
             "keyboard": true
           },
           {
@@ -2095,14 +2126,14 @@ export const commandDocs: readonly CommandDoc[] = [
         "help": "join: all or none, what this node lends the troupe policy (required unless asked)"
       },
       {
-        "long": "door",
+        "long": "endpoint",
         "value": "word",
-        "help": "join: host:port other nodes dial (default [door.tls] advertise)"
+        "help": "join: host:port other nodes dial (default [endpoint.tls] advertise)"
       },
       {
         "long": "listen",
         "value": "word",
-        "help": "join: host:port the node door listens on (default the door)"
+        "help": "join: host:port the node endpoint listens on (default the endpoint)"
       },
       {
         "long": "root-sha256",
@@ -2159,7 +2190,7 @@ export const commandDocs: readonly CommandDoc[] = [
     "name": "box",
     "group": "System",
     "help": "Serve a sandbox over a unix socket, or run one command through it",
-    "usage": "box serve --socket \u003cpath\u003e --workspace \u003cdir\u003e [--door \u003cpath\u003e] | box exec --socket \u003cpath\u003e [--cwd \u003cdir\u003e] [--scope \u003cs\u003e] -- \u003ccommand\u003e",
+    "usage": "box serve --socket \u003cpath\u003e --workspace \u003cdir\u003e [--endpoint \u003cpath\u003e] | box exec --socket \u003cpath\u003e [--cwd \u003cdir\u003e] [--scope \u003cs\u003e] -- \u003ccommand\u003e",
     "args": [
       {
         "name": "verb",
@@ -2196,9 +2227,9 @@ export const commandDocs: readonly CommandDoc[] = [
         "help": "serve: the directory every relative path and cwd resolves against"
       },
       {
-        "long": "door",
+        "long": "endpoint",
         "value": "word",
-        "help": "serve: the daemon's door socket for this box, as a path inside it"
+        "help": "serve: the daemon's endpoint socket for this box, as a path inside it"
       },
       {
         "long": "cwd",
@@ -2217,7 +2248,7 @@ export const commandDocs: readonly CommandDoc[] = [
     "name": "valet",
     "group": "System",
     "help": "Grant figaros paths for the tools your valet runs as you",
-    "usage": "valet grant \u003cfigaro|*\u003e \u003cpath\u003e ro|rw [--for 8h] | valet grants [-j] | valet revoke \u003cfigaro|*\u003e [\u003cpath\u003e] | valet serve [--peer \u003cuser\u003e] [--door \u003cpath\u003e] [--hide \u003cpath\u003e]",
+    "usage": "valet grant \u003cfigaro|*\u003e \u003cpath\u003e ro|rw [--for 8h] | valet grants [-j] | valet revoke \u003cfigaro|*\u003e [\u003cpath\u003e] | valet serve [--peer \u003cuser\u003e] [--endpoint \u003cpath\u003e] [--hide \u003cpath\u003e]",
     "args": [
       {
         "name": "verb",
@@ -2276,9 +2307,9 @@ export const commandDocs: readonly CommandDoc[] = [
         "repeats": true
       },
       {
-        "long": "door",
+        "long": "endpoint",
         "value": "word",
-        "help": "serve: the daemon's door socket for this box, bound into the fence"
+        "help": "serve: the daemon's endpoint socket for this box, bound into the fence"
       },
       {
         "long": "hide",
@@ -2362,7 +2393,7 @@ export const commandDocs: readonly CommandDoc[] = [
     "name": "upgrade",
     "group": "System",
     "help": "Restart the angelus on a build already installed, and the tmux panes that cannot reconnect",
-    "usage": "upgrade --to \u003cfigaro\u003e [-n] [--if-changed] [--wait \u003cseconds\u003e] [--force] [--tmux-socket \u003cname\u003e]",
+    "usage": "upgrade --to \u003cfigaro\u003e [-n] [--if-changed] [--wait \u003cseconds\u003e] [--force | --drain] [--tmux-socket \u003cname\u003e]",
     "flags": [
       {
         "long": "to",
@@ -2386,6 +2417,10 @@ export const commandDocs: readonly CommandDoc[] = [
       {
         "long": "force",
         "help": "Interrupt turns still running after --wait"
+      },
+      {
+        "long": "drain",
+        "help": "Restart now, without waiting for quiet: the angelus lets running tool calls finish before it stops, so an aria may run this on its own angelus"
       },
       {
         "long": "tmux-socket",
@@ -2490,8 +2525,8 @@ export const commandDocs: readonly CommandDoc[] = [
   {
     "name": "doctor",
     "group": "System",
-    "help": "Store and provider health: gc removes dead channels; schema reports channel versions; mem reports the daemon's footprint; pprof arms the profiler on the running daemon; provider shows recent provider round-trips (including in-flight) and the decision routes methods have stopped asking; librettos recounts derived-form observers; normalize makes every aria own its history and drops the overrides its history now agrees with, and with --from opens a stopped store to move daemon-written keys under runtime.* (--revert moves them back); skills lists what the binary ships; outfits names the overlay files a managed .locked refuses; ttl lists the nodes carrying a lifetime and when it is spent; residents lists live agents, open endpoints and _meta sidecars whose id the store no longer holds; admission compares the daemon's cached fan-out counts with the tree; snapshot copies the most recently active arias, with their history and every form, into a new store; misread-lineage lists, read-only, the nodes whose stored chain has a falling fork base and what a translations v4 to v5 open does to them (clears their derived channels, refolds their _meta counters); quarantine lists the segments a corrupt frame keeps closed and releases one by cutting it at the bad frame, after copying it aside (owner only); unit says whether the daemon on the socket is the systemd unit's; mode says home or house, whether user namespaces let a valet fence tools, and whether the valet and each box answer",
-    "usage": "doctor \u003cgc [--dry-run] | schema | term | mem [-j] [--gc] | pprof \u003con | off\u003e | provider [--id \u003caria\u003e] [-c N] [-j] | librettos [--dry-run] | normalize [--dry-run] [-j] [--from \u003cstore\u003e [--revert]] | prune-channel-dirs [-n|--dry-run] [-j] | skills [-j] | keys | form-keys [--audit] [-j] | outfits | ttl [-j] | tombstones [-j] [-n|--dry-run] [--reap] | residents [-j] | admission [-j] | unit [-j] | mode [-j] | snapshot \u003cdir\u003e [--from \u003cstore\u003e] [--arias N] [--max-mb M] [-j] | misread-lineage [--from \u003cstore\u003e] [-j] | quarantine [ls | release \u003cfigaro\u003e --at \u003coffset\u003e [--channel \u003cname\u003e] [--yes]]\u003e",
+    "help": "Store and provider health: gc removes dead channels; schema reports channel versions; mem reports the daemon's footprint; pprof arms the profiler on the running daemon; provider shows recent provider round-trips (including in-flight) and the decision routes methods have stopped asking; librettos recounts derived-form observers; normalize makes every aria own its history and drops the overrides its history now agrees with, and with --from opens a stopped store to move daemon-written keys under runtime.* (--revert moves them back); toolcalls closes the tool invokes no result answered, on a stopped store; skills lists what the binary ships; outfits names the overlay files a managed .locked refuses; ttl lists the nodes carrying a lifetime and when it is spent; residents lists live agents, open endpoints and _meta sidecars whose id the store no longer holds; admission compares the daemon's cached fan-out counts with the tree; snapshot copies the most recently active arias, with their history and every form, into a new store; misread-lineage lists, read-only, the nodes whose stored chain has a falling fork base and what a translations v4 to v5 open does to them (clears their derived channels, refolds their _meta counters); quarantine lists the segments a corrupt frame keeps closed and releases one by cutting it at the bad frame, after copying it aside (owner only); unit says whether the daemon on the socket is the systemd unit's; mode says home or house, whether user namespaces let a valet fence tools, and whether the valet and each box answer",
+    "usage": "doctor \u003cgc [--dry-run] | schema | term | mem [-j] [--gc] | pprof \u003con | off\u003e | provider [--id \u003caria\u003e] [-c N] [-j] | librettos [--dry-run] | normalize [--dry-run] [-j] [--from \u003cstore\u003e [--revert]] | prune-channel-dirs [-n|--dry-run] [-j] | toolcalls [--dry-run] | skills [-j] | keys | form-keys [--audit] [-j] | outfits | ttl [-j] | tombstones [-j] [-n|--dry-run] [--reap] | residents [-j] | admission [-j] | unit [-j] | mode [-j] | snapshot \u003cdir\u003e [--from \u003cstore\u003e] [--arias N] [--max-mb M] [-j] | misread-lineage [--from \u003cstore\u003e] [-j] | quarantine [ls | release \u003cfigaro\u003e --at \u003coffset\u003e [--channel \u003cname\u003e] [--yes]]\u003e",
     "args": [
       {
         "name": "check",
@@ -2535,8 +2570,16 @@ export const commandDocs: readonly CommandDoc[] = [
             "help": "remove channel directories that hold no rows"
           },
           {
+            "name": "toolcalls",
+            "help": "close tool invokes no result answered, on a stopped store"
+          },
+          {
             "name": "skills",
             "help": "what the binary ships"
+          },
+          {
+            "name": "keys",
+            "help": "what keys.toml asks that figaro refused"
           },
           {
             "name": "form-keys",
@@ -2608,7 +2651,7 @@ export const commandDocs: readonly CommandDoc[] = [
       {
         "long": "json",
         "short": "j",
-        "help": "Machine-readable output (mem, provider, form-keys, normalize, prune-channel-dirs, tombstones, residents, misread-lineage)"
+        "help": "Machine-readable output (mem, provider, normalize, prune-channel-dirs, skills, form-keys, ttl, tombstones, residents, admission, unit, mode, snapshot, misread-lineage, quarantine)"
       },
       {
         "long": "id",
