@@ -1,7 +1,7 @@
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import WebSocket from "ws";
 import type { Dial } from "../../src/rpc.js";
 import { webSocketDial } from "../../src/websocket.js";
@@ -39,8 +39,14 @@ export async function startDaemon(bin: string): Promise<Daemon> {
     ].join("\n\n") + "\n",
   );
   writeFileSync(join(root, "config", "outfits", "fake.toml"), `[system]\nprovider = "gateway"\nmodel = "fake-1"\n`);
+  const tools = join(root, "tools");
+  mkdirSync(tools);
+  for (const name of ["bash", "sleep"]) {
+    const found = (process.env.PATH ?? "").split(delimiter).map((d) => join(d, name)).find((p) => existsSync(p));
+    if (found) symlinkSync(found, join(tools, name));
+  }
   const env: Record<string, string> = {
-    PATH: "/usr/bin:/bin",
+    PATH: [tools, "/usr/bin", "/bin"].join(delimiter),
     HOME: join(root, "home"),
     FIGARO_CONFIG_DIR: join(root, "config"),
     XDG_CONFIG_HOME: join(root, "config"),
