@@ -37,7 +37,7 @@ describe.skipIf(!ready)("the demo aria page in a real browser, through an edge t
         return;
       }
       wss.handleUpgrade(req, sock, head, (down) => {
-        const up = new WebSocket(`ws+unix://${join(daemon.root, "run", "web.sock")}:/door`, { headers: { "Remote-User": "gluck" } });
+        const up = new WebSocket(`ws+unix://${join(daemon.root, "run", "web.sock")}:/`, { headers: { "Remote-User": "gluck" } });
         const held: string[] = [];
         up.on("open", () => held.splice(0).forEach((m) => up.send(m)));
         up.on("message", (m) => down.send(m.toString()));

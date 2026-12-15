@@ -292,7 +292,7 @@ class ScriptedDaemon {
 
   async open(index: number) {
     await vi.advanceTimersByTimeAsync(0);
-    this.answer(index, "angelus.hello", { result: { version: 1, capabilities: ["follow.channels", "unfollow"], node: "n", principal: { kind: "user", id: "test" } } });
+    this.answer(index, "angelus.hello", { result: { version: 2, capabilities: ["follow.channels", "unfollow"], node: "n", principal: { kind: "user", id: "test" } } });
     await vi.advanceTimersByTimeAsync(0);
   }
 
@@ -381,7 +381,7 @@ describe("FormsClient refresh generations over JSON-RPC", () => {
     expect(daemon.sockets).toHaveLength(2);
     await daemon.open(1);
     expect(c.connection.epoch).toBe(3);
-    daemon.answer(0, "angelus.hello", { result: { version: 1, capabilities: [], node: "old", principal: { kind: "user", id: "old" } } });
+    daemon.answer(0, "angelus.hello", { result: { version: 2, capabilities: [], node: "old", principal: { kind: "user", id: "old" } } });
     await daemon.follow(1);
     daemon.answer(1, "figaro.form", { result: seed(1, "fresh") });
     await form.ready();

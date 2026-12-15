@@ -285,7 +285,7 @@ export class FakeAria {
     this.calls.push({ method: f.method, params: f.params });
     switch (f.method) {
       case "angelus.hello":
-        this.reply(c, f.id, { result: { version: 1, capabilities: this.capabilities, node: "n1", principal: { kind: "user", id: "gluck" } } });
+        this.reply(c, f.id, { result: { version: 2, capabilities: this.capabilities, node: "n1", principal: { kind: "user", id: "gluck" } } });
         return;
       case "figaro.follow": {
         const refused = this.refuseFollow.get(id);

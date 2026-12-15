@@ -25,7 +25,7 @@ export async function startDaemon(bin: string): Promise<Daemon> {
   const web = join(root, "run", "web.sock");
   writeFileSync(
     join(root, "config", "config.toml"),
-    `default_outfit = "fake"\n\n[authz]\npolicy = "policy.toml"\n\n[door.web]\npath = "${web}"\nauthn = "upstream"\n\n[authz.upstream]\nissuer = "https://edge.test"\n`,
+    `default_outfit = "fake"\n\n[authz]\npolicy = "policy.toml"\n\n[endpoint.web]\npath = "${web}"\nauthn = "upstream"\n\n[authz.upstream]\nissuer = "https://edge.test"\n`,
   );
   writeFileSync(
     join(root, "config", "policy.toml"),
@@ -69,7 +69,7 @@ export async function startDaemon(bin: string): Promise<Daemon> {
     figaro,
     dial: (user) =>
       webSocketDial({
-        url: `ws+unix://${web}:/door`,
+        url: `ws+unix://${web}:/`,
         credential: { name: "test-edge", upgrade: () => ({ headers: { "Remote-User": user } }) },
         WebSocket: WebSocket as unknown as NonNullable<Parameters<typeof webSocketDial>[0]["WebSocket"]>,
       }),

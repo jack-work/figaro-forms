@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FormsClient } from "../src/client.js";
-import { FakeDaemon, settle } from "./fake-daemon.js";
+import { daemonProtocol, FakeDaemon, settle } from "./fake-daemon.js";
 import type { Replica } from "../src/replica.js";
 
 function setup(seed: Record<string, unknown> = { title: "demo", a: { b: 1, c: 2 }, z: { y: 1 } }) {
@@ -17,6 +17,16 @@ function counter(r: Replica, path: string) {
 }
 
 describe("FormsClient against a fake daemon", () => {
+  it("says hello in the protocol figaro 0.104 speaks, which refuses any other", async () => {
+    const { daemon, client } = setup();
+    await client.retain("@f1").ready();
+    const hello = daemon.conns[0]?.received.find((x) => x.method === "angelus.hello");
+    expect(daemonProtocol).toBe(2);
+    expect(hello?.params).toEqual({ version: daemonProtocol });
+    expect(client.hello?.version).toBe(daemonProtocol);
+    client.close();
+  });
+
   it("follows before it reads, so no delta between the two is lost", async () => {
     const { daemon, client } = setup();
     const f = client.retain("@f1");
@@ -189,7 +199,7 @@ describe("FormsClient against a fake daemon", () => {
     client.close();
   });
 
-  it("reconnects at once on door.lapsed and follows again", async () => {
+  it("reconnects at once on endpoint.lapsed and follows again", async () => {
     const { daemon, client } = setup();
     const f = client.retain("@f1");
     await f.ready();

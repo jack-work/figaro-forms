@@ -363,7 +363,7 @@ describe("figaro gateway", () => {
     fake.answers.set("figaro.fork", { parent: id, continuation: "c", alternative: "a" });
     const ws = await open(`ws://127.0.0.1:${port}/rpc`);
     const got = collect(ws);
-    ws.send(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "angelus.hello", params: { version: 1 } }));
+    ws.send(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "angelus.hello", params: { version: 2 } }));
     ws.send(JSON.stringify({ jsonrpc: "2.0", id: 2, method: "figaro.qua", params: { figaro_id: id, text: "x", images: [{ data: "AA==" }] } }));
     ws.send(JSON.stringify({ jsonrpc: "2.0", id: 3, method: "figaro.fork", params: { figaro_id: id, at_turn: 2 } }));
     await until("answers", () => got.length === 3);
@@ -595,7 +595,7 @@ describe("figaro gateway", () => {
     cleanups.push(() => gw.close());
     expect(statSync(path).mode & 0o777).toBe(0o660);
     const ws = await open(`ws+unix://${path}:/rpc`);
-    ws.send(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "angelus.hello", params: { version: 1 } }));
+    ws.send(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "angelus.hello", params: { version: 2 } }));
     const got = collect(ws);
     await until("hello", () => got.length === 1);
     expect(JSON.stringify(got[0])).toContain("principal");
