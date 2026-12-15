@@ -55,7 +55,7 @@ additions, none on the wire:
 The same endpoint a `FormsClient` dials: JSON-RPC 2.0, one frame per WebSocket text
 message. Behind the edge that is the same-origin `/rpc` with `edgeSession()`; from
 Node, `bearer(token)` or `apiKey(key)`. The first call on a connection is
-`angelus.hello {version: 1}`; its answer names the capabilities and the caller's
+`angelus.hello {version: 2}`; its answer names the capabilities and the caller's
 principal. The client does this on every connect.
 
 An `AriaClient` dials its own connection. `figaro.follow` replaces the channel
@@ -65,7 +65,7 @@ one connection would silence each other. One connection, one kind of follower.
 The local `figaro-forms-bridge` allows only `angelus.hello`, `figaro.follow` and
 `figaro.form` (and `figaro.set`, `form.create` with `--write`). It refuses
 `figaro.read`, `figaro.qua`, `figaro.interrupt`, `figaro.fork` and `figaro.list`,
-so an aria client cannot sit behind it as it stands. A daemon's `[door.web]`
+so an aria client cannot sit behind it as it stands. A daemon's `[endpoint.web]`
 passes them, subject to policy.
 
 ## Methods
@@ -186,7 +186,7 @@ beginning `error` with the daemon's words. `idle: false` means a queued message
 starts another turn. `rpc.DoneEntry` carries no turn number. See "Which turn ended"
 for how the library supplies it. `figaro.closed {figaro_id}`
 says the aria's endpoint closed (kill, drain); the connection stays up.
-`door.lapsed {reason, after_ms}` says the connection will be closed by the daemon's
+`endpoint.lapsed {reason, after_ms}` says the connection will be closed by the daemon's
 age limit; reconnect.
 
 ## The fold: messages, the open tail, the cursor

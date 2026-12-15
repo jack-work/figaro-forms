@@ -231,6 +231,6 @@ npm run vectors      # regenerate patch vectors and the key catalog from figaro'
 ```
 
 `FIGARO_FORMS_LIVE_RUNTIME=<dev runtime dir> FIGARO_FORMS_LIVE_FORM=@id npm test`
-also runs the live tests against a dev daemon with a `[door.web]`
+also runs the live tests against a dev daemon with a `[endpoint.web]`
 (`authn = "upstream"`); `node apps/demo/e2e/demo.e2e.mjs` drives the built
 demo in headless Chromium through the bridge.

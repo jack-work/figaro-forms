@@ -425,7 +425,7 @@ production shape (a unix socket behind the edge) cannot be put in test mode, and
 it logs `faults armed on PATH: this gateway is in test mode`. Without the flag
 nothing is wrapped.
 
-- `{"op":"upstream.lapse","notice":true}`: end the live upstream legs now (with `door.lapsed`
+- `{"op":"upstream.lapse","notice":true}`: end the live upstream legs now (with `endpoint.lapsed`
   first when `notice`), as gluck's daemon does at bearer expiry; `leg`, `ms` (after).
 - `{"op":"upstream.bearer","ms":3000}`: every new upstream leg lapses ms after it opens and
   the gateway is told so, so handovers come every ms; `"ms":null` ends it.
@@ -458,7 +458,7 @@ followed (and every aria a `figaro.qua` followed), then switches.
 - When: from expiry minus a quarter of the bearer's life (2 s to 60 s) it waits for
   a quiet moment (no open turn, no request waiting, no frame for 500 ms) and moves
   between turns; at expiry minus 8 percent (1 s to 10 s) it moves anyway, mid-turn.
-  A `door.lapsed` notice it did not expect moves at once and is never passed on.
+  A `endpoint.lapsed` notice it did not expect moves at once and is never passed on.
 - What it follows again: one entry per form, keyed by the `figaro_id` the daemon's follow reply names, so an
   unfollow by the id, by the name or by a prefix (the unfollow reply names the form too) clears it. The follow is
   replayed as the page asked it: a follow by name is replayed by name, so the new leg resolves the name again.
@@ -592,7 +592,7 @@ After=network-online.target figchat-speech.service
 
 [Service]
 ExecStart=figaro-gateway \
-  --upstream-url wss://gluck.example.ts.net:7445/door \
+  --upstream-url wss://gluck.example.ts.net:7445/ \
   --speech-socket /run/figchat/speech.sock \
   --store gluck \
   --listen-socket /run/figaro-gateway/gateway.sock \
