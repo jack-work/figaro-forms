@@ -3,6 +3,8 @@ import { applyRoot, type Patch } from "../src/patch.js";
 import type { Dial, Socket, SocketEvents } from "../src/rpc.js";
 import type { FormAccess, FormView } from "../src/wire.js";
 
+export const daemonProtocol = 2;
+
 interface FakeForm {
   value: JsonObject;
   version: number;
@@ -118,7 +120,7 @@ export class FakeDaemon {
   }
 
   lapse(): void {
-    for (const c of this.conns) if (c.open) this.notify(c, "door.lapsed", { reason: "age", after_ms: 1 });
+    for (const c of this.conns) if (c.open) this.notify(c, "endpoint.lapsed", { reason: "age", after_ms: 1 });
     queueMicrotask(() => this.drop("lapsed"));
   }
 
@@ -158,9 +160,12 @@ export class FakeDaemon {
     if (held.length > 1) return err(`${f.method}: the name ${ref} is held by ${held.length} forms (${held.join(", ")}); name one by id`);
     const id = held[0] ?? ref;
     switch (f.method) {
-      case "angelus.hello":
-        this.reply(c, f.id, { result: { version: 1, capabilities: this.capabilities, node: "n1", principal: { kind: "user", id: "gluck" } } });
+      case "angelus.hello": {
+        const asked = (f.params as { version?: number } | undefined)?.version;
+        if (asked !== daemonProtocol) return err(`protocol version ${asked}; this node speaks ${daemonProtocol}`);
+        this.reply(c, f.id, { result: { version: daemonProtocol, capabilities: this.capabilities, node: "n1", principal: { kind: "user", id: "gluck" } } });
         return;
+      }
       case "figaro.follow": {
         const answer = this.followAnswers.shift();
         if (answer && "hold" in answer) return;

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { Dial, Socket, SocketEvents } from "figaro-forms";
+import { method as wire, type Dial, type Socket, type SocketEvents } from "figaro-forms";
 import { FollowBook } from "./follows.js";
 
 export interface HandoverOptions {
@@ -15,7 +15,7 @@ export interface HandoverOptions {
 }
 
 const reserved = (id: unknown): boolean => typeof id === "number" && id < 0;
-const lapsed = "door.lapsed";
+const lapsed = wire.lapsed;
 
 interface Leg {
   readonly socket: Socket;

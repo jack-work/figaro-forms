@@ -127,7 +127,7 @@ describe("upstream handover", () => {
     expect(upstream.legs).toBeGreaterThanOrEqual(4);
     expect(lines.filter((l) => l.startsWith("upstream handover done"))).toHaveLength(upstream.legs - 1);
     expect(p.closed).toEqual([]);
-    expect(p.frames.some((f) => f.includes("door.lapsed"))).toBe(false);
+    expect(p.frames.some((f) => f.includes("endpoint.lapsed"))).toBe(false);
     expect(p.frames).toEqual(ref);
     expect(fake.conns.filter((c) => c.open)).toHaveLength(2);
   }, 20_000);
@@ -455,7 +455,7 @@ describe("upstream handover", () => {
     await until("a second leg", () => upstream.legs === 2);
     await tick(200);
     expect(lines.some((l) => l.startsWith("upstream handover done (lapse notice)"))).toBe(true);
-    expect(p.frames.some((f) => f.includes("door.lapsed"))).toBe(false);
+    expect(p.frames.some((f) => f.includes("endpoint.lapsed"))).toBe(false);
     expect(p.closed).toEqual([]);
   }, 10_000);
 

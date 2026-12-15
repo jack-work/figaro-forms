@@ -1,6 +1,6 @@
 import { chmod, rm } from "node:fs/promises";
 import { createServer, type Server } from "node:net";
-import type { Dial, Socket, SocketEvents } from "figaro-forms";
+import { method as wire, type Dial, type Socket, type SocketEvents } from "figaro-forms";
 import type { WebSocket } from "ws";
 import type { SpeechDial, SpeechSession } from "./speech.js";
 
@@ -136,7 +136,7 @@ export class Faults {
           if (dead) return;
           this.cuts++;
           if (!notice) return end(lapseReason);
-          outer.message(JSON.stringify({ jsonrpc: "2.0", method: "door.lapsed", params: { reason: lapseReason, after_ms: 0 } }));
+          outer.message(JSON.stringify({ jsonrpc: "2.0", method: wire.lapsed, params: { reason: lapseReason, after_ms: 0 } }));
           setTimeout(() => end(lapseReason), 50);
         },
       };

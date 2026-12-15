@@ -45,6 +45,19 @@ describe.skipIf(!bin)("gateway against a disposable figaro daemon (FIGARO_BIN)",
     await daemon?.stop();
   }, 60_000);
 
+  it("relays a browser's hello: protocol 2 is answered as 2, protocol 1 is refused by name", async () => {
+    const rpc = new WebSocket(`ws://127.0.0.1:${port}/rpc`, { headers: good });
+    const replies: Record<string, unknown>[] = [];
+    rpc.on("message", (d) => replies.push(JSON.parse(d.toString()) as Record<string, unknown>));
+    await new Promise<void>((ok) => rpc.once("open", () => ok()));
+    rpc.send(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "angelus.hello", params: { version: 2 } }));
+    rpc.send(JSON.stringify({ jsonrpc: "2.0", id: 2, method: "angelus.hello", params: { version: 1 } }));
+    await until("both hellos", () => replies.some((r) => r.id === 1) && replies.some((r) => r.id === 2));
+    expect(replies.find((r) => r.id === 1)).toMatchObject({ result: { version: 2 } });
+    expect(JSON.stringify(replies.find((r) => r.id === 2)?.error)).toContain("protocol version 1; this node speaks 2");
+    rpc.close();
+  });
+
   it("speaks a tool turn's prose, in order, while the turn runs, prompted through /rpc", async () => {
     const id = daemon.newAria("seed");
     await sleep(800);
@@ -57,7 +70,7 @@ describe.skipIf(!bin)("gateway against a disposable figaro daemon (FIGARO_BIN)",
     const replies: Record<string, unknown>[] = [];
     rpc.on("message", (d) => replies.push(JSON.parse(d.toString()) as Record<string, unknown>));
     await new Promise<void>((ok) => rpc.once("open", () => ok()));
-    rpc.send(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "angelus.hello", params: { version: 1 } }));
+    rpc.send(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "angelus.hello", params: { version: 2 } }));
     await until("hello", () => replies.some((r) => r.id === 1));
     rpc.send(JSON.stringify({ jsonrpc: "2.0", id: 2, method: "figaro.qua", params: { figaro_id: id, text: "[tool] run it" } }));
     await until("qua", () => replies.some((r) => r.id === 2));

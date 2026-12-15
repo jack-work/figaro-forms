@@ -37,7 +37,7 @@ async function edge(webSock: string, user: string): Promise<string> {
   await new Promise<void>((ok) => srv.listen(0, "127.0.0.1", ok));
   cleanups.push(() => new Promise<void>((ok) => srv.close(() => ok())));
   const addr = srv.address();
-  return `ws://127.0.0.1:${typeof addr === "object" && addr ? addr.port : 0}/door`;
+  return `ws://127.0.0.1:${typeof addr === "object" && addr ? addr.port : 0}/`;
 }
 
 function until(r: Replica, pred: () => boolean, ms = 5000): Promise<void> {
