@@ -394,7 +394,8 @@ followed (and every aria a `figaro.qua` followed), then switches.
 - When: from expiry minus a quarter of the bearer's life (2 s to 60 s) it waits for
   a quiet moment (no open turn, no request waiting, no frame for 500 ms) and moves
   between turns; at expiry minus 8 percent (1 s to 10 s) it moves anyway, mid-turn.
-  A `endpoint.lapsed` notice it did not expect moves at once and is never passed on.
+  A lapse notice it did not expect moves at once and is never passed on: `endpoint.lapsed`, or
+  `door.lapsed`, which the 0.104 line sends a leg whose page said hello 1 (dropped with protocol 1).
 - What it follows again: one entry per form, keyed by the `figaro_id` the daemon's follow reply names, so an
   unfollow by the id, by the name or by a prefix (the unfollow reply names the form too) clears it. The follow is
   replayed as the page asked it: a follow by name is replayed by name, so the new leg resolves the name again.

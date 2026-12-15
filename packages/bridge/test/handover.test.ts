@@ -459,6 +459,25 @@ describe("upstream handover", () => {
     expect(p.closed).toEqual([]);
   }, 10_000);
 
+  it("moves on the protocol 1 lapse notice a 0.104 daemon sends a page that said hello 1, and never passes it on", async () => {
+    const fake = new FakeAria();
+    fake.addAria(id);
+    const upstream = faultyUpstream(fake, 60_000);
+    const p = page();
+    const lines: string[] = [];
+    const sock = await handoverDial(upstream.dial, { renew: upstream.renew, log: (l) => lines.push(l), quietMs: 50 })(p.events);
+    cleanups.push(() => sock.close());
+    sock.send(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "figaro.follow", params: { figaro_id: id } }));
+    await until("follow answer", () => p.replies.some((r) => r.id === 1));
+    const notice = JSON.stringify({ jsonrpc: "2.0", method: "door.lapsed", params: { reason: lapseReason, after_ms: 0 } });
+    for (const c of fake.conns) if (c.open) c.events.message(notice);
+    await until("a second leg", () => upstream.legs === 2);
+    await tick(200);
+    expect(lines.some((l) => l.startsWith("upstream handover done (lapse notice)"))).toBe(true);
+    expect(p.frames.some((f) => f.includes("lapsed"))).toBe(false);
+    expect(p.closed).toEqual([]);
+  }, 10_000);
+
   it("moves before a lapse the upstream gives no notice of", async () => {
     const fake = new FakeAria();
     fake.addAria(id);
