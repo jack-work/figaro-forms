@@ -268,7 +268,12 @@ export const wellKnownKeys: readonly KeyDoc[] = [
   },
   {
     "key": "system.history",
-    "short": "Protected; \"short\" keeps this form's log to about one checkpoint interval: a checkpoint every 64 records, two kept, records below the older one dropped by the retention sweep, and done or cancelled queue entries deleted once they are older than [store] queue_grace_days. Studiers keep their own history in their librettos. Refused on a conversation-bound form",
+    "short": "Protected; \"short\" checkpoints this form every 64 records and keeps two, lets the retention sweep drop records older than system.retention.keep (30 days unless set) and below the older checkpoint, and deletes done or cancelled queue entries once they are older than [store] queue_grace_days; figaro form log reads what is kept. Studiers keep their own history in their librettos. Refused on a conversation-bound form",
+    "mode": "user"
+  },
+  {
+    "key": "system.retention.keep",
+    "short": "Owner-held; how long this form's records stay readable by figaro form log (90m, 12h, 30d): the retention sweep keeps every record that landed within it, whatever the checkpoints allow. Unset on a short-history form means 30d; retention.mode none still keeps everything. Refused on a conversation-bound form",
     "mode": "user"
   },
   {
@@ -309,6 +314,16 @@ export const wellKnownKeys: readonly KeyDoc[] = [
   {
     "key": "truncation",
     "short": "Last tool truncation notice",
+    "mode": "system"
+  },
+  {
+    "key": "runtime.sandbox_bound",
+    "short": "The box this figaro's tools were last bound to, written by the daemon when it binds them; kill and the next wake end the figaro's sessions there as well as in system.sandbox",
+    "mode": "system"
+  },
+  {
+    "key": "runtime.sandbox_unreaped.\u003cbox\u003e",
+    "short": "Set when this figaro moved out of a box and its sessions there could not be ended: names the box, the scope and when it left. The daemon retries at each turn and on kill, and removes the key once they are ended",
     "mode": "system"
   },
   {
