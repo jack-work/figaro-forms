@@ -15,7 +15,7 @@ export interface HandoverOptions {
 }
 
 const reserved = (id: unknown): boolean => typeof id === "number" && id < 0;
-const lapsed = wire.lapsed;
+const lapseNotices: ReadonlySet<string> = new Set([wire.lapsed, "door.lapsed"]);
 
 interface Leg {
   readonly socket: Socket;
@@ -370,7 +370,7 @@ class Handover {
       if (leg === this.retired) this.retire(leg, leg.overdue === true);
       return;
     }
-    if (f.method === lapsed) {
+    if (typeof f.method === "string" && lapseNotices.has(f.method)) {
       if (leg === this.current) void this.move(leg, "lapse notice");
       return;
     }

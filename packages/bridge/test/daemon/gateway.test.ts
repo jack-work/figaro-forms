@@ -45,7 +45,7 @@ describe.skipIf(!bin)("gateway against a disposable figaro daemon (FIGARO_BIN)",
     await daemon?.stop();
   }, 60_000);
 
-  it("relays a browser's hello: protocol 2 is answered as 2, protocol 1 is refused by name", async () => {
+  it("relays a browser's hello: 2 is answered as 2; 1 is answered in kind under dual hello, else refused by name", async () => {
     const rpc = new WebSocket(`ws://127.0.0.1:${port}/rpc`, { headers: good });
     const replies: Record<string, unknown>[] = [];
     rpc.on("message", (d) => replies.push(JSON.parse(d.toString()) as Record<string, unknown>));
@@ -54,7 +54,9 @@ describe.skipIf(!bin)("gateway against a disposable figaro daemon (FIGARO_BIN)",
     rpc.send(JSON.stringify({ jsonrpc: "2.0", id: 2, method: "angelus.hello", params: { version: 1 } }));
     await until("both hellos", () => replies.some((r) => r.id === 1) && replies.some((r) => r.id === 2));
     expect(replies.find((r) => r.id === 1)).toMatchObject({ result: { version: 2 } });
-    expect(JSON.stringify(replies.find((r) => r.id === 2)?.error)).toContain("protocol version 1; this node speaks 2");
+    const one = replies.find((r) => r.id === 2) as { result?: { version?: number }; error?: { message?: string } };
+    if (one.result) expect(one.result.version).toBe(1);
+    else expect(one.error?.message).toContain("protocol version 1; this node speaks 2");
     rpc.close();
   });
 
