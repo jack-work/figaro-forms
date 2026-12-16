@@ -55,7 +55,7 @@ describe.skipIf(!bin)("conformance against a disposable figaro daemon (FIGARO_BI
 
   it("catches up a finished turn the daemon holds, then follows a prompt sent through the daemon", async () => {
     const id = daemon.newAria("seed");
-    await sleep(800);
+    await daemon.seeded(id);
     const c = connect();
     const a = await attend(c, id);
     expect(a.s.snapshot().view.closed).toMatchObject([{ turn: 1, from: 0, inquiry: "seed", role: "output", nodes: [{ type: "prose", markdown: "Buongiorno, signore. Largo al factotum. " }] }]);
@@ -76,7 +76,7 @@ describe.skipIf(!bin)("conformance against a disposable figaro daemon (FIGARO_BI
 
   it("carries a tool call as one node that runs and then reports its arguments and output", async () => {
     const id = daemon.newAria("seed");
-    await sleep(800);
+    await daemon.seeded(id);
     const c = connect();
     const a = await attend(c, id);
     await a.s.qua("[tool] run it");
@@ -92,7 +92,7 @@ describe.skipIf(!bin)("conformance against a disposable figaro daemon (FIGARO_BI
 
   it("shows a message sent mid-turn as a steering node", async () => {
     const id = daemon.newAria("seed");
-    await sleep(800);
+    await daemon.seeded(id);
     const c = connect();
     const a = await attend(c, id);
     await a.s.qua("[slowtool] go");
@@ -105,7 +105,7 @@ describe.skipIf(!bin)("conformance against a disposable figaro daemon (FIGARO_BI
 
   it("ends a refused turn with the provider's words in the reason", async () => {
     const id = daemon.newAria("seed");
-    await sleep(800);
+    await daemon.seeded(id);
     const c = connect();
     const a = await attend(c, id);
     await a.s.qua("[boom] now");
@@ -119,7 +119,7 @@ describe.skipIf(!bin)("conformance against a disposable figaro daemon (FIGARO_BI
 
   it("resumes across a dropped connection mid-reply with no gap and no duplicate", async () => {
     const id = daemon.newAria("seed");
-    await sleep(800);
+    await daemon.seeded(id);
     const c = connect();
     const a = await attend(c, id);
     await a.s.qua("[slow] stream for a while");
@@ -134,7 +134,7 @@ describe.skipIf(!bin)("conformance against a disposable figaro daemon (FIGARO_BI
 
   it("resumes in a second client from the cursor of the first, and holds the same new turn", async () => {
     const id = daemon.newAria("seed");
-    await sleep(800);
+    await daemon.seeded(id);
     const a = connect();
     const first = await attend(a, id);
     await first.s.qua("say hi");
@@ -153,7 +153,7 @@ describe.skipIf(!bin)("conformance against a disposable figaro daemon (FIGARO_BI
 
   it("interrupts a running turn and reports it as interrupted", async () => {
     const id = daemon.newAria("seed");
-    await sleep(800);
+    await daemon.seeded(id);
     const c = connect();
     const a = await attend(c, id);
     await a.s.qua("[slow] stream for a while");
@@ -167,7 +167,7 @@ describe.skipIf(!bin)("conformance against a disposable figaro daemon (FIGARO_BI
 
   it("lists figaros, forks one, and attends the fork", async () => {
     const id = daemon.newAria("seed");
-    await sleep(800);
+    await daemon.seeded(id);
     const c = connect();
     const list = await c.list();
     expect(list.rows.map((r) => r.id)).toContain(id);
@@ -179,7 +179,7 @@ describe.skipIf(!bin)("conformance against a disposable figaro daemon (FIGARO_BI
 
   it("lets a read-only principal attend, and refuses it a qua, an interrupt and a fork in the daemon's words", async () => {
     const id = daemon.newAria("seed");
-    await sleep(800);
+    await daemon.seeded(id);
     const v = connect("viewer");
     const a = await attend(v, id);
     expect(a.s.snapshot().view.closed).toMatchObject([{ turn: 1, inquiry: "seed" }]);

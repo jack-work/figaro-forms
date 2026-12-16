@@ -13,6 +13,7 @@ export interface Daemon {
   dial(user: string): Dial;
   figaro(...args: string[]): string;
   newAria(prompt: string): string;
+  seeded(id: string, ms?: number): Promise<void>;
   stop(): Promise<void>;
 }
 
@@ -84,6 +85,15 @@ export async function startDaemon(bin: string): Promise<Daemon> {
       const id = /"aria_id":"([0-9a-f]+)"/.exec(out)?.[1];
       if (!id) throw new Error(`no aria id in ${out}`);
       return id;
+    },
+    seeded: async (id, ms = 20_000) => {
+      const end = Date.now() + ms;
+      for (;;) {
+        const row = (JSON.parse(figaro("list", "-j")) as { id: string; state?: string; message_count?: number }[]).find((r) => r.id === id);
+        if (row?.state === "idle" && (row.message_count ?? 0) >= 2) return;
+        if (Date.now() > end) throw new Error(`timed out waiting for the seed turn of ${id} to end (${row?.state}, ${row?.message_count} messages)`);
+        await sleep(50);
+      }
     },
     stop: async () => {
       spawnSync(bin, ["stop", "-f"], { env, cwd: join(root, "work"), input: "", timeout: 30_000 });
