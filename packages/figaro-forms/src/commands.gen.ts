@@ -71,7 +71,7 @@ export const commandDocs: readonly CommandDoc[] = [
     ],
     "group": "Prompt",
     "help": "Render an aria's message history",
-    "usage": "show [\u003cid\u003e] [-n N | --from A [--to B] | --before T | -a] [--max-bytes N] [-j] [-o] [-v] [-l]",
+    "usage": "show [\u003cid\u003e] [-n N | --from A [--to B] | --before T | -a] [--max-bytes N] [-j] [-o] [-v] [-l] | show [\u003cid\u003e]:\u003cturn\u003e[.\u003cblock\u003e] --exact",
     "args": [
       {
         "name": "aria",
@@ -135,6 +135,10 @@ export const commandDocs: readonly CommandDoc[] = [
         "short": "n",
         "value": "count",
         "help": "Show the last N turns (paginate backwards from the end)"
+      },
+      {
+        "long": "exact",
+        "help": "Print one turn's single prose block exactly as the log stores it, nothing added; needs \u003cid\u003e:\u003cturn\u003e[.\u003cblock\u003e]"
       }
     ],
     "complete": "arias",
