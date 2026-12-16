@@ -453,8 +453,7 @@ describe("upstream handover", () => {
     upstream.faults.apply({ op: "upstream.lapse", notice: true });
     await until("a lapse", () => upstream.lapses >= 1, 4_000);
     await until("a second leg", () => upstream.legs === 2);
-    await tick(200);
-    expect(lines.some((l) => l.startsWith("upstream handover done (lapse notice)"))).toBe(true);
+    await until("the handover to finish", () => lines.some((l) => l.startsWith("upstream handover done (lapse notice)")));
     expect(p.frames.some((f) => f.includes("endpoint.lapsed"))).toBe(false);
     expect(p.closed).toEqual([]);
   }, 10_000);
@@ -472,8 +471,7 @@ describe("upstream handover", () => {
     const notice = JSON.stringify({ jsonrpc: "2.0", method: "door.lapsed", params: { reason: lapseReason, after_ms: 0 } });
     for (const c of fake.conns) if (c.open) c.events.message(notice);
     await until("a second leg", () => upstream.legs === 2);
-    await tick(200);
-    expect(lines.some((l) => l.startsWith("upstream handover done (lapse notice)"))).toBe(true);
+    await until("the handover to finish", () => lines.some((l) => l.startsWith("upstream handover done (lapse notice)")));
     expect(p.frames.some((f) => f.includes("lapsed"))).toBe(false);
     expect(p.closed).toEqual([]);
   }, 10_000);
