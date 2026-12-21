@@ -2231,6 +2231,55 @@
    }
   },
   {
+   "name": "retire, speaking before the first ready, and that ready comes after the stream was retired: the session still becomes ready once the fresh stream is",
+   "mode": "retire",
+   "steps": [
+    {
+     "text": {
+      "type": "speaking",
+      "turn": 1
+     }
+    },
+    {
+     "pause": 1800
+    },
+    {
+     "text": {
+      "type": "quiet"
+     }
+    },
+    {
+     "until": "ready"
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#1"
+    },
+    {
+     "end": true
+    }
+   ],
+   "expect": {
+    "quas": [
+     "first question over and out"
+    ],
+    "last": "done",
+    "streams": 2
+   },
+   "hf": {
+    "idleMs": 600
+   },
+   "speech": {
+    "idleMs": 800,
+    "firstReadyAfterMs": 2000
+   }
+  },
+  {
    "name": "mute during a reply, quiet, then unmute, pass: one fresh stream after unmute, and the next phrase is sent",
    "mode": "pass",
    "steps": [

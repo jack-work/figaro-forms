@@ -40,6 +40,7 @@ export interface FakeSpeech {
   phrasesHeard: number;
   streamIdleMs: number | undefined;
   streamBusyFrom: number | undefined;
+  firstReadyAfterMs: number | undefined;
   dropStream(how: "error" | "done" | "close"): boolean;
   stop(): Promise<void>;
 }
@@ -64,7 +65,7 @@ export async function startFakeSpeech(): Promise<FakeSpeech> {
   const calls: SpeechCall[] = [];
   const server = createServer();
   const ws = new WebSocketServer({ noServer: true });
-  const fake: FakeSpeech = { path, calls, pcmPerText: 480, audioId: "a-1", rejectVoice: false, failAfterFirstAudio: false, heldEnds: [], holdUrl: undefined, replays: [], clips: [], lookups: [], streamAudioId: "clip-2", attached: [], sttStatus: 200, keyed: {}, sttReply: { text: "hello figaro", duration_ms: 1200, audio_id: "clip-1" }, streams: [], streamReady: true, streamFailAfter: undefined, streamScript: undefined, streamClosesOnEnd: true, streamLateFinal: undefined, streamPhrases: undefined, phrasesHeard: 0, streamIdleMs: undefined, streamBusyFrom: undefined, dropStream: (how) => {
+  const fake: FakeSpeech = { path, calls, pcmPerText: 480, audioId: "a-1", rejectVoice: false, failAfterFirstAudio: false, heldEnds: [], holdUrl: undefined, replays: [], clips: [], lookups: [], streamAudioId: "clip-2", attached: [], sttStatus: 200, keyed: {}, sttReply: { text: "hello figaro", duration_ms: 1200, audio_id: "clip-1" }, streams: [], streamReady: true, streamFailAfter: undefined, streamScript: undefined, streamClosesOnEnd: true, streamLateFinal: undefined, streamPhrases: undefined, phrasesHeard: 0, streamIdleMs: undefined, streamBusyFrom: undefined, firstReadyAfterMs: undefined, dropStream: (how) => {
     const s = [...fake.streams].reverse().find((x) => !x.closed);
     if (!s) return false;
     s.closedBy = "speech";
@@ -161,7 +162,11 @@ function answerStream(fake: FakeSpeech, url: string, socket: WebSocket, session:
     socket.close(1011);
     return;
   }
-  if (fake.streamReady) socket.send(JSON.stringify({ type: "ready" }));
+  const ready = (): void => {
+    if (!call.closed) socket.send(JSON.stringify({ type: "ready" }));
+  };
+  if (fake.streamReady && index === 0 && fake.firstReadyAfterMs !== undefined) setTimeout(ready, fake.firstReadyAfterMs);
+  else if (fake.streamReady) ready();
   let idle: ReturnType<typeof setTimeout> | undefined;
   const quiet = (): void => {
     clearTimeout(idle);

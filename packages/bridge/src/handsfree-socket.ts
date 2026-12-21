@@ -186,7 +186,7 @@ export function attendHandsfree(o: HandsfreeOptions, ws: WebSocket, req: Incomin
         s.ready = true;
         for (const b of s.held.splice(0)) s.up.send(b, { binary: true });
         s.heldBytes = 0;
-        if (s.gen === 1) begin();
+        if (!speechReady) begin();
         return;
       }
       if ((f.type === "partial" || f.type === "final") && typeof f.text === "string" && typeof f.offset_ms === "number") {

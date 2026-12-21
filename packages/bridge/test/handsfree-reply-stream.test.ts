@@ -24,7 +24,7 @@ interface Row {
   readonly name: string;
   readonly mode: "pass" | "fill" | "retire";
   readonly hf?: Record<string, unknown>;
-  readonly speech?: { idleMs?: number; busyFrom?: number };
+  readonly speech?: { idleMs?: number; busyFrom?: number; firstReadyAfterMs?: number };
   readonly steps: Step[];
   readonly expect: {
     readonly quas: string[];
@@ -68,6 +68,7 @@ async function run(row: Row, cleanups: (() => Promise<void> | void)[]) {
   speech.streamPhrases = fixture.phrases;
   speech.streamIdleMs = row.speech?.idleMs;
   speech.streamBusyFrom = row.speech?.busyFrom;
+  speech.firstReadyAfterMs = row.speech?.firstReadyAfterMs;
   const asUser = new FakeAria();
   const own = new FakeAria();
   asUser.addAria(g.aria);
