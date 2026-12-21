@@ -1,4 +1,5 @@
 import { request } from "node:http";
+import { cutIds } from "./ids.js";
 
 export interface DictationOptions {
   readonly socket: string;
@@ -49,7 +50,7 @@ export class Dictations {
       req.once("error", () => ok(0));
       req.end();
     });
-    this.o.log?.(`dictation ${status === 200 ? "keyed" : `not keyed (${status || "unreachable"})`} audio_id=${id} key=${key} session=${session}`);
+    this.o.log?.(`dictation ${status === 200 ? "keyed" : `not keyed (${status || "unreachable"})`} audio_id=${id} key=${cutIds(key)} session=${session}`);
     return status === 200;
   }
 }
