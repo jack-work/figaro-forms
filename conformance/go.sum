@@ -1,7 +1,7 @@
 github.com/davecgh/go-spew v1.1.1 h1:vj9j/u1bqnvCEfJOwUhtlOARqs3+rkHYY13jYWTU97c=
 github.com/davecgh/go-spew v1.1.1/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
-github.com/jack-work/figaro v0.104.0 h1:ipDggYdh/XdROkATd68gKIdt0pubqJmNDc6kouhjgtU=
-github.com/jack-work/figaro v0.104.0/go.mod h1:Yb6wOaLrHlbDIBc7fxgZH77ahd9zk4QgAWizFTfnyZQ=
+github.com/jack-work/figaro v0.104.5 h1:L7/BjLLCLdGcH1i17YJh/n9SwdnruOEeuliDQqhP024=
+github.com/jack-work/figaro v0.104.5/go.mod h1:Yb6wOaLrHlbDIBc7fxgZH77ahd9zk4QgAWizFTfnyZQ=
 github.com/pmezard/go-difflib v1.0.0 h1:4DBwDE0NGyQoBHbLQYPwSUPoCMWR5BEzIk/f1lZbAQM=
 github.com/pmezard/go-difflib v1.0.0/go.mod h1:iKH77koFhYxTK1pcRnkKkqfTogsbg7gZNVY4sRDYZ/4=
 github.com/stretchr/testify v1.11.1 h1:7s2iGBzp5EwR7/aIZr8ao5+dra3wiQyKjjFuvgVKu7U=
