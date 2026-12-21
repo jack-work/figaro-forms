@@ -12,6 +12,9 @@ import { startGateway, type Gateway } from "../src/gateway.js";
 import { speechOverSocket } from "../src/speech.js";
 import { startFakeSpeech, type FakeSpeech } from "./fake-speech.js";
 import searchFixture from "./fixtures/search.json" with { type: "json" };
+import sayGateway from "./fixtures/say-gateway.json" with { type: "json" };
+import { SayRegistry } from "../src/say-window.js";
+import { DailyCounters } from "../src/daily-counters.js";
 
 const id = "0123456789abcdef0123456789abcdef";
 const secret = "s".repeat(40);
@@ -405,7 +408,7 @@ describe("figaro gateway", () => {
     const ws = await open(`ws://127.0.0.1:${port}/audio/${id}`);
     const got = collect(ws);
     await until("ready", () => ofType(got, "ready").length === 1);
-    expect(ofType(got, "ready")[0]).toEqual({ type: "ready", aria: id, store: "gluck" });
+    expect(ofType(got, "ready")[0]).toEqual({ type: "ready", aria: id, store: "gluck", input: true });
     fake.openTurn(id, 1, "hi");
     fake.update(id, 1, [prose(0, "Hello there. Rest")]);
     await until("audio", () => got.some((f) => Buffer.isBuffer(f)));
@@ -461,10 +464,12 @@ describe("figaro gateway", () => {
     ws.close();
     await until("closed log", () => lines.some((l) => l.startsWith("audio: closed")));
     const text = lines.join("\n");
-    expect(text).toContain(`audio: connect aria=${id} user=gluck`);
-    expect(text).toContain(`audio: follow ready aria=${id}`);
-    expect(text).toContain(`turn seen aria=${id} turn=1`);
-    expect(text).toContain(`tts open aria=${id} turn=1 key=gluck/${id}:1/out`);
+    const short = id.slice(0, 8);
+    expect(text).toContain(`audio: connect aria=${short} user=gluck`);
+    expect(text).toContain(`audio: follow ready aria=${short}`);
+    expect(text).toContain(`turn seen aria=${short} turn=1`);
+    expect(text).toContain(`tts open aria=${short} turn=1`);
+    expect(text).not.toContain(id);
     expect(text).toMatch(/tts done aria=\w+ turn=1 chunks=\d+ bytes=\d+ audio_id=a-1/);
     expect(text).toMatch(/audio: closed aria=\w+ code=\d+ reason=.* json=\d+ binary=[1-9]/);
     expect(text).not.toContain("hunter2");
@@ -478,7 +483,8 @@ describe("figaro gateway", () => {
     const a = await open(`ws://127.0.0.1:${port}/audio/${gone}`);
     await until("gone", () => ofType(collect(a), "error").length === 1);
     expect(ofType(collect(a), "error")[0]).toMatchObject({ code: "aria_gone" });
-    expect(lines.join("\n")).toContain(`audio: follow failed aria=${gone} code=aria_gone`);
+    expect(lines.join("\n")).toContain(`audio: follow failed aria=${gone.slice(0, 8)} code=aria_gone`);
+    expect(lines.join("\n")).not.toContain(gone);
 
     const denied = "e".repeat(32);
     fake.addAria(denied);
@@ -486,7 +492,8 @@ describe("figaro gateway", () => {
     const b = await open(`ws://127.0.0.1:${port}/audio/${denied}`);
     await until("denied", () => ofType(collect(b), "error").length === 1);
     expect(ofType(collect(b), "error")[0]).toMatchObject({ code: "denied", text: expect.stringContaining("lacks listen") });
-    expect(lines.join("\n")).toContain(`audio: follow failed aria=${denied} code=denied`);
+    expect(lines.join("\n")).toContain(`audio: follow failed aria=${denied.slice(0, 8)} code=denied`);
+    expect(lines.join("\n")).not.toContain(denied);
     await until("closed", () => b.readyState === WebSocket.CLOSED);
   });
 
@@ -500,7 +507,7 @@ describe("figaro gateway", () => {
     expect(lines.join("\n")).toContain("store spain is not served here");
     const own = await open(`ws://127.0.0.1:${port}/audio/gluck/${id}`);
     await until("ready", () => ofType(collect(own), "ready").length === 1);
-    expect(ofType(collect(own), "ready")[0]).toEqual({ type: "ready", aria: id, store: "gluck" });
+    expect(ofType(collect(own), "ready")[0]).toEqual({ type: "ready", aria: id, store: "gluck", input: true });
   });
 
   it("answers a speech service that cannot be reached with a speech error frame and a log line", async () => {
@@ -620,4 +627,47 @@ describe("figaro gateway", () => {
     expect(speech.calls.length).toBe(calls);
   });
 
+});
+
+describe("/audio?follow=say (fixture rows)", () => {
+  for (const row of sayGateway.rows) {
+    it(`${row.name}: ${row.defends}`, async () => {
+      const sayRegistry = new SayRegistry();
+      const watched: string[] = [];
+      cleanups.push(
+        sayRegistry.register(row.watch, id, {
+          started: (t) => watched.push(`started ${t}`),
+          chunk: (t) => {
+            if (watched[watched.length - 1] !== `chunk ${t}`) watched.push(`chunk ${t}`);
+          },
+          ended: (t, why) => watched.push(`ended ${t} ${why}`),
+        }),
+      );
+      const lines: string[] = [];
+      const dailyCounters = new DailyCounters();
+      const say = "dailyChars" in row ? { dailyChars: row.dailyChars as number } : {};
+      const { fake, port } = await rig(undefined, { sayRegistry, dailyCounters, say, log: (l) => lines.push(l) });
+      const ws = await open(`ws://127.0.0.1:${port}/audio/${id}${row.query}`);
+      const got = collect(ws);
+      await until("ready", () => ofType(got, "ready").length === 1);
+      fake.openTurn(id, 1, "q");
+      if (row.query.includes("follow=say")) ws.send(JSON.stringify({ type: "say", turn: 1 }));
+      await tick(30);
+      fake.update(id, 1, [prose(0, "Linked reply. Rest")]);
+      fake.seal(id, 1);
+      fake.done(id);
+      await until("end", () => ofType(got, "audio.end").length === 1 || ofType(got, "error").length === 1);
+      const shape: string[] = [];
+      for (const f of got) {
+        const t = Buffer.isBuffer(f) || f.type === "audio.chunk" ? "chunks" : String(f.type);
+        if (t !== "chunks" || shape[shape.length - 1] !== "chunks") shape.push(t);
+      }
+      expect(shape).toEqual(row.expect.frames);
+      if ("ready" in row.expect) expect(ofType(got, "ready")[0]).toEqual(row.expect.ready);
+      expect(watched).toEqual(row.expect.watcher);
+      for (const h of ("logHas" in row.expect ? row.expect.logHas : []) as string[]) expect(lines.some((l) => l.includes(h))).toBe(true);
+      for (const l of ("logLacks" in row.expect ? row.expect.logLacks : []) as string[]) expect(lines.filter((x) => x.includes(l))).toEqual([]);
+      if ("ttsChars" in row.expect) expect(dailyCounters.used("tts-chars")).toBe(row.expect.ttsChars);
+    });
+  }
 });

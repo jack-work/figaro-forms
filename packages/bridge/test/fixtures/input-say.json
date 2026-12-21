@@ -1,0 +1,1497 @@
+{
+  "about": "Synthetic user and reply texts differ. Authenticated gateway fetches canonical inquiry segment; no client text is accepted. Frame expectations omit only metadata unrelated to identity. Keys are synthetic constants, not captured data.",
+  "aria": "aabbccddeeff00112233445566778899",
+  "store": "demo",
+  "ready": {
+    "input": true
+  },
+  "rows": [
+    {
+      "name": "tapped second input is spoken not the reply while reply remains open",
+      "inquiry": "Composite inquiry fallback.",
+      "segments": [
+        {
+          "text": "First original user text."
+        },
+        {
+          "text": "Second tapped user text.",
+          "sender": "another-invented-user",
+          "name": "Synthetic Sender"
+        }
+      ],
+      "reply": "Distinct reply must never replace the user message.",
+      "steps": [
+        {
+          "send": {
+            "type": "say",
+            "turn": 41,
+            "source": "input",
+            "from": 0,
+            "part": 1
+          }
+        },
+        {
+          "wait": "audio.end"
+        }
+      ],
+      "expect": {
+        "frames": [
+          {
+            "type": "audio.start",
+            "key": "demo/aabbccddeeff00112233445566778899:41/input-0-1/out",
+            "say": true,
+            "format": "pcm",
+            "rate": 24000,
+            "bits": 16,
+            "channels": 1,
+            "turn": 41,
+            "source": "input",
+            "from": 0,
+            "part": 1
+          },
+          {
+            "type": "audio.chunk",
+            "offset": 0,
+            "bytes": 480,
+            "turn": 41,
+            "source": "input",
+            "from": 0,
+            "part": 1
+          },
+          {
+            "type": "audio.end",
+            "key": "demo/aabbccddeeff00112233445566778899:41/input-0-1/out",
+            "turn": 41,
+            "source": "input",
+            "from": 0,
+            "part": 1
+          }
+        ],
+        "spoken": "Second tapped user text.",
+        "speechKey": "demo/a928d99e9894989c9d7464ead625ca22:41/out"
+      },
+      "voice": "en-US-AvaMultilingualNeural"
+    },
+    {
+      "name": "first input has a separate key",
+      "inquiry": "Composite inquiry fallback.",
+      "segments": [
+        {
+          "text": "First original user text."
+        },
+        {
+          "text": "Second tapped user text.",
+          "sender": "another-invented-user",
+          "name": "Synthetic Sender"
+        }
+      ],
+      "reply": "Distinct reply must never replace the user message.",
+      "steps": [
+        {
+          "send": {
+            "type": "say",
+            "turn": 41,
+            "source": "input",
+            "from": 0,
+            "part": 0
+          }
+        },
+        {
+          "wait": "audio.end"
+        }
+      ],
+      "expect": {
+        "frames": [
+          {
+            "type": "audio.start",
+            "key": "demo/aabbccddeeff00112233445566778899:41/input-0-0/out",
+            "say": true,
+            "format": "pcm",
+            "rate": 24000,
+            "bits": 16,
+            "channels": 1,
+            "turn": 41,
+            "source": "input",
+            "from": 0,
+            "part": 0
+          },
+          {
+            "type": "audio.chunk",
+            "offset": 0,
+            "bytes": 480,
+            "turn": 41,
+            "source": "input",
+            "from": 0,
+            "part": 0
+          },
+          {
+            "type": "audio.end",
+            "key": "demo/aabbccddeeff00112233445566778899:41/input-0-0/out",
+            "turn": 41,
+            "source": "input",
+            "from": 0,
+            "part": 0
+          }
+        ],
+        "spoken": "First original user text.",
+        "speechKey": "demo/bad43d2ba9ad88fe0085defdd1a5ed16:41/out"
+      },
+      "sealed": true
+    },
+    {
+      "name": "fallback inquiry is input part zero",
+      "inquiry": "Composite inquiry fallback.",
+      "segments": [],
+      "reply": "Distinct reply must never replace the user message.",
+      "steps": [
+        {
+          "send": {
+            "type": "say",
+            "turn": 41,
+            "source": "input",
+            "from": 0,
+            "part": 0
+          }
+        },
+        {
+          "wait": "audio.end"
+        }
+      ],
+      "expect": {
+        "frames": [
+          {
+            "type": "audio.start",
+            "key": "demo/aabbccddeeff00112233445566778899:41/input-0-0/out",
+            "say": true,
+            "format": "pcm",
+            "rate": 24000,
+            "bits": 16,
+            "channels": 1,
+            "turn": 41,
+            "source": "input",
+            "from": 0,
+            "part": 0
+          },
+          {
+            "type": "audio.chunk",
+            "offset": 0,
+            "bytes": 480,
+            "turn": 41,
+            "source": "input",
+            "from": 0,
+            "part": 0
+          },
+          {
+            "type": "audio.end",
+            "key": "demo/aabbccddeeff00112233445566778899:41/input-0-0/out",
+            "turn": 41,
+            "source": "input",
+            "from": 0,
+            "part": 0
+          }
+        ],
+        "spoken": "Composite inquiry fallback.",
+        "speechKey": "demo/bad43d2ba9ad88fe0085defdd1a5ed16:41/out"
+      }
+    },
+    {
+      "name": "stored input never resolves a reply cache",
+      "inquiry": "Composite inquiry fallback.",
+      "segments": [
+        {
+          "text": "First original user text."
+        },
+        {
+          "text": "Second tapped user text.",
+          "sender": "another-invented-user",
+          "name": "Synthetic Sender"
+        }
+      ],
+      "reply": "Distinct reply must never replace the user message.",
+      "steps": [
+        {
+          "send": {
+            "type": "say",
+            "turn": 41,
+            "source": "input",
+            "from": 0,
+            "part": 1
+          }
+        },
+        {
+          "wait": "audio.stored"
+        },
+        {
+          "replay": "demo/aabbccddeeff00112233445566778899:41/input-0-1/out"
+        }
+      ],
+      "expect": {
+        "frames": [
+          {
+            "type": "audio.stored",
+            "key": "demo/aabbccddeeff00112233445566778899:41/input-0-1/out",
+            "turn": 41,
+            "source": "input",
+            "from": 0,
+            "part": 1
+          }
+        ],
+        "spoken": "",
+        "speechCalls": 0,
+        "replayKey": "demo/a928d99e9894989c9d7464ead625ca22:41/out"
+      },
+      "cached": {
+        "key": "demo/a928d99e9894989c9d7464ead625ca22:41/out",
+        "id": "synthetic-audio-id"
+      }
+    },
+    {
+      "name": "missing input part",
+      "inquiry": "Composite inquiry fallback.",
+      "segments": [
+        {
+          "text": "First original user text."
+        },
+        {
+          "text": "Second tapped user text.",
+          "sender": "another-invented-user",
+          "name": "Synthetic Sender"
+        }
+      ],
+      "reply": "Distinct reply must never replace the user message.",
+      "steps": [
+        {
+          "send": {
+            "type": "say",
+            "turn": 41,
+            "source": "input",
+            "from": 0,
+            "part": 7
+          }
+        },
+        {
+          "wait": "error"
+        }
+      ],
+      "expect": {
+        "frames": [
+          {
+            "type": "error",
+            "code": "bad-selector",
+            "turn": 41,
+            "source": "input",
+            "from": 0,
+            "part": 7
+          }
+        ],
+        "spoken": "",
+        "speechCalls": 0
+      }
+    },
+    {
+      "name": "empty input part",
+      "inquiry": "Composite inquiry fallback.",
+      "segments": [
+        {
+          "text": "First original user text."
+        },
+        {
+          "text": ""
+        }
+      ],
+      "reply": "Distinct reply must never replace the user message.",
+      "steps": [
+        {
+          "send": {
+            "type": "say",
+            "turn": 41,
+            "source": "input",
+            "from": 0,
+            "part": 1
+          }
+        },
+        {
+          "wait": "error"
+        }
+      ],
+      "expect": {
+        "frames": [
+          {
+            "type": "error",
+            "code": "bad-selector",
+            "turn": 41,
+            "source": "input",
+            "from": 0,
+            "part": 1
+          }
+        ],
+        "spoken": "",
+        "speechCalls": 0
+      }
+    },
+    {
+      "name": "nonzero from is not an output node",
+      "inquiry": "Composite inquiry fallback.",
+      "segments": [
+        {
+          "text": "First original user text."
+        },
+        {
+          "text": "Second tapped user text.",
+          "sender": "another-invented-user",
+          "name": "Synthetic Sender"
+        }
+      ],
+      "reply": "Distinct reply must never replace the user message.",
+      "steps": [
+        {
+          "send": {
+            "type": "say",
+            "turn": 41,
+            "source": "input",
+            "from": 1,
+            "part": 1
+          }
+        },
+        {
+          "wait": "error"
+        }
+      ],
+      "expect": {
+        "frames": [
+          {
+            "type": "error",
+            "code": "bad-selector"
+          }
+        ],
+        "spoken": "",
+        "speechCalls": 0
+      }
+    },
+    {
+      "name": "negative part",
+      "inquiry": "Composite inquiry fallback.",
+      "segments": [
+        {
+          "text": "First original user text."
+        },
+        {
+          "text": "Second tapped user text.",
+          "sender": "another-invented-user",
+          "name": "Synthetic Sender"
+        }
+      ],
+      "reply": "Distinct reply must never replace the user message.",
+      "steps": [
+        {
+          "send": {
+            "type": "say",
+            "turn": 41,
+            "source": "input",
+            "from": 0,
+            "part": -1
+          }
+        },
+        {
+          "wait": "error"
+        }
+      ],
+      "expect": {
+        "frames": [
+          {
+            "type": "error",
+            "code": "bad-selector"
+          }
+        ],
+        "spoken": "",
+        "speechCalls": 0
+      }
+    },
+    {
+      "name": "fractional part",
+      "inquiry": "Composite inquiry fallback.",
+      "segments": [
+        {
+          "text": "First original user text."
+        },
+        {
+          "text": "Second tapped user text.",
+          "sender": "another-invented-user",
+          "name": "Synthetic Sender"
+        }
+      ],
+      "reply": "Distinct reply must never replace the user message.",
+      "steps": [
+        {
+          "send": {
+            "type": "say",
+            "turn": 41,
+            "source": "input",
+            "from": 0,
+            "part": 0.5
+          }
+        },
+        {
+          "wait": "error"
+        }
+      ],
+      "expect": {
+        "frames": [
+          {
+            "type": "error",
+            "code": "bad-selector"
+          }
+        ],
+        "spoken": "",
+        "speechCalls": 0
+      }
+    },
+    {
+      "name": "part without input source",
+      "inquiry": "Composite inquiry fallback.",
+      "segments": [
+        {
+          "text": "First original user text."
+        },
+        {
+          "text": "Second tapped user text.",
+          "sender": "another-invented-user",
+          "name": "Synthetic Sender"
+        }
+      ],
+      "reply": "Distinct reply must never replace the user message.",
+      "steps": [
+        {
+          "send": {
+            "type": "say",
+            "turn": 41,
+            "part": 0
+          }
+        },
+        {
+          "wait": "error"
+        }
+      ],
+      "expect": {
+        "frames": [
+          {
+            "type": "error",
+            "code": "bad-selector"
+          }
+        ],
+        "spoken": "",
+        "speechCalls": 0
+      }
+    },
+    {
+      "name": "unknown source",
+      "inquiry": "Composite inquiry fallback.",
+      "segments": [
+        {
+          "text": "First original user text."
+        },
+        {
+          "text": "Second tapped user text.",
+          "sender": "another-invented-user",
+          "name": "Synthetic Sender"
+        }
+      ],
+      "reply": "Distinct reply must never replace the user message.",
+      "steps": [
+        {
+          "send": {
+            "type": "say",
+            "turn": 41,
+            "source": "arbitrary"
+          }
+        },
+        {
+          "wait": "error"
+        }
+      ],
+      "expect": {
+        "frames": [
+          {
+            "type": "error",
+            "code": "bad-selector"
+          }
+        ],
+        "spoken": "",
+        "speechCalls": 0
+      }
+    },
+    {
+      "name": "text cannot override selected source",
+      "inquiry": "Composite inquiry fallback.",
+      "segments": [
+        {
+          "text": "First original user text."
+        },
+        {
+          "text": "Second tapped user text.",
+          "sender": "another-invented-user",
+          "name": "Synthetic Sender"
+        }
+      ],
+      "reply": "Distinct reply must never replace the user message.",
+      "steps": [
+        {
+          "send": {
+            "type": "say",
+            "turn": 41,
+            "source": "input",
+            "from": 0,
+            "part": 1,
+            "text": "Injected untrusted speech."
+          }
+        },
+        {
+          "wait": "error"
+        }
+      ],
+      "expect": {
+        "frames": [
+          {
+            "type": "error",
+            "code": "bad-selector",
+            "turn": 41,
+            "source": "input",
+            "from": 0,
+            "part": 1
+          }
+        ],
+        "spoken": "",
+        "speechCalls": 0
+      }
+    },
+    {
+      "name": "reply say cannot accept text",
+      "inquiry": "Composite inquiry fallback.",
+      "segments": [
+        {
+          "text": "First original user text."
+        },
+        {
+          "text": "Second tapped user text.",
+          "sender": "another-invented-user",
+          "name": "Synthetic Sender"
+        }
+      ],
+      "reply": "Distinct reply must never replace the user message.",
+      "steps": [
+        {
+          "send": {
+            "type": "say",
+            "turn": 41,
+            "text": "Injected untrusted speech."
+          }
+        },
+        {
+          "wait": "error"
+        }
+      ],
+      "expect": {
+        "frames": [
+          {
+            "type": "error",
+            "code": "bad-selector"
+          }
+        ],
+        "spoken": "",
+        "speechCalls": 0
+      }
+    },
+    {
+      "name": "missing turn",
+      "inquiry": "Composite inquiry fallback.",
+      "segments": [
+        {
+          "text": "First original user text."
+        },
+        {
+          "text": "Second tapped user text.",
+          "sender": "another-invented-user",
+          "name": "Synthetic Sender"
+        }
+      ],
+      "reply": "Distinct reply must never replace the user message.",
+      "steps": [
+        {
+          "send": {
+            "type": "say",
+            "source": "input",
+            "from": 0,
+            "part": 1
+          }
+        },
+        {
+          "wait": "error"
+        }
+      ],
+      "expect": {
+        "frames": [
+          {
+            "type": "error",
+            "code": "bad-turn",
+            "source": "input",
+            "from": 0,
+            "part": 1
+          }
+        ],
+        "spoken": "",
+        "speechCalls": 0
+      }
+    },
+    {
+      "name": "upstream refusal is not speech",
+      "inquiry": "Composite inquiry fallback.",
+      "segments": [
+        {
+          "text": "First original user text."
+        },
+        {
+          "text": "Second tapped user text.",
+          "sender": "another-invented-user",
+          "name": "Synthetic Sender"
+        }
+      ],
+      "reply": "Distinct reply must never replace the user message.",
+      "steps": [
+        {
+          "send": {
+            "type": "say",
+            "turn": 41,
+            "source": "input",
+            "from": 0,
+            "part": 1
+          }
+        },
+        {
+          "wait": "error"
+        }
+      ],
+      "expect": {
+        "frames": [
+          {
+            "type": "error",
+            "code": "upstream",
+            "turn": 41,
+            "source": "input",
+            "from": 0,
+            "part": 1
+          }
+        ],
+        "spoken": "",
+        "speechCalls": 0
+      },
+      "readRefused": "figaro.read: aria aabbccddeeff00112233445566778899 denied"
+    },
+    {
+      "name": "input uses the same per-say cap",
+      "inquiry": "Composite inquiry fallback.",
+      "segments": [
+        {
+          "text": "First original user text."
+        },
+        {
+          "text": "Second tapped user text.",
+          "sender": "another-invented-user",
+          "name": "Synthetic Sender"
+        }
+      ],
+      "reply": "Distinct reply must never replace the user message.",
+      "steps": [
+        {
+          "send": {
+            "type": "say",
+            "turn": 41,
+            "source": "input",
+            "from": 0,
+            "part": 1
+          }
+        },
+        {
+          "wait": "audio.end"
+        }
+      ],
+      "expect": {
+        "frames": [
+          {
+            "type": "audio.start",
+            "key": "demo/aabbccddeeff00112233445566778899:41/input-0-1/out",
+            "say": true,
+            "format": "pcm",
+            "rate": 24000,
+            "bits": 16,
+            "channels": 1,
+            "turn": 41,
+            "source": "input",
+            "from": 0,
+            "part": 1
+          },
+          {
+            "type": "audio.chunk",
+            "offset": 0,
+            "bytes": 480,
+            "turn": 41,
+            "source": "input",
+            "from": 0,
+            "part": 1
+          },
+          {
+            "type": "audio.end",
+            "key": "demo/aabbccddeeff00112233445566778899:41/input-0-1/out",
+            "cut": true,
+            "turn": 41,
+            "source": "input",
+            "from": 0,
+            "part": 1
+          }
+        ],
+        "spoken": " The rest is on screen.",
+        "speechKey": "demo/a928d99e9894989c9d7464ead625ca22:41/out"
+      },
+      "maxChars": 10
+    },
+    {
+      "name": "input obeys session budget",
+      "inquiry": "Composite inquiry fallback.",
+      "segments": [
+        {
+          "text": "First original user text."
+        },
+        {
+          "text": "Second tapped user text.",
+          "sender": "another-invented-user",
+          "name": "Synthetic Sender"
+        }
+      ],
+      "reply": "Distinct reply must never replace the user message.",
+      "steps": [
+        {
+          "send": {
+            "type": "say",
+            "turn": 41,
+            "source": "input",
+            "from": 0,
+            "part": 1
+          }
+        },
+        {
+          "wait": "error"
+        }
+      ],
+      "expect": {
+        "frames": [
+          {
+            "type": "error",
+            "code": "budget",
+            "turn": 41,
+            "source": "input",
+            "from": 0,
+            "part": 1
+          }
+        ],
+        "spoken": "",
+        "speechCalls": 0
+      },
+      "sessionChars": 10
+    },
+    {
+      "name": "input obeys daily budget",
+      "inquiry": "Composite inquiry fallback.",
+      "segments": [
+        {
+          "text": "First original user text."
+        },
+        {
+          "text": "Second tapped user text.",
+          "sender": "another-invented-user",
+          "name": "Synthetic Sender"
+        }
+      ],
+      "reply": "Distinct reply must never replace the user message.",
+      "steps": [
+        {
+          "send": {
+            "type": "say",
+            "turn": 41,
+            "source": "input",
+            "from": 0,
+            "part": 1
+          }
+        },
+        {
+          "wait": "error"
+        }
+      ],
+      "expect": {
+        "frames": [
+          {
+            "type": "error",
+            "code": "budget",
+            "turn": 41,
+            "source": "input",
+            "from": 0,
+            "part": 1
+          }
+        ],
+        "spoken": "",
+        "speechCalls": 0
+      },
+      "dailyChars": 10
+    },
+    {
+      "name": "stale input cancellation does not stop another part",
+      "inquiry": "Composite inquiry fallback.",
+      "segments": [
+        {
+          "text": "First original user text."
+        },
+        {
+          "text": "Second tapped user text.",
+          "sender": "another-invented-user",
+          "name": "Synthetic Sender"
+        }
+      ],
+      "reply": "Distinct reply must never replace the user message.",
+      "steps": [
+        {
+          "send": {
+            "type": "say",
+            "turn": 41,
+            "source": "input",
+            "from": 0,
+            "part": 1
+          }
+        },
+        {
+          "wait": "audio.start"
+        },
+        {
+          "send": {
+            "type": "cancel",
+            "turn": 41,
+            "source": "input",
+            "from": 0,
+            "part": 0
+          }
+        },
+        {
+          "pause": 50
+        },
+        {
+          "absent": "audio.cancel"
+        },
+        {
+          "send": {
+            "type": "cancel",
+            "turn": 41,
+            "source": "input",
+            "from": 0,
+            "part": 1
+          }
+        },
+        {
+          "wait": "audio.cancel"
+        }
+      ],
+      "expect": {
+        "frames": [
+          {
+            "type": "audio.start",
+            "key": "demo/aabbccddeeff00112233445566778899:41/input-0-1/out",
+            "say": true,
+            "format": "pcm",
+            "rate": 24000,
+            "bits": 16,
+            "channels": 1,
+            "turn": 41,
+            "source": "input",
+            "from": 0,
+            "part": 1
+          },
+          {
+            "type": "audio.chunk",
+            "offset": 0,
+            "bytes": 480,
+            "turn": 41,
+            "source": "input",
+            "from": 0,
+            "part": 1
+          },
+          {
+            "type": "audio.cancel",
+            "why": "client",
+            "key": "demo/aabbccddeeff00112233445566778899:41/input-0-1/out",
+            "turn": 41,
+            "source": "input",
+            "from": 0,
+            "part": 1
+          }
+        ],
+        "spoken": "Second tapped user text.",
+        "speechCalls": 1
+      },
+      "holdSpeech": true
+    },
+    {
+      "name": "reply identity and storage stay unchanged",
+      "inquiry": "Composite inquiry fallback.",
+      "segments": [
+        {
+          "text": "First original user text."
+        },
+        {
+          "text": "Second tapped user text.",
+          "sender": "another-invented-user",
+          "name": "Synthetic Sender"
+        }
+      ],
+      "reply": "Distinct reply must never replace the user message.",
+      "sealed": true,
+      "steps": [
+        {
+          "send": {
+            "type": "say",
+            "turn": 41
+          }
+        },
+        {
+          "wait": "audio.end"
+        }
+      ],
+      "expect": {
+        "frames": [
+          {
+            "type": "audio.start",
+            "turn": 41,
+            "key": "demo/aabbccddeeff00112233445566778899:41/out"
+          },
+          {
+            "type": "audio.chunk",
+            "turn": 41,
+            "offset": 0,
+            "bytes": 480
+          },
+          {
+            "type": "audio.end",
+            "turn": 41,
+            "key": "demo/aabbccddeeff00112233445566778899:41/out"
+          }
+        ],
+        "spoken": "Distinct reply must never replace the user message.",
+        "speechKey": "demo/aabbccddeeff00112233445566778899:41/out"
+      }
+    },
+    {
+      "name": "reply cached under its own key never satisfies input",
+      "inquiry": "Composite inquiry fallback.",
+      "segments": [
+        {
+          "text": "First original user text."
+        },
+        {
+          "text": "Second tapped user text.",
+          "sender": "another-invented-user",
+          "name": "Synthetic Sender"
+        }
+      ],
+      "reply": "Distinct reply must never replace the user message.",
+      "steps": [
+        {
+          "send": {
+            "type": "say",
+            "turn": 41,
+            "source": "input",
+            "from": 0,
+            "part": 0
+          }
+        },
+        {
+          "wait": "audio.end"
+        }
+      ],
+      "expect": {
+        "frames": [
+          {
+            "type": "audio.start",
+            "key": "demo/aabbccddeeff00112233445566778899:41/input-0-0/out",
+            "say": true,
+            "format": "pcm",
+            "rate": 24000,
+            "bits": 16,
+            "channels": 1,
+            "turn": 41,
+            "source": "input",
+            "from": 0,
+            "part": 0
+          },
+          {
+            "type": "audio.chunk",
+            "offset": 0,
+            "bytes": 480,
+            "turn": 41,
+            "source": "input",
+            "from": 0,
+            "part": 0
+          },
+          {
+            "type": "audio.end",
+            "key": "demo/aabbccddeeff00112233445566778899:41/input-0-0/out",
+            "turn": 41,
+            "source": "input",
+            "from": 0,
+            "part": 0
+          }
+        ],
+        "spoken": "First original user text.",
+        "speechKey": "demo/bad43d2ba9ad88fe0085defdd1a5ed16:41/out"
+      },
+      "sealed": false,
+      "cached": {
+        "key": "demo/aabbccddeeff00112233445566778899:41/out",
+        "id": "synthetic-reply-audio"
+      }
+    },
+    {
+      "name": "input snapshot ignores reply changes while authenticated read is pending",
+      "inquiry": "Composite inquiry fallback.",
+      "segments": [
+        {
+          "text": "First original user text."
+        },
+        {
+          "text": "Second tapped user text.",
+          "sender": "another-invented-user",
+          "name": "Synthetic Sender"
+        }
+      ],
+      "reply": "Distinct reply must never replace the user message.",
+      "steps": [
+        {
+          "holdReads": true
+        },
+        {
+          "send": {
+            "type": "say",
+            "turn": 41,
+            "source": "input",
+            "from": 0,
+            "part": 1
+          }
+        },
+        {
+          "pause": 30
+        },
+        {
+          "reply": "New reply while the source is being fetched."
+        },
+        {
+          "releaseReads": true
+        },
+        {
+          "wait": "audio.end"
+        }
+      ],
+      "expect": {
+        "frames": [
+          {
+            "type": "audio.start",
+            "key": "demo/aabbccddeeff00112233445566778899:41/input-0-1/out",
+            "say": true,
+            "format": "pcm",
+            "rate": 24000,
+            "bits": 16,
+            "channels": 1,
+            "turn": 41,
+            "source": "input",
+            "from": 0,
+            "part": 1
+          },
+          {
+            "type": "audio.chunk",
+            "offset": 0,
+            "bytes": 480,
+            "turn": 41,
+            "source": "input",
+            "from": 0,
+            "part": 1
+          },
+          {
+            "type": "audio.end",
+            "key": "demo/aabbccddeeff00112233445566778899:41/input-0-1/out",
+            "turn": 41,
+            "source": "input",
+            "from": 0,
+            "part": 1
+          }
+        ],
+        "spoken": "Second tapped user text.",
+        "speechKey": "demo/a928d99e9894989c9d7464ead625ca22:41/out"
+      },
+      "voice": "en-US-AvaMultilingualNeural"
+    },
+    {
+      "name": "cancel while fetching input produces no speech",
+      "inquiry": "Composite inquiry fallback.",
+      "segments": [
+        {
+          "text": "First original user text."
+        },
+        {
+          "text": "Second tapped user text.",
+          "sender": "another-invented-user",
+          "name": "Synthetic Sender"
+        }
+      ],
+      "reply": "Distinct reply must never replace the user message.",
+      "steps": [
+        {
+          "holdReads": true
+        },
+        {
+          "send": {
+            "type": "say",
+            "turn": 41,
+            "source": "input",
+            "from": 0,
+            "part": 1
+          }
+        },
+        {
+          "pause": 30
+        },
+        {
+          "send": {
+            "type": "cancel",
+            "turn": 41,
+            "source": "input",
+            "from": 0,
+            "part": 1
+          }
+        },
+        {
+          "releaseReads": true
+        },
+        {
+          "pause": 60
+        }
+      ],
+      "expect": {
+        "frames": [],
+        "spoken": "",
+        "speechCalls": 0
+      },
+      "voice": "en-US-AvaMultilingualNeural"
+    },
+    {
+      "name": "sibling input cached does not satisfy tapped input",
+      "inquiry": "Composite inquiry fallback.",
+      "segments": [
+        {
+          "text": "First original user text."
+        },
+        {
+          "text": "Second tapped user text.",
+          "sender": "another-invented-user",
+          "name": "Synthetic Sender"
+        }
+      ],
+      "reply": "Distinct reply must never replace the user message.",
+      "steps": [
+        {
+          "send": {
+            "type": "say",
+            "turn": 41,
+            "source": "input",
+            "from": 0,
+            "part": 1
+          }
+        },
+        {
+          "wait": "audio.end"
+        }
+      ],
+      "expect": {
+        "frames": [
+          {
+            "type": "audio.start",
+            "key": "demo/aabbccddeeff00112233445566778899:41/input-0-1/out",
+            "say": true,
+            "format": "pcm",
+            "rate": 24000,
+            "bits": 16,
+            "channels": 1,
+            "turn": 41,
+            "source": "input",
+            "from": 0,
+            "part": 1
+          },
+          {
+            "type": "audio.chunk",
+            "offset": 0,
+            "bytes": 480,
+            "turn": 41,
+            "source": "input",
+            "from": 0,
+            "part": 1
+          },
+          {
+            "type": "audio.end",
+            "key": "demo/aabbccddeeff00112233445566778899:41/input-0-1/out",
+            "turn": 41,
+            "source": "input",
+            "from": 0,
+            "part": 1
+          }
+        ],
+        "spoken": "Second tapped user text.",
+        "speechKey": "demo/a928d99e9894989c9d7464ead625ca22:41/out"
+      },
+      "voice": "en-US-AvaMultilingualNeural",
+      "cached": {
+        "key": "demo/bad43d2ba9ad88fe0085defdd1a5ed16:41/out",
+        "id": "synthetic-sibling-audio"
+      }
+    },
+    {
+      "name": "input cache identity survives socket reconnect",
+      "inquiry": "Composite inquiry fallback.",
+      "segments": [
+        {
+          "text": "First original user text."
+        },
+        {
+          "text": "Second tapped user text.",
+          "sender": "another-invented-user",
+          "name": "Synthetic Sender"
+        }
+      ],
+      "reply": "Distinct reply must never replace the user message.",
+      "steps": [
+        {
+          "send": {
+            "type": "say",
+            "turn": 41,
+            "source": "input",
+            "from": 0,
+            "part": 1
+          }
+        },
+        {
+          "wait": "audio.stored"
+        },
+        {
+          "reconnect": true
+        },
+        {
+          "send": {
+            "type": "say",
+            "turn": 41,
+            "source": "input",
+            "from": 0,
+            "part": 1
+          }
+        },
+        {
+          "pause": 50
+        }
+      ],
+      "expect": {
+        "frames": [
+          {
+            "type": "audio.stored",
+            "key": "demo/aabbccddeeff00112233445566778899:41/input-0-1/out",
+            "turn": 41,
+            "source": "input",
+            "from": 0,
+            "part": 1
+          },
+          {
+            "type": "audio.stored",
+            "key": "demo/aabbccddeeff00112233445566778899:41/input-0-1/out",
+            "turn": 41,
+            "source": "input",
+            "from": 0,
+            "part": 1
+          }
+        ],
+        "spoken": "",
+        "speechCalls": 0
+      },
+      "voice": "en-US-AvaMultilingualNeural",
+      "cached": {
+        "key": "demo/a928d99e9894989c9d7464ead625ca22:41/out",
+        "id": "synthetic-audio-id"
+      }
+    },
+    {
+      "name": "input also works on the shared live Voice socket",
+      "inquiry": "Composite inquiry fallback.",
+      "segments": [
+        {
+          "text": "First original user text."
+        },
+        {
+          "text": "Second tapped user text.",
+          "sender": "another-invented-user",
+          "name": "Synthetic Sender"
+        }
+      ],
+      "reply": "Distinct reply must never replace the user message.",
+      "steps": [
+        {
+          "send": {
+            "type": "say",
+            "turn": 41,
+            "source": "input",
+            "from": 0,
+            "part": 1
+          }
+        },
+        {
+          "wait": "audio.end"
+        }
+      ],
+      "expect": {
+        "frames": [
+          {
+            "type": "audio.start",
+            "key": "demo/aabbccddeeff00112233445566778899:41/input-0-1/out",
+            "say": true,
+            "format": "pcm",
+            "rate": 24000,
+            "bits": 16,
+            "channels": 1,
+            "turn": 41,
+            "source": "input",
+            "from": 0,
+            "part": 1
+          },
+          {
+            "type": "audio.chunk",
+            "offset": 0,
+            "bytes": 480,
+            "turn": 41,
+            "source": "input",
+            "from": 0,
+            "part": 1
+          },
+          {
+            "type": "audio.end",
+            "key": "demo/aabbccddeeff00112233445566778899:41/input-0-1/out",
+            "turn": 41,
+            "source": "input",
+            "from": 0,
+            "part": 1
+          }
+        ],
+        "spoken": "Second tapped user text.",
+        "speechKey": "demo/a928d99e9894989c9d7464ead625ca22:41/out"
+      },
+      "voice": "en-US-AvaMultilingualNeural",
+      "plainSocket": true
+    },
+    {
+      "name": "another edge identity cannot read or synthesize selected input",
+      "inquiry": "Composite inquiry fallback.",
+      "segments": [
+        {
+          "text": "First original user text."
+        },
+        {
+          "text": "Second tapped user text.",
+          "sender": "another-invented-user",
+          "name": "Synthetic Sender"
+        }
+      ],
+      "reply": "Distinct reply must never replace the user message.",
+      "steps": [],
+      "expect": {
+        "frames": [],
+        "spoken": "",
+        "speechCalls": 0
+      },
+      "voice": "en-US-AvaMultilingualNeural",
+      "deniedUser": "other-synthetic-reader"
+    },
+    {
+      "name": "canonical read refusal precedes stored input lookup even with a cached alias",
+      "inquiry": "Composite inquiry fallback.",
+      "segments": [
+        {
+          "text": "First original user text."
+        },
+        {
+          "text": "Second tapped user text.",
+          "sender": "another-invented-user",
+          "name": "Synthetic Sender"
+        }
+      ],
+      "reply": "Distinct reply must never replace the user message.",
+      "steps": [
+        {
+          "send": {
+            "type": "say",
+            "turn": 41,
+            "source": "input",
+            "from": 0,
+            "part": 1
+          }
+        },
+        {
+          "wait": "error"
+        }
+      ],
+      "expect": {
+        "frames": [
+          {
+            "type": "error",
+            "code": "upstream",
+            "turn": 41,
+            "source": "input",
+            "from": 0,
+            "part": 1
+          }
+        ],
+        "spoken": "",
+        "speechCalls": 0,
+        "storedLookups": 0
+      },
+      "readRefused": "figaro.read: aria aabbccddeeff00112233445566778899 denied",
+      "cached": {
+        "key": "demo/a928d99e9894989c9d7464ead625ca22:41/out",
+        "id": "synthetic-audio-id"
+      }
+    },
+    {
+      "name": "HTTP replay of input refuses another edge identity before speech lookup",
+      "inquiry": "Composite inquiry fallback.",
+      "segments": [
+        {
+          "text": "First original user text."
+        },
+        {
+          "text": "Second tapped user text.",
+          "sender": "another-invented-user",
+          "name": "Synthetic Sender"
+        }
+      ],
+      "reply": "Distinct reply must never replace the user message.",
+      "steps": [
+        {
+          "replayDenied": "demo/aabbccddeeff00112233445566778899:41/input-0-1/out"
+        }
+      ],
+      "expect": {
+        "frames": [],
+        "spoken": "",
+        "speechCalls": 0,
+        "storedLookups": 0,
+        "replays": 0
+      },
+      "voice": "en-US-AvaMultilingualNeural"
+    }
+  ]
+}

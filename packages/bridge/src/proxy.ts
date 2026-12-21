@@ -6,6 +6,7 @@ import { fold, type AttachStore } from "./attach.js";
 import { audioIdPattern } from "./dictation.js";
 import { allowed, forbiddenField, queueDispositions } from "./methods.js";
 import { noSession } from "./session.js";
+import { cutIds } from "./ids.js";
 import { HeldListings, prepareListing, searchOf, searchRows, type Listing, type Search } from "./search.js";
 
 const loggedAria = /^@?[A-Za-z0-9_-]{1,64}$/;
@@ -17,7 +18,7 @@ function refuse(ws: WebSocket, id: unknown, message: string): void {
 }
 
 export function redact(text: string): string {
-  return text.replace(/(\w+:\/\/)[^@/\s]*@/g, "$1").replace(/\?[^\s"')]*/g, "");
+  return cutIds(text.replace(/(\w+:\/\/)[^@/\s]*@/g, "$1").replace(/\?[^\s"')]*/g, ""));
 }
 
 export function proxyUpstream(ws: WebSocket, dial: Dial, hub: AudioHub | undefined, log: (line: string) => void = () => {}, session: string = noSession, tracer: Tracer = noTracer, attachments?: AttachStore, maxFrame: number = 1 << 20): void {

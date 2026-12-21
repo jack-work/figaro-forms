@@ -48,6 +48,7 @@ export class FakeAria {
   listRefused = 0;
   answers = new Map<string, Json>();
   holdReads = false;
+  holdReadsAsTaken = false;
   holdLists = false;
   readonly forms = new Map<string, { value: JsonObject; version: number; incarnation: number }>();
   refuseForm = new Map<string, { code: number; message: string }>();
@@ -60,6 +61,7 @@ export class FakeAria {
 
   release(): void {
     this.holdReads = false;
+    this.holdReadsAsTaken = false;
     this.holdLists = false;
     for (const fn of this.held.splice(0)) fn();
   }
@@ -305,7 +307,10 @@ export class FakeAria {
         if (refused) return err(refused.message, refused.code);
         if (!this.turns.has(id)) return err(`figaro.read: aria ${id} not found`);
         const read = (): Page => this.page(id, f.params.at as Anchor | undefined, f.params.backward === true);
-        if (this.holdReads) this.held.push(() => this.reply(c, f.id, { result: read() }));
+        if (this.holdReadsAsTaken) {
+          const page = read();
+          this.held.push(() => this.reply(c, f.id, { result: page }));
+        } else if (this.holdReads) this.held.push(() => this.reply(c, f.id, { result: read() }));
         else this.reply(c, f.id, { result: read() });
         return;
       }
@@ -377,7 +382,10 @@ export class FakeAria {
         return;
       }
       default: {
-        const canned = this.answers.get(f.method);
+        const refusedAny = this.refuseMethod.get(f.method);
+        if (refusedAny && f.method === "figaro.decide") return err(refusedAny.message, refusedAny.code);
+        const keyed = f.params && "key" in f.params ? this.answers.get(`${f.method} ${JSON.stringify(f.params.key)}`) : undefined;
+        const canned = keyed ?? this.answers.get(f.method);
         if (canned !== undefined) return this.reply(c, f.id, { result: canned });
       }
     }

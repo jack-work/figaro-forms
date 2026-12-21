@@ -25,8 +25,7 @@ Usage: figaro-gateway --upstream-url URL --speech-socket PATH --admin USER --sto
                        [--upstream-token-file PATH | --token-url URL --client-id ID --client-secret-file PATH [--audience URL]]
                        [--otlp-endpoint URL] [--no-attach] [--no-deflate] [--fault-socket PATH]
                        [--handsfree-outfit NAME] [--handsfree-threshold P] [--handsfree-gap-ms N]
-                       [--handsfree-stop TEXT] [--handsfree-decide-deadline-ms N]
-                       [--handsfree-send-deadline] [--no-handsfree]
+                       [--handsfree-stop TEXT] [--handsfree-decide-deadline-ms N] [--no-handsfree]
 
   --upstream-url URL     the figaro daemon's endpoint, e.g. wss://gluck.example.ts.net:7445/
                         (ws+unix://PATH:/ for a daemon's web socket)
@@ -58,16 +57,21 @@ Usage: figaro-gateway --upstream-url URL --speech-socket PATH --admin USER --sto
   --handsfree-outfit NAME  the outfit /stt/handsfree decides in (default handsfree-decide); the
                         gateway calls figaro.decide as its own principal, not on behalf of the
                         user, so the daemon must grant it decide:outfit:NAME
-  --handsfree-threshold P  send once the decide model gives "complete" at least P (default 0.9)
+  --handsfree-threshold P  send once the decide model gives "complete" at least P (default 0.95)
   --handsfree-gap-ms N  pause between one decide answer and the next call (default 100)
-  --handsfree-decide-deadline-ms N  a decide call not answered in N ms is abandoned and the words
-                        are asked again at once (default 500; 0 waits for every answer). Never more
-                        than two calls in flight; 5 misses in a row end the session
-  --handsfree-send-deadline  also send the deadline to the daemon as figaro.decide deadline_ms,
-                        so it cuts the provider call (needs a figaro that knows the field)
+  --handsfree-decide-deadline-ms N  passed to figaro.decide as deadline_ms: the daemon cuts a call
+                        not answered in N ms and the words are asked again at once (default 700;
+                        0 waits for every answer); one call at a time; 5 cuts in a row end the session
   --handsfree-stop TEXT the stop rule for a figaro whose form has no system.handsfree.stop
                         (default: the speaker ends with the words over and out)
   --no-handsfree        answer /stt/handsfree with 404
+  --say-max-chars N     characters one say may send to speech; past them it stops at a
+                        sentence end and says the rest is on screen (default 3000; 0 off)
+  --say-session-chars N characters one /audio socket may send to speech (default 50000; 0 off)
+  --say-daily-chars N   characters the gateway may send to speech in a day, kept with the
+                        hands-free daily counters (default 200000; 0 off)
+  --say-run-idle-ms N   a live say ends its speech session after N ms without new prose,
+                        and the next prose opens another (default 20000)
   --otlp-endpoint URL   post spans to URL/v1/traces and figchat.gateway.* metrics to URL/v1/metrics
                         as OTLP/HTTP JSON (e.g. http://127.0.0.1:4318);
                         without it the gateway makes no spans and passes traceparent through
@@ -95,8 +99,11 @@ const { values } = parseArgs({
     "handsfree-gap-ms": { type: "string" },
     "handsfree-stop": { type: "string" },
     "handsfree-decide-deadline-ms": { type: "string" },
-    "handsfree-send-deadline": { type: "boolean" },
     "no-handsfree": { type: "boolean" },
+    "say-max-chars": { type: "string" },
+    "say-session-chars": { type: "string" },
+    "say-daily-chars": { type: "string" },
+    "say-run-idle-ms": { type: "string" },
     "fault-socket": { type: "string" },
     "speech-socket": { type: "string" },
     store: { type: "string" },
@@ -163,8 +170,8 @@ try {
     if (refusal) throw new Error(refusal);
     faults = new Faults(say);
   }
-  const threshold = Number(values["handsfree-threshold"] ?? "0.9");
-  if (!(threshold > 0 && threshold <= 1)) throw new Error("--handsfree-threshold must be above 0 and at most 1");
+  const threshold = values["handsfree-threshold"] === undefined ? undefined : Number(values["handsfree-threshold"]);
+  if (threshold !== undefined && !(threshold > 0 && threshold <= 1)) throw new Error("--handsfree-threshold must be above 0 and at most 1");
   const gapMs = Number(values["handsfree-gap-ms"] ?? "100");
   if (!(Number.isInteger(gapMs) && gapMs >= 0 && gapMs <= 60_000)) throw new Error("--handsfree-gap-ms must be a whole number of ms from 0 to 60000");
   const msFlag = (name: string, fallback: number): number => {
@@ -172,7 +179,16 @@ try {
     if (!(Number.isInteger(v) && v >= 0 && v <= 60_000)) throw new Error(`--${name} must be a whole number of ms from 0 to 60000`);
     return v;
   };
-  const deadlineMs = msFlag("handsfree-decide-deadline-ms", 500);
+  const deadlineMs = values["handsfree-decide-deadline-ms"] === undefined ? undefined : msFlag("handsfree-decide-deadline-ms", 0);
+  const count = (name: "say-max-chars" | "say-session-chars" | "say-daily-chars", fallback: number): number => {
+    const v = Number(values[name] ?? String(fallback));
+    if (!(Number.isInteger(v) && v >= 0 && v <= 10_000_000)) throw new Error(`--${name} must be a whole number from 0 to 10000000`);
+    return v;
+  };
+  const sayMaxChars = count("say-max-chars", 3000);
+  const saySessionChars = count("say-session-chars", 50_000);
+  const sayDailyChars = count("say-daily-chars", 200_000);
+  const runIdleMs = msFlag("say-run-idle-ms", 20_000);
   const credentials = gatewayCredentials(() => (minter ? bearer(() => (minter as ClientCredentials).token()) : token ? bearer(token) : undefined), { onBehalfOf: values["on-behalf-of"] === true });
   const exporter = values["otlp-endpoint"] ? otlpExporter({ endpoint: values["otlp-endpoint"], service: "figaro-gateway", log: (line) => process.stderr.write(`figaro-gateway: ${line}\n`) }) : undefined;
   const attachments = values["no-attach"] ? undefined : new AttachStore({ tools: systemTools() });
@@ -200,6 +216,7 @@ try {
     speechSocket: values["speech-socket"],
     store: values.store,
     dictations,
+    say: { maxChars: sayMaxChars > 0 ? sayMaxChars : Number.MAX_SAFE_INTEGER, sessionChars: saySessionChars, dailyChars: sayDailyChars, runIdleMs },
     ...stt({ socket: values["speech-socket"], store: values.store, dictations, log: (line) => process.stderr.write(`figaro-gateway: ${line}\n`), ...(faults ? { gate: () => (faults as Faults).speechGate() } : {}) }),
     ...(values.origin ? { origins: values.origin } : {}),
     ...(values["no-handsfree"]
@@ -207,8 +224,7 @@ try {
       : {
           handsfree: {
             outfit: values["handsfree-outfit"] ?? "handsfree-decide",
-            knobs: { threshold, gapMs, deadlineMs },
-            sendDeadline: values["handsfree-send-deadline"] === true,
+            knobs: { ...(threshold !== undefined ? { threshold } : {}), gapMs, ...(deadlineMs !== undefined ? { deadlineMs } : {}) },
             ...(values["handsfree-stop"] ? { defaultStop: values["handsfree-stop"] } : {}),
             decideUpstream: () => {
               const credential = credentials.ownOnly();
