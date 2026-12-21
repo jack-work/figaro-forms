@@ -19,7 +19,8 @@ every request needs the edge secret in `X-Figaro-Edge` and the admin in
   Everything else (form.create, kill) is refused. A `figaro.list` carrying `query`
   is answered by the gateway itself (see Search). `figaro.qua` may carry only
   `figaro_id`, `text`, `images`, `traceparent` (W3C only, else refused), `attachments` and
-  `dictation` (an `audio_id`, else refused; the gateway keeps it), `figaro.fork` only `figaro_id`, `at_turn` and
+  `dictation` (an `audio_id`, else refused; the gateway keeps it); a page's qua carrying
+  `hands_free` is refused, since only the hands-free hand-off sets it. `figaro.fork` only `figaro_id`, `at_turn` and
   `at_lt`, `figaro.create` only `outfits` (no patch, no cwd), `angelus.outfits` only
   `spec`, `figaro.set` only `figaro_id`, `patch`, `client` and `seq`,
   `figaro.models.pick` only `figaro_id`, `provider` and `model`, `figaro.queued` only
@@ -196,7 +197,8 @@ never judged. The gateway calls `figaro.decide` with that text as `context` (its
 call is passed `deadline_ms` = `--handsfree-decide-deadline-ms` (700): the daemon cuts a call
 not answered by then, and the same settled text is asked again at once (5 cuts in a row
 end the session with `decide`; needs figaro 0.103.7 or later). An answer at or over
-`--handsfree-threshold` (0.95) sends exactly the judged phrases with `figaro.qua` as the user;
+`--handsfree-threshold` (0.95) sends exactly the judged phrases with `figaro.qua` as the user,
+marked `hands_free: true` (a style hint for the figaro, never authority);
 anything begun after them stays as the next message. Each session may make 1500 decide
 calls and spend 1.5M estimated input tokens; a shared daily budget may refuse a call;
 either ends the session with `budget`. A gateway also keeps daily caps, all reset at local midnight: 10000 decide calls,

@@ -4,6 +4,7 @@ import WebSocket from "ws";
 import type { Dial, SocketEvents } from "figaro-forms";
 import { startGateway } from "../src/gateway.js";
 import { SayRegistry } from "../src/say-window.js";
+import { handsFreeParam } from "../src/handsfree.js";
 import { speechOverSocket } from "../src/speech.js";
 import { FakeAria, tick } from "../../figaro-forms/test/aria/fake-aria.js";
 import { fakePcm, startFakeSpeech } from "./fake-speech.js";
@@ -222,7 +223,7 @@ describe("WS /stt/handsfree (fixtures/handsfree-socket.json)", () => {
     for (const line of got.logs) expect(line).not.toContain(g.aria);
     if (row.expect.clientFrames) expect(got.speech.streams.map((st) => st.audio.filter((b) => b.some((x) => x !== 0)).length)).toEqual(row.expect.clientFrames);
     for (const pattern of row.expect.noLog ?? []) expect(got.logs.filter((line) => new RegExp(pattern).test(line))).toEqual([]);
-    expect(got.quaCalls.map((x) => ({ figaro_id: x.params.figaro_id, text: x.params.text }))).toEqual(row.expect.quas.map((text) => ({ figaro_id: g.aria, text })));
+    expect(got.quaCalls.map((x) => x.params)).toEqual(row.expect.quas.map((text) => ({ figaro_id: g.aria, text, [handsFreeParam]: true })));
     if (row.expect.decides !== null) expect(got.decideCalls).toHaveLength(row.expect.decides);
     expect(got.delegatedDecides).toBe(0);
     expect(got.ownOther).toBe(0);

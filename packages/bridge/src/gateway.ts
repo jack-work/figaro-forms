@@ -18,7 +18,7 @@ import type { Faults, Who } from "./faults.js";
 import { noMetrics, type Metrics } from "./metrics.js";
 import type { Dictations } from "./dictation.js";
 import { attendHandsfree, type HandsfreeOptions } from "./handsfree-socket.js";
-import { DecideCut, SendUnknown, cutIds, defaultKnobs, type HandsfreeFigaro } from "./handsfree.js";
+import { DecideCut, SendUnknown, cutIds, defaultKnobs, handsFreeParam, type HandsfreeFigaro } from "./handsfree.js";
 import { SayRegistry } from "./say-window.js";
 import { DailyCounters } from "./daily-counters.js";
 import { join as joinPath } from "node:path";
@@ -224,7 +224,7 @@ export async function startGateway(o: GatewayOptions): Promise<Gateway> {
       const c = asUser();
       if (c.connection.state !== "open") throw new Error("the upstream is not connected");
       try {
-        await c.connection.send("figaro.qua", { figaro_id: aria, text });
+        await c.connection.send("figaro.qua", { figaro_id: aria, text, [handsFreeParam]: true });
       } catch (e) {
         if (e instanceof CallTimeout || e instanceof ConnectionLost) throw new SendUnknown(e.message);
         throw e;

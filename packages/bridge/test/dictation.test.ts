@@ -91,7 +91,7 @@ function get(port: number, path: string): Promise<number> {
 }
 
 describe("dictation audio", () => {
-  it("keys the dictation a qua names to the turn that qua opens, so /in plays, and passes no dictation to figaro", async () => {
+  it("keys the dictation a qua names to the turn that qua opens, so /in plays, and passes neither dictation nor the hands-free mark to figaro", async () => {
     const { fake, speech, port, lines } = await rig();
     await dictate(port, sa);
     await send(port, sa, "what I said", clip);

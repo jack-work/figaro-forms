@@ -78,6 +78,8 @@ const maxStoredReplyMs = 10 * 60_000;
 
 export const defaultStop = "the speaker ends with the words over and out";
 
+export const handsFreeParam = "hands_free";
+
 export interface StopRule {
   readonly text: string;
   readonly source: "form" | "default" | "refused";

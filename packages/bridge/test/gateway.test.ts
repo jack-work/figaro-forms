@@ -15,6 +15,7 @@ import searchFixture from "./fixtures/search.json" with { type: "json" };
 import sayGateway from "./fixtures/say-gateway.json" with { type: "json" };
 import { SayRegistry } from "../src/say-window.js";
 import { DailyCounters } from "../src/daily-counters.js";
+import { handsFreeParam } from "../src/handsfree.js";
 
 const id = "0123456789abcdef0123456789abcdef";
 const secret = "s".repeat(40);
@@ -184,6 +185,24 @@ describe("figaro gateway", () => {
     });
     expect(fake.calls.map((c) => c.method)).not.toContain("figaro.qua");
     expect(fake.calls.map((c) => c.method)).not.toContain("figaro.fork");
+  });
+
+  it("passes a typed qua without the hands-free mark, and refuses a page qua that carries it, naming the field", async () => {
+    const { fake, port } = await rig();
+    fake.answers.set("figaro.qua", { ok: true, cursor: 1 });
+    const ws = await open(`ws://127.0.0.1:${port}/rpc`);
+    const got = collect(ws);
+    ws.send(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "figaro.qua", params: { figaro_id: id, text: "typed" } }));
+    ws.send(JSON.stringify({ jsonrpc: "2.0", id: 2, method: "figaro.qua", params: { figaro_id: id, text: "spoofed", [handsFreeParam]: true } }));
+    ws.send(JSON.stringify({ jsonrpc: "2.0", id: 3, method: "figaro.qua", params: { figaro_id: id, text: "spoofed", [handsFreeParam]: false } }));
+    await until("three answers", () => got.length === 3);
+    for (const n of [2, 3]) {
+      const reply = got.find((g) => (g as { id: number }).id === n) as { error?: { message: string } };
+      expect(reply.error?.message).toContain(`figaro.qua may not carry ${handsFreeParam}`);
+    }
+    const quas = fake.calls.filter((c) => c.method === "figaro.qua");
+    expect(quas.map((c) => c.params.text)).toEqual(["typed"]);
+    expect(quas[0]?.params).not.toHaveProperty(handsFreeParam);
   });
 
   it("passes create naming outfits, outfit spec lookups and a plain set, and refuses every other field, naming it", async () => {
