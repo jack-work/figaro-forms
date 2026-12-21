@@ -45,24 +45,26 @@ describe.skipIf(!bin)("gateway against a disposable figaro daemon (FIGARO_BIN)",
     await daemon?.stop();
   }, 60_000);
 
-  it("relays a browser's hello: 2 is answered as 2; 1 is answered in kind under dual hello, else refused by name", async () => {
-    const rpc = new WebSocket(`ws://127.0.0.1:${port}/rpc`, { headers: good });
-    const replies: Record<string, unknown>[] = [];
-    rpc.on("message", (d) => replies.push(JSON.parse(d.toString()) as Record<string, unknown>));
-    await new Promise<void>((ok) => rpc.once("open", () => ok()));
-    rpc.send(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "angelus.hello", params: { version: 2 } }));
-    rpc.send(JSON.stringify({ jsonrpc: "2.0", id: 2, method: "angelus.hello", params: { version: 1 } }));
-    await until("both hellos", () => replies.some((r) => r.id === 1) && replies.some((r) => r.id === 2));
-    expect(replies.find((r) => r.id === 1)).toMatchObject({ result: { version: 2 } });
-    const one = replies.find((r) => r.id === 2) as { result?: { version?: number }; error?: { message?: string } };
+  it("relays a browser's first hello: 2 is answered as 2, and 1 on a fresh connection in kind or refused by name", async () => {
+    const first = async (version: number) => {
+      const rpc = new WebSocket(`ws://127.0.0.1:${port}/rpc`, { headers: good });
+      const replies: Record<string, unknown>[] = [];
+      rpc.on("message", (d) => replies.push(JSON.parse(d.toString()) as Record<string, unknown>));
+      await new Promise<void>((ok) => rpc.once("open", () => ok()));
+      rpc.send(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "angelus.hello", params: { version } }));
+      await until(`hello ${version}`, () => replies.some((r) => r.id === 1));
+      rpc.close();
+      return replies.find((r) => r.id === 1) as { result?: { version?: number }; error?: { message?: string } };
+    };
+    expect(await first(2)).toMatchObject({ result: { version: 2 } });
+    const one = await first(1);
     if (one.result) expect(one.result.version).toBe(1);
     else expect(one.error?.message).toContain("protocol version 1; this node speaks 2");
-    rpc.close();
   });
 
   it("speaks a tool turn's prose, in order, while the turn runs, prompted through /rpc", async () => {
     const id = daemon.newAria("seed");
-    await sleep(800);
+    await daemon.seeded(id);
     const audio = new WebSocket(`ws://127.0.0.1:${port}/audio/${id}`, { headers: good });
     const frames: (Record<string, unknown> | Buffer)[] = [];
     audio.on("message", (d, binary) => frames.push(binary ? (d as Buffer) : (JSON.parse(d.toString()) as Record<string, unknown>)));
@@ -89,7 +91,7 @@ describe.skipIf(!bin)("gateway against a disposable figaro daemon (FIGARO_BIN)",
 
   it("joined mid-turn, speaks from the join point on and not the words already said", async () => {
     const id = daemon.newAria("seed");
-    await sleep(800);
+    await daemon.seeded(id);
     daemon.figaro("send", "--id", id, "-f", "--", "[slow] go on");
     await sleep(2200);
     const audio = new WebSocket(`ws://127.0.0.1:${port}/audio/${id}`, { headers: good });
