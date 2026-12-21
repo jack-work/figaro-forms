@@ -25,7 +25,8 @@ interface Row {
   readonly expect: {
     readonly frames: readonly Record<string, unknown>[];
     readonly spoken: string;
-    readonly speechKey?: string;
+    readonly speechKey?: string | null;
+    readonly endLacks?: readonly string[];
     readonly replayKey?: string;
     readonly speechCalls?: number;
     readonly storedLookups?: number;
@@ -133,9 +134,10 @@ describe("tapped input over authenticated /audio (fixtures)", () => {
         const want = row.expect.frames[i] as Record<string, unknown>;
         for (const key of ["source", "from", "part"]) if (!(key in want)) expect(f).not.toHaveProperty(key);
       });
+      for (const key of row.expect.endLacks ?? []) expect(frames.find((f) => f.type === "audio.end")).not.toHaveProperty(key);
       const texts = speech.calls.flatMap((c) => c.frames).map((f) => typeof f.text === "string" ? f.text : "").join("");
       expect(texts).toBe(row.expect.spoken);
-      if (row.expect.speechKey) expect(new URL(speech.calls[0]!.url, "http://speech").searchParams.get("key")).toBe(row.expect.speechKey);
+      if (row.expect.speechKey !== undefined) expect(new URL(speech.calls[0]!.url, "http://speech").searchParams.get("key")).toBe(row.expect.speechKey);
       if (row.expect.replayKey) expect(speech.replays[0]?.url).toBe(`/audio/key/${row.expect.replayKey}`);
       if (row.expect.speechCalls !== undefined) expect(speech.calls.length).toBe(row.expect.speechCalls);
       if (row.expect.storedLookups !== undefined) expect(speech.lookups.length).toBe(row.expect.storedLookups);

@@ -749,7 +749,8 @@
           }
         ],
         "spoken": " The rest is on screen.",
-        "speechKey": null
+        "speechKey": null,
+        "endLacks": ["audio_id"]
       },
       "maxChars": 10
     },
