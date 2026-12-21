@@ -34,6 +34,11 @@ const permitted: Readonly<Record<string, ReadonlySet<string>>> = {
 
 export const queueDispositions: ReadonlySet<unknown> = new Set([undefined, "keep", "clear"]);
 
+export function namedParams(method: string, params: unknown): boolean {
+  if (!permitted[method] || params === undefined) return true;
+  return typeof params === "object" && params !== null && !Array.isArray(params);
+}
+
 export function forbiddenField(method: string, params: unknown): string | undefined {
   const keys = permitted[method];
   if (!keys) return undefined;

@@ -1,0 +1,167 @@
+{
+ "about": "what a page may put in figaro.qua and figaro.fork through the gateway's /rpc: refused rows name the field or the params shape and reach no daemon; passing rows reach it with exactly these params.",
+ "rows": [
+  {
+   "name": "a typed qua passes with its own fields only",
+   "method": "figaro.qua",
+   "params": {
+    "figaro_id": "0123456789abcdef0123456789abcdef",
+    "text": "typed"
+   },
+   "refused": null
+  },
+  {
+   "name": "qua with a form patch",
+   "method": "figaro.qua",
+   "params": {
+    "figaro_id": "0123456789abcdef0123456789abcdef",
+    "text": "x",
+    "form": {
+     "patch": {
+      "set": {}
+     }
+    }
+   },
+   "refused": "figaro.qua may not carry form"
+  },
+  {
+   "name": "qua with form context",
+   "method": "figaro.qua",
+   "params": {
+    "figaro_id": "0123456789abcdef0123456789abcdef",
+    "text": "x",
+    "form": {
+     "context": {
+      "a": 1
+     }
+    }
+   },
+   "refused": "figaro.qua may not carry form"
+  },
+  {
+   "name": "qua with form outfits",
+   "method": "figaro.qua",
+   "params": {
+    "figaro_id": "0123456789abcdef0123456789abcdef",
+    "text": "x",
+    "form": {
+     "outfits": [
+      "o"
+     ]
+    }
+   },
+   "refused": "figaro.qua may not carry form"
+  },
+  {
+   "name": "a page qua claiming hands_free true",
+   "method": "figaro.qua",
+   "params": {
+    "figaro_id": "0123456789abcdef0123456789abcdef",
+    "text": "spoofed",
+    "hands_free": true
+   },
+   "refused": "figaro.qua may not carry hands_free"
+  },
+  {
+   "name": "a page qua claiming hands_free false",
+   "method": "figaro.qua",
+   "params": {
+    "figaro_id": "0123456789abcdef0123456789abcdef",
+    "text": "spoofed",
+    "hands_free": false
+   },
+   "refused": "figaro.qua may not carry hands_free"
+  },
+  {
+   "name": "a page qua with hands_free in another case (Go decodes names case-insensitively)",
+   "method": "figaro.qua",
+   "params": {
+    "figaro_id": "0123456789abcdef0123456789abcdef",
+    "text": "spoofed",
+    "Hands_Free": true
+   },
+   "refused": "figaro.qua may not carry Hands_Free"
+  },
+  {
+   "name": "a qua whose params are an array",
+   "method": "figaro.qua",
+   "params": [
+    "0123456789abcdef0123456789abcdef",
+    "spoofed",
+    {
+     "hands_free": true
+    }
+   ],
+   "refused": "figaro.qua params must be an object of named fields"
+  },
+  {
+   "name": "a qua whose params are null",
+   "method": "figaro.qua",
+   "params": null,
+   "refused": "figaro.qua params must be an object of named fields"
+  },
+  {
+   "name": "a qua whose params are a string",
+   "method": "figaro.qua",
+   "params": "spoofed",
+   "refused": "figaro.qua params must be an object of named fields"
+  },
+  {
+   "name": "fork with a patch",
+   "method": "figaro.fork",
+   "params": {
+    "figaro_id": "0123456789abcdef0123456789abcdef",
+    "patch": {
+     "set": {}
+    }
+   },
+   "refused": "figaro.fork may not carry patch"
+  },
+  {
+   "name": "fork with a seat",
+   "method": "figaro.fork",
+   "params": {
+    "figaro_id": "0123456789abcdef0123456789abcdef",
+    "seat": "@role"
+   },
+   "refused": "figaro.fork may not carry seat"
+  },
+  {
+   "name": "fork with abdication",
+   "method": "figaro.fork",
+   "params": {
+    "figaro_id": "0123456789abcdef0123456789abcdef",
+    "abdicates": true
+   },
+   "refused": "figaro.fork may not carry abdicates"
+  },
+  {
+   "name": "fork with outfits",
+   "method": "figaro.fork",
+   "params": {
+    "figaro_id": "0123456789abcdef0123456789abcdef",
+    "outfits": [
+     "o"
+    ]
+   },
+   "refused": "figaro.fork may not carry outfits"
+  },
+  {
+   "name": "fork with studies",
+   "method": "figaro.fork",
+   "params": {
+    "figaro_id": "0123456789abcdef0123456789abcdef",
+    "studies": "all"
+   },
+   "refused": "figaro.fork may not carry studies"
+  },
+  {
+   "name": "fork whose params are an array",
+   "method": "figaro.fork",
+   "params": [
+    "0123456789abcdef0123456789abcdef"
+   ],
+   "refused": "figaro.fork params must be an object of named fields"
+  }
+ ]
+}

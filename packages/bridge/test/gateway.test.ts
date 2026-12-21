@@ -13,9 +13,9 @@ import { speechOverSocket } from "../src/speech.js";
 import { startFakeSpeech, type FakeSpeech } from "./fake-speech.js";
 import searchFixture from "./fixtures/search.json" with { type: "json" };
 import sayGateway from "./fixtures/say-gateway.json" with { type: "json" };
+import quaForkFields from "./fixtures/gateway-qua-fork-fields.json" with { type: "json" };
 import { SayRegistry } from "../src/say-window.js";
 import { DailyCounters } from "../src/daily-counters.js";
-import { handsFreeParam } from "../src/handsfree.js";
 
 const id = "0123456789abcdef0123456789abcdef";
 const secret = "s".repeat(40);
@@ -163,46 +163,22 @@ describe("figaro gateway", () => {
     ]);
   });
 
-  it("refuses a qua or fork that carries a form patch, outfits, seat, studies or abdication, naming the field", async () => {
-    const { fake, port } = await rig();
-    const ws = await open(`ws://127.0.0.1:${port}/rpc`);
-    const got = collect(ws);
-    const cases: [string, Record<string, unknown>, string][] = [
-      ["figaro.qua", { figaro_id: id, text: "x", form: { patch: { set: {} } } }, "form"],
-      ["figaro.qua", { figaro_id: id, text: "x", form: { context: { a: 1 } } }, "form"],
-      ["figaro.qua", { figaro_id: id, text: "x", form: { outfits: ["o"] } }, "form"],
-      ["figaro.fork", { figaro_id: id, patch: { set: {} } }, "patch"],
-      ["figaro.fork", { figaro_id: id, seat: "@role" }, "seat"],
-      ["figaro.fork", { figaro_id: id, abdicates: true }, "abdicates"],
-      ["figaro.fork", { figaro_id: id, outfits: ["o"] }, "outfits"],
-      ["figaro.fork", { figaro_id: id, studies: "all" }, "studies"],
-    ];
-    cases.forEach(([method, params], i) => ws.send(JSON.stringify({ jsonrpc: "2.0", id: 100 + i, method, params })));
-    await until("every refusal", () => got.length === cases.length);
-    cases.forEach(([method, , field], i) => {
-      const reply = got.find((g) => (g as { id: number }).id === 100 + i) as { error?: { message: string } };
-      expect(reply.error?.message, `${method} ${field}`).toContain(`may not carry ${field}`);
-    });
-    expect(fake.calls.map((c) => c.method)).not.toContain("figaro.qua");
-    expect(fake.calls.map((c) => c.method)).not.toContain("figaro.fork");
-  });
-
-  it("passes a typed qua without the hands-free mark, and refuses a page qua that carries it, naming the field", async () => {
+  it("takes from a page's qua and fork only their own fields, as an object (fixtures/gateway-qua-fork-fields.json)", async () => {
     const { fake, port } = await rig();
     fake.answers.set("figaro.qua", { ok: true, cursor: 1 });
+    fake.answers.set("figaro.fork", { figaro_id: "f".repeat(32) });
     const ws = await open(`ws://127.0.0.1:${port}/rpc`);
     const got = collect(ws);
-    ws.send(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "figaro.qua", params: { figaro_id: id, text: "typed" } }));
-    ws.send(JSON.stringify({ jsonrpc: "2.0", id: 2, method: "figaro.qua", params: { figaro_id: id, text: "spoofed", [handsFreeParam]: true } }));
-    ws.send(JSON.stringify({ jsonrpc: "2.0", id: 3, method: "figaro.qua", params: { figaro_id: id, text: "spoofed", [handsFreeParam]: false } }));
-    await until("three answers", () => got.length === 3);
-    for (const n of [2, 3]) {
-      const reply = got.find((g) => (g as { id: number }).id === n) as { error?: { message: string } };
-      expect(reply.error?.message).toContain(`figaro.qua may not carry ${handsFreeParam}`);
-    }
-    const quas = fake.calls.filter((c) => c.method === "figaro.qua");
-    expect(quas.map((c) => c.params.text)).toEqual(["typed"]);
-    expect(quas[0]?.params).not.toHaveProperty(handsFreeParam);
+    const rows = quaForkFields.rows as { name: string; method: string; params: unknown; refused: string | null }[];
+    rows.forEach((r, i) => ws.send(JSON.stringify({ jsonrpc: "2.0", id: 100 + i, method: r.method, params: r.params })));
+    await until("every answer", () => got.length === rows.length);
+    rows.forEach((r, i) => {
+      const reply = got.find((g) => (g as { id: number }).id === 100 + i) as { error?: { message: string } };
+      if (r.refused === null) expect(reply.error, r.name).toBeUndefined();
+      else expect(reply.error?.message, r.name).toContain(`gateway: ${r.refused}`);
+    });
+    const reached = fake.calls.filter((c) => c.method === "figaro.qua" || c.method === "figaro.fork").map((c) => [c.method, c.params]);
+    expect(reached).toEqual(rows.filter((r) => r.refused === null).map((r) => [r.method, r.params]));
   });
 
   it("passes create naming outfits, outfit spec lookups and a plain set, and refuses every other field, naming it", async () => {
