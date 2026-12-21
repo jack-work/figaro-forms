@@ -2280,6 +2280,69 @@
    }
   },
   {
+   "name": "retire, capture released through a 1.6 s reply: the settle silence fed to the retired stream counts against the daily speech cap",
+   "mode": "retire",
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#1"
+    },
+    {
+     "text": {
+      "type": "speaking",
+      "turn": 1
+     }
+    },
+    {
+     "pause": 1600
+    },
+    {
+     "text": {
+      "type": "quiet"
+     }
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#2"
+    },
+    {
+     "end": true
+    }
+   ],
+   "expect": {
+    "quas": [
+     "first question over and out",
+     "second question over and out"
+    ],
+    "last": "done",
+    "streams": 2,
+    "sttMs": [
+     4200,
+     4300
+    ]
+   },
+   "hf": {
+    "idleMs": 600
+   },
+   "speech": {
+    "idleMs": 800
+   },
+   "dailySttMs": 1000000000
+  },
+  {
    "name": "mute during a reply, quiet, then unmute, pass: one fresh stream after unmute, and the next phrase is sent",
    "mode": "pass",
    "steps": [

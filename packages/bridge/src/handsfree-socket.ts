@@ -252,7 +252,10 @@ export function attendHandsfree(o: HandsfreeOptions, ws: WebSocket, req: Incomin
     const silence = Buffer.alloc(3200);
     let fed = 0;
     const feed = setInterval(() => {
-      if (s.up.readyState === s.up.OPEN && fed++ < 15) s.up.send(silence, { binary: true });
+      if (s.up.readyState !== s.up.OPEN || fed >= 15) return;
+      if (o.daily && !o.daily.counters.take([{ name: "stt-ms", amount: silence.length / 32, limit: o.daily.sttMs }])) return void (fed = 15);
+      fed++;
+      s.up.send(silence, { binary: true });
     }, 100);
     const late = setTimeout(() => s.settle?.(), o.retireMs ?? 1500);
     s.settle = () => {

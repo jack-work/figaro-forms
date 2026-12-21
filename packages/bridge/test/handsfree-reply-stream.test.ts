@@ -5,6 +5,7 @@ import type { Dial } from "figaro-forms";
 import { startGateway } from "../src/gateway.js";
 import { handsFreeParam } from "../src/handsfree.js";
 import { SayRegistry } from "../src/say-window.js";
+import { DailyCounters } from "../src/daily-counters.js";
 import { speechOverSocket } from "../src/speech.js";
 import { FakeAria, tick } from "../../figaro-forms/test/aria/fake-aria.js";
 import { fakePcm, startFakeSpeech, type FakeSpeech } from "./fake-speech.js";
@@ -25,6 +26,7 @@ interface Row {
   readonly mode: "pass" | "fill" | "retire";
   readonly hf?: Record<string, unknown>;
   readonly speech?: { idleMs?: number; busyFrom?: number; firstReadyAfterMs?: number };
+  readonly dailySttMs?: number;
   readonly steps: Step[];
   readonly expect: {
     readonly quas: string[];
@@ -35,6 +37,7 @@ interface Row {
     readonly billedMs?: [number, number];
     readonly filledMs?: [number, number];
     readonly logs?: string[];
+    readonly sttMs?: [number, number];
   };
 }
 
@@ -69,6 +72,7 @@ async function run(row: Row, cleanups: (() => Promise<void> | void)[]) {
   speech.streamIdleMs = row.speech?.idleMs;
   speech.streamBusyFrom = row.speech?.busyFrom;
   speech.firstReadyAfterMs = row.speech?.firstReadyAfterMs;
+  const counters = new DailyCounters({});
   const asUser = new FakeAria();
   const own = new FakeAria();
   asUser.addAria(g.aria);
@@ -85,7 +89,8 @@ async function run(row: Row, cleanups: (() => Promise<void> | void)[]) {
     speechSocket: speech.path,
     store: g.store,
     log: (line) => logs.push(line),
-    handsfree: { outfit: g.outfit, decideUpstream: (): Dial => async (events) => own.dial(events), ...g.hf, replyStream: row.mode, ...row.hf } as never,
+    handsfree: { outfit: g.outfit, decideUpstream: (): Dial => async (events) => own.dial(events), ...g.hf, replyStream: row.mode, ...(row.dailySttMs !== undefined ? { daily: { decideCalls: 1_000_000, decideTokens: 1_000_000_000, sttMs: row.dailySttMs } } : {}), ...row.hf } as never,
+    ...(row.dailySttMs !== undefined ? { dailyCounters: counters } : {}),
   });
   cleanups.push(() => gw.close());
   const addr = gw.server.address();
@@ -117,7 +122,7 @@ async function run(row: Row, cleanups: (() => Promise<void> | void)[]) {
   const filled = logs.map((l) => /, (\d+) ms filled/.exec(l)?.[1]).filter((v) => v !== undefined).reduce((a, v) => a + Number(v), 0);
   const billedMs = speech.streams.reduce((a, s) => a + s.audio.reduce((b, x) => b + x.length, 0), 0) / 32;
   const cancels = speech.streams.reduce((a, s) => a + s.frames.filter((f) => f.type === "cancel").length, 0);
-  return { got, close, quas, logs, speech, filled, billedMs, cancels };
+  return { got, close, quas, logs, speech, filled, billedMs, cancels, sttMs: counters.used("stt-ms") };
 }
 
 describe.concurrent("/stt/handsfree reply stream modes (fixtures/handsfree-reply-stream.json)", () => {
@@ -152,6 +157,10 @@ async function check(row: Row, r: Awaited<ReturnType<typeof run>>): Promise<void
   if (row.expect.filledMs) {
     expect(r.filled).toBeGreaterThanOrEqual(row.expect.filledMs[0]);
     expect(r.filled).toBeLessThanOrEqual(row.expect.filledMs[1]);
+  }
+  if (row.expect.sttMs) {
+    expect(r.sttMs).toBeGreaterThanOrEqual(row.expect.sttMs[0]);
+    expect(r.sttMs).toBeLessThanOrEqual(row.expect.sttMs[1]);
   }
   for (const pattern of row.expect.logs ?? []) expect(r.logs.some((line) => new RegExp(pattern).test(line))).toBe(true);
   for (const line of r.logs) for (const words of fixture.phrases) expect(line).not.toContain(words);
