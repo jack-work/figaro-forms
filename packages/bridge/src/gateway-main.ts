@@ -16,6 +16,7 @@ import { ClientCredentials, upstreamTokenPath, redialAfterRejection } from "./to
 import { startGateway, type GatewayListen } from "./gateway.js";
 import { speechOverSocket } from "./speech.js";
 import { stt } from "./stt.js";
+import { handsfreeFlags, handsfreeOn } from "./gateway-flags.js";
 
 const usage = `figaro-gateway: the daemon's JSON-RPC endpoint, passed through, and a speech side channel for the figaro web client.
 
@@ -26,7 +27,7 @@ Usage: figaro-gateway --upstream-url URL --speech-socket PATH --admin USER --sto
                        [--otlp-endpoint URL] [--no-attach] [--no-deflate] [--fault-socket PATH]
                        [--handsfree-outfit NAME] [--handsfree-threshold P] [--handsfree-gap-ms N]
                        [--handsfree-stop TEXT] [--handsfree-decide-deadline-ms N]
-                       [--handsfree-reply-stream pass|fill|retire] [--no-handsfree]
+                       [--handsfree-reply-stream pass|fill|retire] [--handsfree] [--no-handsfree]
 
   --upstream-url URL     the figaro daemon's endpoint, e.g. wss://gluck.example.ts.net:7445/
                         (ws+unix://PATH:/ for a daemon's web socket)
@@ -70,7 +71,8 @@ Usage: figaro-gateway --upstream-url URL --speech-socket PATH --admin USER --sto
                         sending for 10 s is ended as idle; fill, zeros in place of a silent client;
                         retire, no stream until quiet. fill and retire hold the idle timer and
                         end with quiet or the speaking window (an experiment, not for prod)
-  --no-handsfree        answer /stt/handsfree with 404
+  --handsfree          serve /stt/handsfree; without it /stt/handsfree answers 404
+  --no-handsfree        answer /stt/handsfree with 404, even with --handsfree
   --say-max-chars N     characters one say may send to speech; past them it stops at a
                         sentence end and says the rest is on screen (default 3000; 0 off)
   --say-session-chars N characters one /audio socket may send to speech (default 50000; 0 off)
@@ -105,8 +107,7 @@ const { values } = parseArgs({
     "handsfree-gap-ms": { type: "string" },
     "handsfree-stop": { type: "string" },
     "handsfree-decide-deadline-ms": { type: "string" },
-    "handsfree-reply-stream": { type: "string" },
-    "no-handsfree": { type: "boolean" },
+    ...handsfreeFlags,
     "say-max-chars": { type: "string" },
     "say-session-chars": { type: "string" },
     "say-daily-chars": { type: "string" },
@@ -228,7 +229,7 @@ try {
     say: { maxChars: sayMaxChars > 0 ? sayMaxChars : Number.MAX_SAFE_INTEGER, sessionChars: saySessionChars, dailyChars: sayDailyChars, runIdleMs },
     ...stt({ socket: values["speech-socket"], store: values.store, dictations, log: (line) => process.stderr.write(`figaro-gateway: ${line}\n`), ...(faults ? { gate: () => (faults as Faults).speechGate() } : {}) }),
     ...(values.origin ? { origins: values.origin } : {}),
-    ...(values["no-handsfree"]
+    ...(!handsfreeOn(values)
       ? {}
       : {
           handsfree: {

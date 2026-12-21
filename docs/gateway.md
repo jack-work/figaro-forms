@@ -60,7 +60,8 @@ every request needs the edge secret in `X-Figaro-Edge` and the admin in
 - `POST /stt/key/<store>/<aria>:<turn>/in`: re-transcribe a stored clip. See below.
 - `/stt/stream?aria=<store>/<aria>&lang=<bcp47>` (WebSocket): live dictation. See below.
 - `/stt/handsfree?aria=<store>/<aria>&lang=<bcp47>` (WebSocket): hands-free dictation that
-  sends to the figaro on its own when the words meet its stop rule. See below.
+  sends to the figaro on its own when the words meet its stop rule. Off unless the gateway
+  is started with `--handsfree` (and not `--no-handsfree`); off, it answers 404. See below.
 - Anything else goes to `GatewayOptions.routes` (HTTP) or `GatewayOptions.sockets`
   (upgrades), else 404. `figaro-gateway` mounts `stt({socket, store})` on both.
 
