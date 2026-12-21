@@ -212,9 +212,11 @@ row end it with `decide`.
 
 `figaro.decide` is not delegable, so the gateway calls it as its own principal on a
 second upstream connection without `X-Figaro-On-Behalf-Of` (a call waits at most 5 s
-for that connection to open, and counts as a failed decide if it does not). The daemon must grant that
-principal `decide:outfit:<name>` and nothing more is needed; such a caller may not
-choose the provider or model, the outfit's `[system.decide]` does.
+for that connection to open, and counts as a failed decide if it does not). The daemon
+admits a decide by `send` as well as by `decide:outfit:<name>`, and the gateway's role
+holds `send:*`, so today the gateway may decide in any outfit it names (captains-log
+2026/12/20/gateway-decide-least-privilege-design.md). Such a caller may not choose the
+provider or model; the outfit's `[system.decide]` does.
 
 Speech streams last at most 5 minutes, so the gateway ends its stream after 4.5
 minutes (or 8.64 MB) and opens the next one first. The old stream is fed silence and
