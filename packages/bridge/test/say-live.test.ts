@@ -18,7 +18,7 @@ type Step =
   | { say: number; as: string }
   | { cancel: string }
   | { leave: string }
-  | { until: string; of?: string; type?: string; calls?: number; closed?: number }
+  | { until: string; of?: string; type?: string; n?: number; calls?: number; closed?: number }
   | { sleep: number }
   | { update: number; nodes: readonly { node: number; prose?: string; tool?: boolean }[]; unseen?: boolean }
   | { reconnect: true }
@@ -42,7 +42,7 @@ interface Row {
   readonly voice?: string;
   readonly rejectVoice?: boolean;
   readonly failAfterFirstAudio?: boolean;
-  readonly stored?: boolean;
+  readonly stored?: boolean | "keyed";
   readonly steps: readonly Step[];
   readonly expect: {
     readonly frames?: Record<string, readonly string[]>;
@@ -136,7 +136,8 @@ describe("say on a follow=say socket (fixture rows)", () => {
         sayLimits: { ...(row.maxChars !== undefined ? { maxChars: row.maxChars } : {}), runIdleMs: row.runIdleMs ?? 60_000 },
         ...(row.dailyChars !== undefined ? { daily: new CharBudget(row.dailyChars) } : {}),
         ...(row.voice ? { voiceOf: async () => row.voice } : {}),
-        ...(row.stored ? { stored: async () => true } : {}),
+        ...(row.stored === true ? { stored: async () => true } : {}),
+        ...(row.stored === "keyed" ? { stored: async (key: string) => speech.calls.some((c) => c.url.includes(`key=${encodeURIComponent(key)}`) && c.frames.some((f) => f.end === true)) } : {}),
       });
       cleanups.push(() => hub.close());
       const taps = new Map<string, Tap>();
@@ -187,7 +188,7 @@ describe("say on a follow=say socket (fixture rows)", () => {
         else if ("holdSpeech" in step) speech.holdUrl = step.holdSpeech ? "format=pcm" : undefined;
         else if ("releaseSpeech" in step) for (const f of speech.heldEnds.splice(0)) f();
         else if ("untilSpoken" in step) await until(`speech fed ${JSON.stringify(step.untilSpoken)}`, () => spoken().includes(step.untilSpoken));
-        else if (step.until === "frame") await until(`${step.type} on ${step.of}`, () => tap(step.of as string).of(step.type as string).length > 0);
+        else if (step.until === "frame") await until(`${step.type} on ${step.of}`, () => tap(step.of as string).of(step.type as string).length >= (step.n ?? 1));
         else if (step.until === "speech") await until(`${step.calls} speech calls`, () => speech.calls.length >= (step.calls as number));
         else if (step.until === "closed") await until(`speech call ${step.closed} closed`, () => speech.calls[step.closed as number]?.closed === true);
         await tick(20);

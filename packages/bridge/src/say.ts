@@ -259,7 +259,7 @@ export class Say {
   }
 
   private dial(voice: string | undefined): SpeechSession {
-    const single = this.o.key !== undefined && this.runs === 1;
+    const single = this.o.key !== undefined && this.runs === 1 && !this.cut;
     return this.o.speech(
       { ...(single ? { key: this.o.speechKey ?? this.o.key } : {}), ...(voice ? { voice } : {}), sessions: this.o.sessions, ...(this.o.traceparent ? { traceparent: this.o.traceparent } : {}) },
       {
@@ -320,7 +320,7 @@ export class Say {
       this.o.listener.json({ type: "error", turn: this.o.turn, ...this.o.input, code: "silent", text: `turn ${this.o.turn} has no output prose` });
     } else {
       this.o.log(`say done aria=${shortAria(this.o.aria)} turn=${this.o.turn} runs=${this.runs} chars=${this.fed} bytes=${this.offset}${this.cut ? " cut" : ""}`);
-      const id = this.o.key !== undefined && this.runs === 1 && this.audioId !== undefined ? { audio_id: this.audioId } : {};
+      const id = this.o.key !== undefined && this.runs === 1 && !this.cut && this.audioId !== undefined ? { audio_id: this.audioId } : {};
       this.o.listener.json({ type: "audio.end", turn: this.o.turn, ...this.o.input, ...(this.o.key ? { key: this.o.key } : {}), ...(this.cut ? { cut: true } : {}), ...id });
     }
     this.notifyEnd("end");

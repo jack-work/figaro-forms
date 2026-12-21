@@ -749,7 +749,7 @@
           }
         ],
         "spoken": " The rest is on screen.",
-        "speechKey": "demo/a928d99e9894989c9d7464ead625ca22:41/out"
+        "speechKey": null
       },
       "maxChars": 10
     },
