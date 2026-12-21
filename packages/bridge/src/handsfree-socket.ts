@@ -30,6 +30,7 @@ export interface HandsfreeOptions {
   readonly maxMutedMs?: number;
   readonly replyStream?: ReplyStream;
   readonly fillAfterMs?: number;
+  readonly every?: (fn: () => void, ms: number) => () => void;
   readonly log?: (line: string) => void;
 }
 
@@ -39,6 +40,10 @@ const maxHeldBytes = 64000;
 const retireMarginMs = 300;
 const fillFrameBytes = 1280;
 const fillEveryMs = 40;
+const everyMs = (fn: () => void, ms: number): (() => void) => {
+  const t = setInterval(fn, ms);
+  return () => clearInterval(t);
+};
 
 type Code = LoopFailure | "bad-aria" | "bad-request" | "busy" | "idle" | "speech" | "unreachable" | "stop";
 
@@ -93,8 +98,9 @@ export function attendHandsfree(o: HandsfreeOptions, ws: WebSocket, req: Incomin
   let muted = false;
   let mutedTimer: ReturnType<typeof setTimeout> | undefined;
   let unwatch: (() => void) | undefined;
+  const every = o.every ?? everyMs;
   const mode: ReplyStream = o.replyStream ?? "pass";
-  let reply: { readonly from: number; filled: number; readonly cap: ReturnType<typeof setTimeout>; readonly filler: ReturnType<typeof setInterval> | undefined } | undefined;
+  let reply: { readonly from: number; filled: number; readonly cap: ReturnType<typeof setTimeout>; readonly filler: (() => void) | undefined } | undefined;
   let lastFrame = Date.now();
   let gapFilled = 0;
   let filled = 0;
@@ -103,7 +109,7 @@ export function attendHandsfree(o: HandsfreeOptions, ws: WebSocket, req: Incomin
     clearTimeout(mutedTimer);
     clearTimeout(idle);
     clearTimeout(longest);
-    clearInterval(reply?.filler);
+    reply?.filler?.();
     clearTimeout(reply?.cap);
   };
   const dropStreams = (): void => {
@@ -328,7 +334,7 @@ export function attendHandsfree(o: HandsfreeOptions, ws: WebSocket, req: Incomin
     if (mode === "pass" || reply || ending || finished || closing) return;
     clearTimeout(idle);
     gapFilled = 0;
-    reply = { from: Date.now(), filled: 0, cap: setTimeout(() => closeReply("cap"), maxWindowMs), filler: mode === "fill" ? setInterval(fill, fillEveryMs) : undefined };
+    reply = { from: Date.now(), filled: 0, cap: setTimeout(() => closeReply("cap"), maxWindowMs), filler: mode === "fill" ? every(fill, fillEveryMs) : undefined };
     if (mode === "retire") pause();
     log(`handsfree: reply began, speech stream ${mode === "retire" ? "retired" : "kept"}`);
   };
@@ -337,7 +343,7 @@ export function attendHandsfree(o: HandsfreeOptions, ws: WebSocket, req: Incomin
     const r = reply;
     if (!r) return;
     reply = undefined;
-    clearInterval(r.filler);
+    r.filler?.();
     clearTimeout(r.cap);
     log(`handsfree: reply ended by ${why} after ${Date.now() - r.from} ms${mode === "fill" ? `, ${Math.round(r.filled / 32)} ms filled` : ""}`);
     if (ending || finished || closing) return;

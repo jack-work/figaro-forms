@@ -19,6 +19,8 @@ type Step =
   | { say: number }
   | { sayEnded: "end" | "cancel" }
   | { downstream: "error" | "done" }
+  | { fillTimers: number }
+  | { close: true }
   | { end: true };
 
 interface Row {
@@ -38,6 +40,8 @@ interface Row {
     readonly filledMs?: [number, number];
     readonly logs?: string[];
     readonly sttMs?: [number, number];
+    readonly fillTimers?: number;
+    readonly close?: number;
   };
 }
 
@@ -73,6 +77,17 @@ async function run(row: Row, cleanups: (() => Promise<void> | void)[]) {
   speech.streamBusyFrom = row.speech?.busyFrom;
   speech.firstReadyAfterMs = row.speech?.firstReadyAfterMs;
   const counters = new DailyCounters({});
+  const timers = { live: 0 };
+  const every = (fn: () => void, ms: number): (() => void) => {
+    const t = setInterval(fn, ms);
+    let on = true;
+    timers.live++;
+    return () => {
+      if (on) timers.live--;
+      on = false;
+      clearInterval(t);
+    };
+  };
   const asUser = new FakeAria();
   const own = new FakeAria();
   asUser.addAria(g.aria);
@@ -89,7 +104,7 @@ async function run(row: Row, cleanups: (() => Promise<void> | void)[]) {
     speechSocket: speech.path,
     store: g.store,
     log: (line) => logs.push(line),
-    handsfree: { outfit: g.outfit, decideUpstream: (): Dial => async (events) => own.dial(events), ...g.hf, replyStream: row.mode, ...(row.dailySttMs !== undefined ? { daily: { decideCalls: 1_000_000, decideTokens: 1_000_000_000, sttMs: row.dailySttMs } } : {}), ...row.hf } as never,
+    handsfree: { outfit: g.outfit, decideUpstream: (): Dial => async (events) => own.dial(events), ...g.hf, replyStream: row.mode, every, ...(row.dailySttMs !== undefined ? { daily: { decideCalls: 1_000_000, decideTokens: 1_000_000_000, sttMs: row.dailySttMs } } : {}), ...row.hf } as never,
     ...(row.dailySttMs !== undefined ? { dailyCounters: counters } : {}),
   });
   cleanups.push(() => gw.close());
@@ -114,6 +129,8 @@ async function run(row: Row, cleanups: (() => Promise<void> | void)[]) {
     else if ("say" in step) for (const w of sayRegistry.watchers("-", g.aria)) w.chunk(1, step.say, Date.now());
     else if ("sayEnded" in step) for (const w of sayRegistry.watchers("-", g.aria)) w.ended(1, step.sayEnded);
     else if ("downstream" in step) expect(speech.dropStream(step.downstream)).toBe(true);
+    else if ("fillTimers" in step) expect(timers.live, "fill timers running").toBe(step.fillTimers);
+    else if ("close" in step) ws.close(1000);
     else ws.send(JSON.stringify({ type: "end" }));
   }
   const close = await closed;
@@ -122,7 +139,7 @@ async function run(row: Row, cleanups: (() => Promise<void> | void)[]) {
   const filled = logs.map((l) => /, (\d+) ms filled/.exec(l)?.[1]).filter((v) => v !== undefined).reduce((a, v) => a + Number(v), 0);
   const billedMs = speech.streams.reduce((a, s) => a + s.audio.reduce((b, x) => b + x.length, 0), 0) / 32;
   const cancels = speech.streams.reduce((a, s) => a + s.frames.filter((f) => f.type === "cancel").length, 0);
-  return { got, close, quas, logs, speech, filled, billedMs, cancels, sttMs: counters.used("stt-ms") };
+  return { got, close, quas, logs, speech, filled, billedMs, cancels, sttMs: counters.used("stt-ms"), fillTimers: timers.live };
 }
 
 describe.concurrent("/stt/handsfree reply stream modes (fixtures/handsfree-reply-stream.json)", () => {
@@ -141,7 +158,8 @@ async function check(row: Row, r: Awaited<ReturnType<typeof run>>): Promise<void
   if (process.env.HANDSFREE_REPORT)
     appendFileSync(process.env.HANDSFREE_REPORT, JSON.stringify({ name: row.name, mode: row.mode, last: last.type === "error" ? `error:${String(last.code)}` : last.type, quas: r.quas.length, streams: r.speech.streams.length, cancels: r.cancels, billedMs: r.billedMs, filledMs: r.filled }) + "\n");
   expect(last.type === "error" ? `error:${String(last.code)}` : last.type).toBe(row.expect.last);
-  expect(r.close).toBe(row.expect.last === "done" ? 1000 : 1011);
+  expect(r.close).toBe(row.expect.close ?? (row.expect.last === "done" ? 1000 : 1011));
+  if (row.expect.fillTimers !== undefined) expect(r.fillTimers, "fill timers left running").toBe(row.expect.fillTimers);
   expect(r.quas.map((q) => q.params)).toEqual(row.expect.quas.map((text) => ({ figaro_id: g.aria, text, [handsFreeParam]: true })));
   if (row.expect.streams !== undefined) expect(r.speech.streams).toHaveLength(row.expect.streams);
   if (row.expect.dropped !== undefined) expect(r.got.filter((f) => f.type === "dropped")).toHaveLength(row.expect.dropped);

@@ -2343,6 +2343,215 @@
    "dailySttMs": 1000000000
   },
   {
+   "name": "fill, the fill timer stops at quiet",
+   "mode": "fill",
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#1"
+    },
+    {
+     "text": {
+      "type": "speaking",
+      "turn": 1
+     }
+    },
+    {
+     "pause": 500
+    },
+    {
+     "fillTimers": 1
+    },
+    {
+     "text": {
+      "type": "quiet"
+     }
+    },
+    {
+     "pause": 200
+    },
+    {
+     "fillTimers": 0
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#2"
+    },
+    {
+     "end": true
+    }
+   ],
+   "expect": {
+    "quas": [
+     "first question over and out",
+     "second question over and out"
+    ],
+    "last": "done",
+    "fillTimers": 0
+   },
+   "hf": {
+    "idleMs": 600
+   },
+   "speech": {
+    "idleMs": 800
+   }
+  },
+  {
+   "name": "fill, the fill timer stops when the client ends the session mid-reply",
+   "mode": "fill",
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#1"
+    },
+    {
+     "text": {
+      "type": "speaking",
+      "turn": 1
+     }
+    },
+    {
+     "pause": 500
+    },
+    {
+     "fillTimers": 1
+    },
+    {
+     "end": true
+    }
+   ],
+   "expect": {
+    "quas": [
+     "first question over and out"
+    ],
+    "last": "done",
+    "fillTimers": 0
+   },
+   "hf": {
+    "idleMs": 600
+   },
+   "speech": {
+    "idleMs": 800
+   }
+  },
+  {
+   "name": "fill, the fill timer stops when the client closes its socket mid-reply",
+   "mode": "fill",
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#1"
+    },
+    {
+     "text": {
+      "type": "speaking",
+      "turn": 1
+     }
+    },
+    {
+     "pause": 500
+    },
+    {
+     "fillTimers": 1
+    },
+    {
+     "close": true
+    }
+   ],
+   "expect": {
+    "quas": [
+     "first question over and out"
+    ],
+    "last": "sent",
+    "close": 1000,
+    "fillTimers": 0
+   },
+   "hf": {
+    "idleMs": 600
+   },
+   "speech": {
+    "idleMs": 800
+   }
+  },
+  {
+   "name": "fill, the fill timer stops when speech fails mid-reply",
+   "mode": "fill",
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#1"
+    },
+    {
+     "text": {
+      "type": "speaking",
+      "turn": 1
+     }
+    },
+    {
+     "pause": 500
+    },
+    {
+     "fillTimers": 1
+    },
+    {
+     "downstream": "error"
+    },
+    {
+     "until": "error"
+    }
+   ],
+   "expect": {
+    "quas": [
+     "first question over and out"
+    ],
+    "last": "error:speech",
+    "fillTimers": 0
+   },
+   "hf": {
+    "idleMs": 600
+   },
+   "speech": {
+    "idleMs": 800
+   }
+  },
+  {
    "name": "mute during a reply, quiet, then unmute, pass: one fresh stream after unmute, and the next phrase is sent",
    "mode": "pass",
    "steps": [
