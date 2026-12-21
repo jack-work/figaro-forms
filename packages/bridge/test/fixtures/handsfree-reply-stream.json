@@ -1682,6 +1682,156 @@
    }
   },
   {
+   "name": "fill, two replies back to back with capture released, 0 ms apart: the second is filled too, and the next phrase is sent",
+   "mode": "fill",
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#1"
+    },
+    {
+     "text": {
+      "type": "speaking",
+      "turn": 1
+     }
+    },
+    {
+     "pause": 1600
+    },
+    {
+     "text": {
+      "type": "quiet"
+     }
+    },
+    {
+     "pause": 0
+    },
+    {
+     "text": {
+      "type": "speaking",
+      "turn": 2
+     }
+    },
+    {
+     "pause": 1600
+    },
+    {
+     "text": {
+      "type": "quiet"
+     }
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#2"
+    },
+    {
+     "end": true
+    }
+   ],
+   "expect": {
+    "quas": [
+     "first question over and out",
+     "second question over and out"
+    ],
+    "last": "done",
+    "streams": 1
+   },
+   "hf": {
+    "idleMs": 600
+   },
+   "speech": {
+    "idleMs": 800
+   }
+  },
+  {
+   "name": "fill, two replies back to back with capture released, 300 ms apart: the second is filled too, and the next phrase is sent",
+   "mode": "fill",
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#1"
+    },
+    {
+     "text": {
+      "type": "speaking",
+      "turn": 1
+     }
+    },
+    {
+     "pause": 1600
+    },
+    {
+     "text": {
+      "type": "quiet"
+     }
+    },
+    {
+     "pause": 300
+    },
+    {
+     "text": {
+      "type": "speaking",
+      "turn": 2
+     }
+    },
+    {
+     "pause": 1600
+    },
+    {
+     "text": {
+      "type": "quiet"
+     }
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#2"
+    },
+    {
+     "end": true
+    }
+   ],
+   "expect": {
+    "quas": [
+     "first question over and out",
+     "second question over and out"
+    ],
+    "last": "done",
+    "streams": 1
+   },
+   "hf": {
+    "idleMs": 600
+   },
+   "speech": {
+    "idleMs": 800
+   }
+  },
+  {
    "name": "a chunk before quiet holds the window past the silent cap, pass: microphone audio sent inside it is dropped, never sent",
    "mode": "pass",
    "steps": [

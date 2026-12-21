@@ -324,6 +324,7 @@ export function attendHandsfree(o: HandsfreeOptions, ws: WebSocket, req: Incomin
   const openReply = (): void => {
     if (mode === "pass" || reply || ending || finished || closing) return;
     clearTimeout(idle);
+    gapFilled = 0;
     reply = { from: Date.now(), filled: 0, cap: setTimeout(() => closeReply("cap"), maxWindowMs), filler: mode === "fill" ? setInterval(fill, fillEveryMs) : undefined };
     if (mode === "retire") pause();
     log(`handsfree: reply began, speech stream ${mode === "retire" ? "retired" : "kept"}`);
