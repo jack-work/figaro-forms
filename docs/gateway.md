@@ -242,6 +242,20 @@ timer, ignores audio and makes no decide call until `{"type":"unmute"}`, which o
 fresh stream; a session muted for 30 minutes ends with `idle`. `ready` carries
 `speaking: true` and `mute: true` when the gateway takes these frames.
 
+A client may stop its capture while a reply plays instead of sending zeros.
+`--handsfree-reply-stream` says what the speech stream gets from the client's `speaking`
+until its `quiet` or the end of the speaking window, whichever comes first (an experiment
+for dev; prod keeps the default). `pass` (default): only the client's frames, so a silent
+client is ended as `idle` after 10 s and speech ends an unfed stream after its own 10 s.
+`fill`: after 120 ms without a client frame, the gateway feeds zeros on the client's
+clock into the same stream, so rotation, billing and the window go on as with zeros from
+the client; it logs `handsfree: reply ended by <quiet|window|cap> after N ms, M ms filled`.
+`retire`: the stream is settled and cancelled at `speaking` (as by `mute`, never `end`),
+client frames meet no stream and are not billed, and a fresh stream opens at the end,
+whose first audio is held up to 2 s until speech is ready. In `fill` and `retire` the
+idle timer holds through the bracket, which a cap of 10 minutes and 2 s also ends. The window and its
+drops are the same in every mode.
+
 Client to server, text: `{"type":"end"}` (stop listening, send nothing more; a send
 already in flight finishes and reports `sent`; then `done`, close 1000),
 `{"type":"cancel"}` (close 1000, nothing more), `{"type":"clear"}` (drop the pending

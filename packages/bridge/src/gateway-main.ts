@@ -25,7 +25,8 @@ Usage: figaro-gateway --upstream-url URL --speech-socket PATH --admin USER --sto
                        [--upstream-token-file PATH | --token-url URL --client-id ID --client-secret-file PATH [--audience URL]]
                        [--otlp-endpoint URL] [--no-attach] [--no-deflate] [--fault-socket PATH]
                        [--handsfree-outfit NAME] [--handsfree-threshold P] [--handsfree-gap-ms N]
-                       [--handsfree-stop TEXT] [--handsfree-decide-deadline-ms N] [--no-handsfree]
+                       [--handsfree-stop TEXT] [--handsfree-decide-deadline-ms N]
+                       [--handsfree-reply-stream pass|fill|retire] [--no-handsfree]
 
   --upstream-url URL     the figaro daemon's endpoint, e.g. wss://gluck.example.ts.net:7445/
                         (ws+unix://PATH:/ for a daemon's web socket)
@@ -64,6 +65,11 @@ Usage: figaro-gateway --upstream-url URL --speech-socket PATH --admin USER --sto
                         0 waits for every answer); one call at a time; 5 cuts in a row end the session
   --handsfree-stop TEXT the stop rule for a figaro whose form has no system.handsfree.stop
                         (default: the speaker ends with the words over and out)
+  --handsfree-reply-stream MODE  what the speech stream gets between a client's speaking and
+                        quiet: pass (default) only the client's frames, so a client that stops
+                        sending for 10 s is ended as idle; fill, zeros in place of a silent client;
+                        retire, no stream until quiet. fill and retire hold the idle timer and
+                        end with quiet or the speaking window (an experiment, not for prod)
   --no-handsfree        answer /stt/handsfree with 404
   --say-max-chars N     characters one say may send to speech; past them it stops at a
                         sentence end and says the rest is on screen (default 3000; 0 off)
@@ -99,6 +105,7 @@ const { values } = parseArgs({
     "handsfree-gap-ms": { type: "string" },
     "handsfree-stop": { type: "string" },
     "handsfree-decide-deadline-ms": { type: "string" },
+    "handsfree-reply-stream": { type: "string" },
     "no-handsfree": { type: "boolean" },
     "say-max-chars": { type: "string" },
     "say-session-chars": { type: "string" },
@@ -180,6 +187,8 @@ try {
     return v;
   };
   const deadlineMs = values["handsfree-decide-deadline-ms"] === undefined ? undefined : msFlag("handsfree-decide-deadline-ms", 0);
+  const replyStream = values["handsfree-reply-stream"] ?? "pass";
+  if (replyStream !== "pass" && replyStream !== "fill" && replyStream !== "retire") throw new Error("--handsfree-reply-stream must be pass, fill or retire");
   const count = (name: "say-max-chars" | "say-session-chars" | "say-daily-chars", fallback: number): number => {
     const v = Number(values[name] ?? String(fallback));
     if (!(Number.isInteger(v) && v >= 0 && v <= 10_000_000)) throw new Error(`--${name} must be a whole number from 0 to 10000000`);
@@ -226,6 +235,7 @@ try {
             outfit: values["handsfree-outfit"] ?? "handsfree-decide",
             knobs: { ...(threshold !== undefined ? { threshold } : {}), gapMs, ...(deadlineMs !== undefined ? { deadlineMs } : {}) },
             ...(values["handsfree-stop"] ? { defaultStop: values["handsfree-stop"] } : {}),
+            replyStream,
             decideUpstream: () => {
               const credential = credentials.ownOnly();
               const dial = webSocketDial({

@@ -5,7 +5,9 @@ import { parseTraceparent } from "./trace.js";
 import { ariaParam } from "./stt-stream.js";
 import type { SayRegistry } from "./say-window.js";
 import type { DailyCounters } from "./daily-counters.js";
-import { DecideLoop, cutIds, defaultKnobs, defaultStop, stopRule, type Budget, type Clock, type HandsfreeFigaro, type LoopFailure, type LoopKnobs, type SpeechText } from "./handsfree.js";
+import { DecideLoop, cutIds, defaultKnobs, defaultStop, maxWindowMs, stopRule, type Budget, type Clock, type HandsfreeFigaro, type LoopFailure, type LoopKnobs, type SpeechText } from "./handsfree.js";
+
+export type ReplyStream = "pass" | "fill" | "retire";
 
 export interface HandsfreeOptions {
   readonly socket: string;
@@ -26,6 +28,8 @@ export interface HandsfreeOptions {
   readonly sayRegistry?: SayRegistry;
   readonly daily?: { readonly counters: DailyCounters; readonly decideCalls: number; readonly decideTokens: number; readonly sttMs: number };
   readonly maxMutedMs?: number;
+  readonly replyStream?: ReplyStream;
+  readonly fillAfterMs?: number;
   readonly log?: (line: string) => void;
 }
 
@@ -33,6 +37,8 @@ const langParam = /^[a-z]{2,3}(-[A-Z]{2})?$/;
 const maxFrameBytes = 6400;
 const maxHeldBytes = 64000;
 const retireMarginMs = 300;
+const fillFrameBytes = 1280;
+const fillEveryMs = 40;
 
 type Code = LoopFailure | "bad-aria" | "bad-request" | "busy" | "idle" | "speech" | "unreachable" | "stop";
 
@@ -87,10 +93,18 @@ export function attendHandsfree(o: HandsfreeOptions, ws: WebSocket, req: Incomin
   let muted = false;
   let mutedTimer: ReturnType<typeof setTimeout> | undefined;
   let unwatch: (() => void) | undefined;
+  const mode: ReplyStream = o.replyStream ?? "pass";
+  let reply: { readonly from: number; filled: number; readonly cap: ReturnType<typeof setTimeout>; readonly filler: ReturnType<typeof setInterval> | undefined } | undefined;
+  let lastFrame = Date.now();
+  let gapFilled = 0;
+  let filled = 0;
+  const clock = (): number => (total + filled) / 32;
   const stopTimers = (): void => {
     clearTimeout(mutedTimer);
     clearTimeout(idle);
     clearTimeout(longest);
+    clearInterval(reply?.filler);
+    clearTimeout(reply?.cap);
   };
   const dropStreams = (): void => {
     for (const s of streams) {
@@ -139,6 +153,10 @@ export function attendHandsfree(o: HandsfreeOptions, ws: WebSocket, req: Incomin
 
   let idle = setTimeout(() => fail("idle", "no audio"), o.idleMs ?? 10_000);
   const longest = setTimeout(() => fail("too-long", "session over its time limit"), o.maxSessionMs ?? 2 * 60 * 60_000);
+  const armIdle = (): void => {
+    clearTimeout(idle);
+    if (!muted && !reply) idle = setTimeout(() => fail("idle", "no audio"), o.idleMs ?? 10_000);
+  };
 
   const open = (): Stream => {
     const s: Stream = {
@@ -256,7 +274,7 @@ export function attendHandsfree(o: HandsfreeOptions, ws: WebSocket, req: Incomin
     let s = current;
     const due = Date.now() - s.opened >= (o.rotateMs ?? 270_000) || s.bytes + b.length > (o.rotateBytes ?? 8_640_000);
     if (s.ready && due && ![...streams].some((x) => x.retiring)) {
-      rotate((total - b.length) / 32);
+      rotate(clock() - b.length / 32);
       s = current as Stream;
     }
     s.bytes += b.length;
@@ -267,6 +285,60 @@ export function attendHandsfree(o: HandsfreeOptions, ws: WebSocket, req: Incomin
     s.heldBytes += b.length;
     if (s.heldBytes > maxHeldBytes) return fail("unreachable", "speech not ready within 2 s of audio");
     s.held.push(b);
+  };
+
+  const hear = (b: Buffer): void => {
+    if (current && o.daily && !o.daily.counters.take([{ name: "stt-ms", amount: b.length / 32, limit: o.daily.sttMs }])) return fail("budget", "the hands-free speech budget for today is spent");
+    toSpeech(b);
+    loop?.tick(clock());
+  };
+
+  const pause = (): void => {
+    const s = current;
+    current = undefined;
+    if (!s) return;
+    s.retiring = true;
+    loop?.retire(s.gen, clock());
+    retire(s);
+  };
+
+  const resume = (): void => {
+    if (current || muted || (reply && mode === "retire") || ending || finished || closing) return;
+    current = open();
+    loop?.stream(current.gen, clock());
+  };
+
+  const fill = (): void => {
+    const r = reply;
+    if (!r || muted || !current || ending || finished || closing) return;
+    const since = Date.now() - Math.max(lastFrame, r.from);
+    if (since < (o.fillAfterMs ?? 120)) return;
+    for (let owed = since * 32 - gapFilled; owed >= fillFrameBytes && reply === r && !finished && !closing; owed -= fillFrameBytes) {
+      filled += fillFrameBytes;
+      gapFilled += fillFrameBytes;
+      r.filled += fillFrameBytes;
+      hear(Buffer.alloc(fillFrameBytes));
+    }
+  };
+
+  const openReply = (): void => {
+    if (mode === "pass" || reply || ending || finished || closing) return;
+    clearTimeout(idle);
+    reply = { from: Date.now(), filled: 0, cap: setTimeout(() => closeReply("cap"), maxWindowMs), filler: mode === "fill" ? setInterval(fill, fillEveryMs) : undefined };
+    if (mode === "retire") pause();
+    log(`handsfree: reply began, speech stream ${mode === "retire" ? "retired" : "kept"}`);
+  };
+
+  const closeReply = (why: "quiet" | "window" | "cap"): void => {
+    const r = reply;
+    if (!r) return;
+    reply = undefined;
+    clearInterval(r.filler);
+    clearTimeout(r.cap);
+    log(`handsfree: reply ended by ${why} after ${Date.now() - r.from} ms${mode === "fill" ? `, ${Math.round(r.filled / 32)} ms filled` : ""}`);
+    if (ending || finished || closing) return;
+    resume();
+    armIdle();
   };
 
   loop = new DecideLoop({
@@ -291,6 +363,7 @@ export function attendHandsfree(o: HandsfreeOptions, ws: WebSocket, req: Incomin
         : {}),
     emit: (f) => send(f),
     fail: (code, text) => fail(code, text),
+    windowEnded: () => closeReply("window"),
     log,
   });
   current = open();
@@ -309,12 +382,11 @@ export function attendHandsfree(o: HandsfreeOptions, ws: WebSocket, req: Incomin
       total += b.length;
       const rate = o.maxBytesPerSecond ?? 64_000;
       if (total > rate * ((Date.now() - started) / 1000) + 2 * rate) return fail("bad-request", "audio faster than twice real time", 1008);
+      lastFrame = Date.now();
+      gapFilled = 0;
       if (muted) return;
-      if (o.daily && !o.daily.counters.take([{ name: "stt-ms", amount: b.length / 32, limit: o.daily.sttMs }])) return fail("budget", "the hands-free speech budget for today is spent");
-      clearTimeout(idle);
-      idle = setTimeout(() => fail("idle", "no audio"), o.idleMs ?? 10_000);
-      toSpeech(b);
-      loop?.tick(total / 32);
+      armIdle();
+      hear(b);
       return;
     }
     let type: unknown;
@@ -332,11 +404,13 @@ export function attendHandsfree(o: HandsfreeOptions, ws: WebSocket, req: Incomin
     if (type === "speaking") {
       const ms = (parsed as { ms?: unknown }).ms;
       loop?.speaking(typeof ms === "number" ? ms : undefined);
+      openReply();
       return;
     }
     if (type === "quiet") {
       const clipped = (parsed as { clipped_ms?: unknown }).clipped_ms;
       if (typeof clipped === "number" && Number.isFinite(clipped) && clipped >= 0) log(`handsfree: quiet clipped_ms=${Math.min(Math.round(clipped), 3_600_000)}`);
+      closeReply("quiet");
       loop?.quiet();
       return;
     }
@@ -346,13 +420,7 @@ export function attendHandsfree(o: HandsfreeOptions, ws: WebSocket, req: Incomin
       clearTimeout(idle);
       mutedTimer = setTimeout(() => fail("idle", "muted too long"), o.maxMutedMs ?? 30 * 60_000);
       loop?.mute(true);
-      const s = current;
-      current = undefined;
-      if (s) {
-        s.retiring = true;
-        loop?.retire(s.gen, total / 32);
-        retire(s);
-      }
+      pause();
       log(`handsfree: muted after ${Date.now() - started} ms`);
       return;
     }
@@ -360,9 +428,8 @@ export function attendHandsfree(o: HandsfreeOptions, ws: WebSocket, req: Incomin
       if (!muted || ending) return;
       muted = false;
       clearTimeout(mutedTimer);
-      idle = setTimeout(() => fail("idle", "no audio"), o.idleMs ?? 10_000);
-      current = open();
-      loop?.stream(current.gen, total / 32);
+      armIdle();
+      resume();
       loop?.mute(false);
       log(`handsfree: unmuted after ${Date.now() - started} ms`);
       return;

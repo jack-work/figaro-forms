@@ -1,0 +1,1691 @@
+{
+ "gateway": {
+  "secret": "ssssssssssssssssssssssssssssssssssssssss",
+  "admin": "ada-example",
+  "store": "sample",
+  "aria": "0123456789abcdef0123456789abcdef",
+  "outfit": "handsfree-decide",
+  "hf": {
+   "knobs": {
+    "gapMs": 10,
+    "failLimit": 2,
+    "threshold": 0.9,
+    "deadlineMs": 500
+   },
+   "openMs": 500
+  },
+  "decide": {
+   "p": 0.99
+  }
+ },
+ "phrases": [
+  "first question over and out",
+  "second question over and out",
+  "third question over and out"
+ ],
+ "rows": [
+  {
+   "name": "pass, zero PCM through a 1.5 s reply (today's baseline): one stream, every byte the client sent is billed",
+   "mode": "pass",
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#1"
+    },
+    {
+     "text": {
+      "type": "speaking",
+      "turn": 1
+     }
+    },
+    {
+     "silence": 1600
+    },
+    {
+     "text": {
+      "type": "quiet"
+     }
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#2"
+    },
+    {
+     "end": true
+    }
+   ],
+   "expect": {
+    "quas": [
+     "first question over and out",
+     "second question over and out"
+    ],
+    "last": "done",
+    "streams": 1,
+    "cancels": 1,
+    "billedMs": [
+     4400,
+     4400
+    ]
+   },
+   "hf": {
+    "idleMs": 600
+   },
+   "speech": {
+    "idleMs": 800
+   }
+  },
+  {
+   "name": "pass, capture released for a reply longer than the idle limit: the gateway ends the session as idle",
+   "mode": "pass",
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#1"
+    },
+    {
+     "text": {
+      "type": "speaking",
+      "turn": 1
+     }
+    },
+    {
+     "pause": 1600
+    },
+    {
+     "until": "error"
+    }
+   ],
+   "expect": {
+    "quas": [
+     "first question over and out"
+    ],
+    "last": "error:idle",
+    "streams": 1,
+    "cancels": 1
+   },
+   "hf": {
+    "idleMs": 600
+   },
+   "speech": {
+    "idleMs": 800
+   }
+  },
+  {
+   "name": "pass, capture released, gateway idle lifted: speech's own idle limit ends the stream, and the session with it",
+   "mode": "pass",
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#1"
+    },
+    {
+     "text": {
+      "type": "speaking",
+      "turn": 1
+     }
+    },
+    {
+     "pause": 1600
+    },
+    {
+     "until": "error"
+    }
+   ],
+   "expect": {
+    "quas": [
+     "first question over and out"
+    ],
+    "last": "error:speech",
+    "streams": 1,
+    "cancels": 0
+   },
+   "hf": {
+    "idleMs": 5000
+   },
+   "speech": {
+    "idleMs": 600
+   }
+  },
+  {
+   "name": "fill, capture released through a 1.5 s reply: zeros keep the one stream fed, and the first phrase after quiet is sent",
+   "mode": "fill",
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#1"
+    },
+    {
+     "text": {
+      "type": "speaking",
+      "turn": 1
+     }
+    },
+    {
+     "pause": 1600
+    },
+    {
+     "text": {
+      "type": "quiet"
+     }
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#2"
+    },
+    {
+     "end": true
+    }
+   ],
+   "expect": {
+    "quas": [
+     "first question over and out",
+     "second question over and out"
+    ],
+    "last": "done",
+    "streams": 1,
+    "cancels": 1,
+    "billedMs": [
+     4250,
+     4410
+    ],
+    "filledMs": [
+     1450,
+     1610
+    ],
+    "logs": [
+     "handsfree: reply began, speech stream kept",
+     "handsfree: reply ended by quiet after \\d+ ms, \\d+ ms filled"
+    ]
+   },
+   "hf": {
+    "idleMs": 600
+   },
+   "speech": {
+    "idleMs": 800
+   }
+  },
+  {
+   "name": "fill, zero PCM through a 1.5 s reply: the client's frames arrive in time, so little or nothing is filled",
+   "mode": "fill",
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#1"
+    },
+    {
+     "text": {
+      "type": "speaking",
+      "turn": 1
+     }
+    },
+    {
+     "silence": 1600
+    },
+    {
+     "text": {
+      "type": "quiet"
+     }
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#2"
+    },
+    {
+     "end": true
+    }
+   ],
+   "expect": {
+    "quas": [
+     "first question over and out",
+     "second question over and out"
+    ],
+    "last": "done",
+    "streams": 1,
+    "cancels": 1,
+    "billedMs": [
+     4400,
+     4800
+    ],
+    "filledMs": [
+     0,
+     400
+    ]
+   },
+   "hf": {
+    "idleMs": 600
+   },
+   "speech": {
+    "idleMs": 800
+   }
+  },
+  {
+   "name": "retire, capture released through a 1.5 s reply: the stream is cancelled at speaking, a new one opens at quiet, the first phrase after quiet is sent",
+   "mode": "retire",
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#1"
+    },
+    {
+     "text": {
+      "type": "speaking",
+      "turn": 1
+     }
+    },
+    {
+     "pause": 1600
+    },
+    {
+     "text": {
+      "type": "quiet"
+     }
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#2"
+    },
+    {
+     "end": true
+    }
+   ],
+   "expect": {
+    "quas": [
+     "first question over and out",
+     "second question over and out"
+    ],
+    "last": "done",
+    "streams": 2,
+    "cancels": 2,
+    "billedMs": [
+     4100,
+     4300
+    ],
+    "logs": [
+     "handsfree: reply began, speech stream retired",
+     "handsfree: reply ended by quiet after \\d+ ms session="
+    ]
+   },
+   "hf": {
+    "idleMs": 600
+   },
+   "speech": {
+    "idleMs": 800
+   }
+  },
+  {
+   "name": "retire, zero PCM through a 1.5 s reply: the client's zeros meet no stream and are not billed",
+   "mode": "retire",
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#1"
+    },
+    {
+     "text": {
+      "type": "speaking",
+      "turn": 1
+     }
+    },
+    {
+     "silence": 1600
+    },
+    {
+     "text": {
+      "type": "quiet"
+     }
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#2"
+    },
+    {
+     "end": true
+    }
+   ],
+   "expect": {
+    "quas": [
+     "first question over and out",
+     "second question over and out"
+    ],
+    "last": "done",
+    "streams": 2,
+    "cancels": 2,
+    "billedMs": [
+     4100,
+     4300
+    ]
+   },
+   "hf": {
+    "idleMs": 600
+   },
+   "speech": {
+    "idleMs": 800
+   }
+  },
+  {
+   "name": "fill, zeros for the first 0.4 s of a reply, then capture released for 1.6 s: the client's own frames do not restart the idle timer inside the reply",
+   "mode": "fill",
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#1"
+    },
+    {
+     "text": {
+      "type": "speaking",
+      "turn": 1
+     }
+    },
+    {
+     "silence": 400
+    },
+    {
+     "pause": 1600
+    },
+    {
+     "text": {
+      "type": "quiet"
+     }
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#2"
+    },
+    {
+     "end": true
+    }
+   ],
+   "expect": {
+    "quas": [
+     "first question over and out",
+     "second question over and out"
+    ],
+    "last": "done",
+    "streams": 1
+   },
+   "hf": {
+    "idleMs": 600
+   },
+   "speech": {
+    "idleMs": 800
+   }
+  },
+  {
+   "name": "retire, zeros for the first 0.4 s of a reply, then capture released for 1.6 s: the client's own frames do not restart the idle timer inside the reply",
+   "mode": "retire",
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#1"
+    },
+    {
+     "text": {
+      "type": "speaking",
+      "turn": 1
+     }
+    },
+    {
+     "silence": 400
+    },
+    {
+     "pause": 1600
+    },
+    {
+     "text": {
+      "type": "quiet"
+     }
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#2"
+    },
+    {
+     "end": true
+    }
+   ],
+   "expect": {
+    "quas": [
+     "first question over and out",
+     "second question over and out"
+    ],
+    "last": "done",
+    "streams": 2
+   },
+   "hf": {
+    "idleMs": 600
+   },
+   "speech": {
+    "idleMs": 800
+   }
+  },
+  {
+   "name": "unscaled: pass, capture released for a 10.5 s reply: ended as idle at the 10 s default",
+   "mode": "pass",
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#1"
+    },
+    {
+     "text": {
+      "type": "speaking",
+      "turn": 1
+     }
+    },
+    {
+     "say": 504000
+    },
+    {
+     "pause": 10500
+    },
+    {
+     "until": "error"
+    }
+   ],
+   "expect": {
+    "quas": [
+     "first question over and out"
+    ],
+    "last": "error:idle",
+    "streams": 1,
+    "cancels": 1
+   },
+   "speech": {
+    "idleMs": 10000
+   }
+  },
+  {
+   "name": "unscaled: fill, capture released for a 10.5 s reply against speech's 10 s idle: the session and its one stream survive",
+   "mode": "fill",
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#1"
+    },
+    {
+     "text": {
+      "type": "speaking",
+      "turn": 1
+     }
+    },
+    {
+     "say": 504000
+    },
+    {
+     "pause": 10500
+    },
+    {
+     "text": {
+      "type": "quiet"
+     }
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#2"
+    },
+    {
+     "end": true
+    }
+   ],
+   "expect": {
+    "quas": [
+     "first question over and out",
+     "second question over and out"
+    ],
+    "last": "done",
+    "streams": 1,
+    "cancels": 1,
+    "billedMs": [
+     13150,
+     13360
+    ],
+    "filledMs": [
+     10350,
+     10560
+    ]
+   },
+   "speech": {
+    "idleMs": 10000
+   }
+  },
+  {
+   "name": "unscaled: retire, capture released for a 10.5 s reply against speech's 10 s idle: no stream is open to go idle, and the session survives",
+   "mode": "retire",
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#1"
+    },
+    {
+     "text": {
+      "type": "speaking",
+      "turn": 1
+     }
+    },
+    {
+     "say": 504000
+    },
+    {
+     "pause": 10500
+    },
+    {
+     "text": {
+      "type": "quiet"
+     }
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#2"
+    },
+    {
+     "end": true
+    }
+   ],
+   "expect": {
+    "quas": [
+     "first question over and out",
+     "second question over and out"
+    ],
+    "last": "done",
+    "streams": 2,
+    "cancels": 2,
+    "billedMs": [
+     4100,
+     4300
+    ]
+   },
+   "speech": {
+    "idleMs": 10000
+   }
+  },
+  {
+   "name": "rotation inside a reply, pass with zero PCM: the stream rotates on schedule and the first phrase after quiet is sent",
+   "mode": "pass",
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "text": {
+      "type": "speaking",
+      "turn": 1
+     }
+    },
+    {
+     "silence": 3000
+    },
+    {
+     "text": {
+      "type": "quiet"
+     }
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#1"
+    },
+    {
+     "end": true
+    }
+   ],
+   "expect": {
+    "quas": [
+     "first question over and out"
+    ],
+    "last": "done",
+    "streams": 2,
+    "cancels": 2
+   },
+   "hf": {
+    "idleMs": 600,
+    "rotateMs": 2500
+   },
+   "speech": {
+    "idleMs": 800
+   }
+  },
+  {
+   "name": "rotation inside a reply, fill with capture released: the filled stream rotates on schedule and the first phrase after quiet is sent",
+   "mode": "fill",
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "text": {
+      "type": "speaking",
+      "turn": 1
+     }
+    },
+    {
+     "pause": 3000
+    },
+    {
+     "text": {
+      "type": "quiet"
+     }
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#1"
+    },
+    {
+     "end": true
+    }
+   ],
+   "expect": {
+    "quas": [
+     "first question over and out"
+    ],
+    "last": "done",
+    "streams": 2,
+    "cancels": 2,
+    "filledMs": [
+     2850,
+     3060
+    ]
+   },
+   "hf": {
+    "idleMs": 600,
+    "rotateMs": 2500
+   },
+   "speech": {
+    "idleMs": 800
+   }
+  },
+  {
+   "name": "rotation inside a reply, retire with capture released: no stream to rotate; a fresh one opens at quiet",
+   "mode": "retire",
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "text": {
+      "type": "speaking",
+      "turn": 1
+     }
+    },
+    {
+     "pause": 3000
+    },
+    {
+     "text": {
+      "type": "quiet"
+     }
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#1"
+    },
+    {
+     "end": true
+    }
+   ],
+   "expect": {
+    "quas": [
+     "first question over and out"
+    ],
+    "last": "done",
+    "streams": 2,
+    "cancels": 2
+   },
+   "hf": {
+    "idleMs": 600,
+    "rotateMs": 2500
+   },
+   "speech": {
+    "idleMs": 800
+   }
+  },
+  {
+   "name": "tap to interrupt a 10 s reply after 0.6 s, pass with zero PCM: the next phrase is sent",
+   "mode": "pass",
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#1"
+    },
+    {
+     "text": {
+      "type": "speaking",
+      "turn": 1
+     }
+    },
+    {
+     "say": 480000
+    },
+    {
+     "silence": 600
+    },
+    {
+     "text": {
+      "type": "quiet"
+     }
+    },
+    {
+     "sayEnded": "cancel"
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#2"
+    },
+    {
+     "end": true
+    }
+   ],
+   "expect": {
+    "quas": [
+     "first question over and out",
+     "second question over and out"
+    ],
+    "last": "done",
+    "streams": 1
+   },
+   "hf": {
+    "idleMs": 600
+   },
+   "speech": {
+    "idleMs": 800
+   }
+  },
+  {
+   "name": "tap to interrupt a 10 s reply after 0.6 s, fill with capture released: the next phrase is sent",
+   "mode": "fill",
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#1"
+    },
+    {
+     "text": {
+      "type": "speaking",
+      "turn": 1
+     }
+    },
+    {
+     "say": 480000
+    },
+    {
+     "pause": 600
+    },
+    {
+     "text": {
+      "type": "quiet"
+     }
+    },
+    {
+     "sayEnded": "cancel"
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#2"
+    },
+    {
+     "end": true
+    }
+   ],
+   "expect": {
+    "quas": [
+     "first question over and out",
+     "second question over and out"
+    ],
+    "last": "done",
+    "streams": 1
+   },
+   "hf": {
+    "idleMs": 600
+   },
+   "speech": {
+    "idleMs": 800
+   }
+  },
+  {
+   "name": "tap to interrupt a 10 s reply after 0.6 s, retire with capture released: the next phrase is sent",
+   "mode": "retire",
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#1"
+    },
+    {
+     "text": {
+      "type": "speaking",
+      "turn": 1
+     }
+    },
+    {
+     "say": 480000
+    },
+    {
+     "pause": 600
+    },
+    {
+     "text": {
+      "type": "quiet"
+     }
+    },
+    {
+     "sayEnded": "cancel"
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#2"
+    },
+    {
+     "end": true
+    }
+   ],
+   "expect": {
+    "quas": [
+     "first question over and out",
+     "second question over and out"
+    ],
+    "last": "done",
+    "streams": 2
+   },
+   "hf": {
+    "idleMs": 600
+   },
+   "speech": {
+    "idleMs": 800
+   }
+  },
+  {
+   "name": "speech fails mid-reply, pass with zero PCM: the session ends with speech",
+   "mode": "pass",
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#1"
+    },
+    {
+     "text": {
+      "type": "speaking",
+      "turn": 1
+     }
+    },
+    {
+     "silence": 500
+    },
+    {
+     "downstream": "error"
+    },
+    {
+     "silence": 500
+    },
+    {
+     "text": {
+      "type": "quiet"
+     }
+    },
+    {
+     "until": "error"
+    }
+   ],
+   "expect": {
+    "quas": [
+     "first question over and out"
+    ],
+    "last": "error:speech",
+    "streams": 1,
+    "cancels": 0
+   },
+   "hf": {
+    "idleMs": 600
+   },
+   "speech": {
+    "idleMs": 800
+   }
+  },
+  {
+   "name": "speech fails mid-reply, fill with capture released: the session ends with speech",
+   "mode": "fill",
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#1"
+    },
+    {
+     "text": {
+      "type": "speaking",
+      "turn": 1
+     }
+    },
+    {
+     "pause": 500
+    },
+    {
+     "downstream": "error"
+    },
+    {
+     "pause": 500
+    },
+    {
+     "text": {
+      "type": "quiet"
+     }
+    },
+    {
+     "until": "error"
+    }
+   ],
+   "expect": {
+    "quas": [
+     "first question over and out"
+    ],
+    "last": "error:speech",
+    "streams": 1,
+    "cancels": 0
+   },
+   "hf": {
+    "idleMs": 600
+   },
+   "speech": {
+    "idleMs": 800
+   }
+  },
+  {
+   "name": "speech ends its turn mid-reply (Azure turn.end), fill with capture released: the session ends with speech",
+   "mode": "fill",
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#1"
+    },
+    {
+     "text": {
+      "type": "speaking",
+      "turn": 1
+     }
+    },
+    {
+     "pause": 500
+    },
+    {
+     "downstream": "done"
+    },
+    {
+     "pause": 500
+    },
+    {
+     "text": {
+      "type": "quiet"
+     }
+    },
+    {
+     "until": "error"
+    }
+   ],
+   "expect": {
+    "quas": [
+     "first question over and out"
+    ],
+    "last": "error:speech",
+    "streams": 1,
+    "cancels": 0
+   },
+   "hf": {
+    "idleMs": 600
+   },
+   "speech": {
+    "idleMs": 800
+   }
+  },
+  {
+   "name": "speech fails mid-reply, retire with capture released: only the retired stream is hit, a new one opens at quiet, the next phrase is sent",
+   "mode": "retire",
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#1"
+    },
+    {
+     "text": {
+      "type": "speaking",
+      "turn": 1
+     }
+    },
+    {
+     "pause": 500
+    },
+    {
+     "downstream": "error"
+    },
+    {
+     "pause": 500
+    },
+    {
+     "text": {
+      "type": "quiet"
+     }
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#2"
+    },
+    {
+     "end": true
+    }
+   ],
+   "expect": {
+    "quas": [
+     "first question over and out",
+     "second question over and out"
+    ],
+    "last": "done",
+    "streams": 2,
+    "cancels": 2
+   },
+   "hf": {
+    "idleMs": 600
+   },
+   "speech": {
+    "idleMs": 800
+   }
+  },
+  {
+   "name": "retire, speech refuses the stream opened at quiet (pool full): the session ends with speech",
+   "mode": "retire",
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#1"
+    },
+    {
+     "text": {
+      "type": "speaking",
+      "turn": 1
+     }
+    },
+    {
+     "pause": 500
+    },
+    {
+     "text": {
+      "type": "quiet"
+     }
+    },
+    {
+     "until": "error"
+    }
+   ],
+   "expect": {
+    "quas": [
+     "first question over and out"
+    ],
+    "last": "error:speech",
+    "streams": 2,
+    "cancels": 1
+   },
+   "hf": {
+    "idleMs": 600
+   },
+   "speech": {
+    "idleMs": 800,
+    "busyFrom": 1
+   }
+  },
+  {
+   "name": "fill, no reply audio relayed and no ms: the bracket ends with the silent window, then a client still silent is ended as idle",
+   "mode": "fill",
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#1"
+    },
+    {
+     "text": {
+      "type": "speaking",
+      "turn": 1
+     }
+    },
+    {
+     "pause": 2000
+    },
+    {
+     "until": "error"
+    }
+   ],
+   "expect": {
+    "quas": [
+     "first question over and out"
+    ],
+    "last": "error:idle",
+    "streams": 1,
+    "logs": [
+     "handsfree: reply ended by window after \\d+ ms"
+    ]
+   },
+   "hf": {
+    "idleMs": 600,
+    "knobs": {
+     "gapMs": 10,
+     "failLimit": 2,
+     "threshold": 0.9,
+     "deadlineMs": 500,
+     "silentWindowMs": 800
+    }
+   },
+   "speech": {
+    "idleMs": 800
+   }
+  },
+  {
+   "name": "retire, no reply audio relayed and no ms: the bracket ends with the silent window, then a client still silent is ended as idle",
+   "mode": "retire",
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#1"
+    },
+    {
+     "text": {
+      "type": "speaking",
+      "turn": 1
+     }
+    },
+    {
+     "pause": 2000
+    },
+    {
+     "until": "error"
+    }
+   ],
+   "expect": {
+    "quas": [
+     "first question over and out"
+    ],
+    "last": "error:idle",
+    "streams": 2,
+    "logs": [
+     "handsfree: reply ended by window after \\d+ ms"
+    ]
+   },
+   "hf": {
+    "idleMs": 600,
+    "knobs": {
+     "gapMs": 10,
+     "failLimit": 2,
+     "threshold": 0.9,
+     "deadlineMs": 500,
+     "silentWindowMs": 800
+    }
+   },
+   "speech": {
+    "idleMs": 800
+   }
+  },
+  {
+   "name": "mute during a reply, quiet, then unmute, pass: one fresh stream after unmute, and the next phrase is sent",
+   "mode": "pass",
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#1"
+    },
+    {
+     "text": {
+      "type": "speaking",
+      "turn": 1
+     }
+    },
+    {
+     "text": {
+      "type": "mute"
+     }
+    },
+    {
+     "pause": 1500
+    },
+    {
+     "text": {
+      "type": "quiet"
+     }
+    },
+    {
+     "pause": 300
+    },
+    {
+     "text": {
+      "type": "unmute"
+     }
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#2"
+    },
+    {
+     "end": true
+    }
+   ],
+   "expect": {
+    "quas": [
+     "first question over and out",
+     "second question over and out"
+    ],
+    "last": "done",
+    "streams": 2,
+    "cancels": 2
+   },
+   "hf": {
+    "idleMs": 600
+   },
+   "speech": {
+    "idleMs": 800
+   }
+  },
+  {
+   "name": "mute during a reply, quiet, then unmute, fill: one fresh stream after unmute, and the next phrase is sent",
+   "mode": "fill",
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#1"
+    },
+    {
+     "text": {
+      "type": "speaking",
+      "turn": 1
+     }
+    },
+    {
+     "text": {
+      "type": "mute"
+     }
+    },
+    {
+     "pause": 1500
+    },
+    {
+     "text": {
+      "type": "quiet"
+     }
+    },
+    {
+     "pause": 300
+    },
+    {
+     "text": {
+      "type": "unmute"
+     }
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#2"
+    },
+    {
+     "end": true
+    }
+   ],
+   "expect": {
+    "quas": [
+     "first question over and out",
+     "second question over and out"
+    ],
+    "last": "done",
+    "streams": 2,
+    "cancels": 2
+   },
+   "hf": {
+    "idleMs": 600
+   },
+   "speech": {
+    "idleMs": 800
+   }
+  },
+  {
+   "name": "mute during a reply, quiet, then unmute, retire: one fresh stream after unmute, and the next phrase is sent",
+   "mode": "retire",
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#1"
+    },
+    {
+     "text": {
+      "type": "speaking",
+      "turn": 1
+     }
+    },
+    {
+     "text": {
+      "type": "mute"
+     }
+    },
+    {
+     "pause": 1500
+    },
+    {
+     "text": {
+      "type": "quiet"
+     }
+    },
+    {
+     "pause": 300
+    },
+    {
+     "text": {
+      "type": "unmute"
+     }
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#2"
+    },
+    {
+     "end": true
+    }
+   ],
+   "expect": {
+    "quas": [
+     "first question over and out",
+     "second question over and out"
+    ],
+    "last": "done",
+    "streams": 2,
+    "cancels": 2
+   },
+   "hf": {
+    "idleMs": 600
+   },
+   "speech": {
+    "idleMs": 800
+   }
+  }
+ ]
+}

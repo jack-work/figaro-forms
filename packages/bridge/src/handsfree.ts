@@ -75,6 +75,7 @@ const maxRuleChars = 300;
 const playBytesPerMs = 48;
 const windowTailMs = 2000;
 const maxStoredReplyMs = 10 * 60_000;
+export const maxWindowMs = maxStoredReplyMs + windowTailMs;
 
 export const defaultStop = "the speaker ends with the words over and out";
 
@@ -249,6 +250,7 @@ export interface LoopOptions {
   readonly budget?: Budget;
   readonly emit: (f: LoopFrame) => void;
   readonly fail: (code: LoopFailure, text: string) => void;
+  readonly windowEnded?: () => void;
   readonly log?: (line: string) => void;
 }
 
@@ -388,6 +390,7 @@ export class DecideLoop {
     this.window = undefined;
     this.windowTimer?.();
     this.windowTimer = undefined;
+    this.o.windowEnded?.();
     this.poke();
   }
 
