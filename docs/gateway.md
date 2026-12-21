@@ -205,7 +205,7 @@ calls and spend 1.5M estimated input tokens; a shared daily budget may refuse a 
 either ends the session with `budget`. A gateway also keeps daily caps, all reset at local midnight: 10000 decide calls,
 10M estimated decide input tokens and 6 hours of client audio for hands-free; past any of
 them a session ends with `budget`. The counts persist in `$STATE_DIRECTORY` when systemd
-sets it (handsfree-counters.json); without it they are kept in memory, a restart resets
+sets it (gateway-counters.json); without it they are kept in memory, a restart resets
 them, and the gateway says so once in its log. Decide failures, or deadline misses, 5 in a
 row end it with `decide`.
 

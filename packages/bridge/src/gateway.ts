@@ -153,7 +153,7 @@ export async function startGateway(o: GatewayOptions): Promise<Gateway> {
   const sayRegistry = o.sayRegistry ?? new SayRegistry();
   const sayDaily = o.say?.dailyChars ?? 200_000;
   const dailyCounters =
-    o.dailyCounters ?? (o.handsfree || sayDaily > 0 ? new DailyCounters({ ...(process.env.STATE_DIRECTORY ? { path: joinPath(process.env.STATE_DIRECTORY, "handsfree-counters.json") } : {}), log }) : undefined);
+    o.dailyCounters ?? (o.handsfree || sayDaily > 0 ? new DailyCounters({ ...(process.env.STATE_DIRECTORY ? { path: joinPath(process.env.STATE_DIRECTORY, "gateway-counters.json") } : {}), log }) : undefined);
   const ttsChars: Budget | undefined = dailyCounters && sayDaily > 0 ? { take: (amount) => dailyCounters.take([{ name: "tts-chars", amount, limit: sayDaily }]) } : undefined;
   const hub = new AudioHub({
     log,
