@@ -277,6 +277,8 @@ export class DecideLoop {
   private window: { open: number; close: number | undefined } | undefined;
   private windows: { open: number; close: number }[] = [];
   private playhead = 0;
+  private playing: number | undefined;
+  private quieted: number | undefined;
   private windowTimer: (() => void) | undefined;
   private spentCalls = 0;
   private unknown = false;
@@ -345,7 +347,11 @@ export class DecideLoop {
     if (!on) this.poke();
   }
 
-  speaking(ms?: number): void {
+  speaking(ms?: number, turn?: number): void {
+    if (turn !== undefined) {
+      this.playing = turn;
+      if (this.quieted === turn) this.quieted = undefined;
+    }
     if (this.window) return;
     this.openWindow();
     const known = ms !== undefined && Number.isFinite(ms) && ms > 0 ? Math.min(ms, maxStoredReplyMs) + windowTailMs : undefined;
@@ -368,10 +374,12 @@ export class DecideLoop {
   }
 
   quiet(): void {
+    if (this.playing !== undefined) this.quieted = this.playing;
     if (this.window) this.endWindow();
   }
 
-  sayChunk(bytes: number): void {
+  sayChunk(bytes: number, turn?: number): void {
+    if (!this.window && turn !== undefined && turn === this.quieted) return;
     if (!this.window) this.openWindow();
     const now = this.clock.now();
     this.playhead = Math.max(this.playhead, now) + bytes / playBytesPerMs;

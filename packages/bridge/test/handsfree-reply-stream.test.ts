@@ -29,7 +29,8 @@ interface Row {
   readonly expect: {
     readonly quas: string[];
     readonly last: string;
-    readonly streams: number;
+    readonly streams?: number;
+    readonly dropped?: number;
     readonly cancels?: number;
     readonly billedMs?: [number, number];
     readonly filledMs?: [number, number];
@@ -136,7 +137,8 @@ async function check(row: Row, r: Awaited<ReturnType<typeof run>>): Promise<void
   expect(last.type === "error" ? `error:${String(last.code)}` : last.type).toBe(row.expect.last);
   expect(r.close).toBe(row.expect.last === "done" ? 1000 : 1011);
   expect(r.quas.map((q) => q.params)).toEqual(row.expect.quas.map((text) => ({ figaro_id: g.aria, text, [handsFreeParam]: true })));
-  expect(r.speech.streams).toHaveLength(row.expect.streams);
+  if (row.expect.streams !== undefined) expect(r.speech.streams).toHaveLength(row.expect.streams);
+  if (row.expect.dropped !== undefined) expect(r.got.filter((f) => f.type === "dropped")).toHaveLength(row.expect.dropped);
   if (row.expect.cancels !== undefined) expect(r.cancels).toBe(row.expect.cancels);
   for (const s of r.speech.streams) {
     expect(s.frames.map((f) => f.type)).not.toContain("end");

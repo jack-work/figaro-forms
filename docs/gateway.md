@@ -228,7 +228,9 @@ first.
 
 Speaking window and mute. `{"type":"speaking","turn":T}` and `{"type":"quiet"}` bracket a
 reply the client plays (it sends zeros in place of the microphone meanwhile). A say read
-aloud on the same aria and session opens the window from the gateway's side too. A
+aloud on the same aria and session opens the window from the gateway's side too, except
+that a chunk of the turn the client last quieted does not reopen it (a tap that stops a
+reply keeps the words said after it); the client's next `speaking` for that turn does. A
 `speaking` with `ms` (a stored reply's length) holds the window to `ms` + 2 s, capped at
 10 minutes; a `speaking` with neither audio nor `ms` ends after 10 s, and a say that ends
 with cancel, error or a lost listener ends it 2 s later. If

@@ -1472,6 +1472,615 @@
    }
   },
   {
+   "name": "tap, then a chunk of the same reply relayed after quiet, pass: the window stays closed and the first phrase after the tap is sent",
+   "mode": "pass",
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#1"
+    },
+    {
+     "text": {
+      "type": "speaking",
+      "turn": 1
+     }
+    },
+    {
+     "say": 480000
+    },
+    {
+     "silence": 600
+    },
+    {
+     "text": {
+      "type": "quiet"
+     }
+    },
+    {
+     "pause": 60
+    },
+    {
+     "say": 9600
+    },
+    {
+     "sayEnded": "cancel"
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#2"
+    },
+    {
+     "end": true
+    }
+   ],
+   "expect": {
+    "quas": [
+     "first question over and out",
+     "second question over and out"
+    ],
+    "last": "done",
+    "dropped": 0
+   },
+   "hf": {
+    "idleMs": 600
+   },
+   "speech": {
+    "idleMs": 800
+   }
+  },
+  {
+   "name": "tap, then a chunk of the same reply relayed after quiet, fill: the window stays closed and the first phrase after the tap is sent",
+   "mode": "fill",
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#1"
+    },
+    {
+     "text": {
+      "type": "speaking",
+      "turn": 1
+     }
+    },
+    {
+     "say": 480000
+    },
+    {
+     "pause": 600
+    },
+    {
+     "text": {
+      "type": "quiet"
+     }
+    },
+    {
+     "pause": 60
+    },
+    {
+     "say": 9600
+    },
+    {
+     "sayEnded": "cancel"
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#2"
+    },
+    {
+     "end": true
+    }
+   ],
+   "expect": {
+    "quas": [
+     "first question over and out",
+     "second question over and out"
+    ],
+    "last": "done",
+    "dropped": 0
+   },
+   "hf": {
+    "idleMs": 600
+   },
+   "speech": {
+    "idleMs": 800
+   }
+  },
+  {
+   "name": "tap, then a chunk of the same reply relayed after quiet, retire: the window stays closed and the first phrase after the tap is sent",
+   "mode": "retire",
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#1"
+    },
+    {
+     "text": {
+      "type": "speaking",
+      "turn": 1
+     }
+    },
+    {
+     "say": 480000
+    },
+    {
+     "pause": 600
+    },
+    {
+     "text": {
+      "type": "quiet"
+     }
+    },
+    {
+     "pause": 60
+    },
+    {
+     "say": 9600
+    },
+    {
+     "sayEnded": "cancel"
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#2"
+    },
+    {
+     "end": true
+    }
+   ],
+   "expect": {
+    "quas": [
+     "first question over and out",
+     "second question over and out"
+    ],
+    "last": "done",
+    "dropped": 0
+   },
+   "hf": {
+    "idleMs": 600
+   },
+   "speech": {
+    "idleMs": 800
+   }
+  },
+  {
+   "name": "a chunk before quiet holds the window past the silent cap, pass: microphone audio sent inside it is dropped, never sent",
+   "mode": "pass",
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#1"
+    },
+    {
+     "text": {
+      "type": "speaking",
+      "turn": 1
+     }
+    },
+    {
+     "say": 48000
+    },
+    {
+     "silence": 600
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 400
+    },
+    {
+     "text": {
+      "type": "quiet"
+     }
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#2"
+    },
+    {
+     "end": true
+    }
+   ],
+   "expect": {
+    "quas": [
+     "first question over and out",
+     "third question over and out"
+    ],
+    "last": "done",
+    "dropped": 1
+   },
+   "hf": {
+    "idleMs": 600,
+    "knobs": {
+     "gapMs": 10,
+     "failLimit": 2,
+     "threshold": 0.9,
+     "deadlineMs": 500,
+     "silentWindowMs": 300
+    }
+   },
+   "speech": {
+    "idleMs": 800
+   }
+  },
+  {
+   "name": "a chunk before quiet holds the window past the silent cap, fill: microphone audio sent inside it is dropped, never sent",
+   "mode": "fill",
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#1"
+    },
+    {
+     "text": {
+      "type": "speaking",
+      "turn": 1
+     }
+    },
+    {
+     "say": 48000
+    },
+    {
+     "silence": 600
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 400
+    },
+    {
+     "text": {
+      "type": "quiet"
+     }
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#2"
+    },
+    {
+     "end": true
+    }
+   ],
+   "expect": {
+    "quas": [
+     "first question over and out",
+     "third question over and out"
+    ],
+    "last": "done",
+    "dropped": 1
+   },
+   "hf": {
+    "idleMs": 600,
+    "knobs": {
+     "gapMs": 10,
+     "failLimit": 2,
+     "threshold": 0.9,
+     "deadlineMs": 500,
+     "silentWindowMs": 300
+    }
+   },
+   "speech": {
+    "idleMs": 800
+   }
+  },
+  {
+   "name": "a chunk before quiet holds the window past the silent cap, retire: microphone audio sent inside it is not recognised, never sent",
+   "mode": "retire",
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#1"
+    },
+    {
+     "text": {
+      "type": "speaking",
+      "turn": 1
+     }
+    },
+    {
+     "say": 48000
+    },
+    {
+     "silence": 600
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 400
+    },
+    {
+     "text": {
+      "type": "quiet"
+     }
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#2"
+    },
+    {
+     "end": true
+    }
+   ],
+   "expect": {
+    "quas": [
+     "first question over and out",
+     "second question over and out"
+    ],
+    "last": "done",
+    "dropped": 0
+   },
+   "hf": {
+    "idleMs": 600,
+    "knobs": {
+     "gapMs": 10,
+     "failLimit": 2,
+     "threshold": 0.9,
+     "deadlineMs": 500,
+     "silentWindowMs": 300
+    }
+   },
+   "speech": {
+    "idleMs": 800
+   }
+  },
+  {
+   "name": "a reply chunk with no speaking from the client opens the window, pass: words inside it are dropped and later words sent",
+   "mode": "pass",
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#1"
+    },
+    {
+     "say": 9600
+    },
+    {
+     "pause": 60
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 400
+    },
+    {
+     "pause": 2500
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#2"
+    },
+    {
+     "end": true
+    }
+   ],
+   "expect": {
+    "quas": [
+     "first question over and out",
+     "third question over and out"
+    ],
+    "last": "done",
+    "dropped": 1
+   },
+   "hf": {
+    "idleMs": 5000
+   },
+   "speech": {
+    "idleMs": 5000
+   }
+  },
+  {
+   "name": "a reply chunk with no speaking from the client opens the window, fill: words inside it are dropped and later words sent",
+   "mode": "fill",
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#1"
+    },
+    {
+     "say": 9600
+    },
+    {
+     "pause": 60
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 400
+    },
+    {
+     "pause": 2500
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#2"
+    },
+    {
+     "end": true
+    }
+   ],
+   "expect": {
+    "quas": [
+     "first question over and out",
+     "third question over and out"
+    ],
+    "last": "done",
+    "dropped": 1
+   },
+   "hf": {
+    "idleMs": 5000
+   },
+   "speech": {
+    "idleMs": 5000
+   }
+  },
+  {
+   "name": "a reply chunk with no speaking from the client opens the window, retire: words inside it are dropped and later words sent",
+   "mode": "retire",
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#1"
+    },
+    {
+     "say": 9600
+    },
+    {
+     "pause": 60
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 400
+    },
+    {
+     "pause": 2500
+    },
+    {
+     "talk": 10
+    },
+    {
+     "silence": 1000
+    },
+    {
+     "until": "sent#2"
+    },
+    {
+     "end": true
+    }
+   ],
+   "expect": {
+    "quas": [
+     "first question over and out",
+     "third question over and out"
+    ],
+    "last": "done",
+    "dropped": 1
+   },
+   "hf": {
+    "idleMs": 5000
+   },
+   "speech": {
+    "idleMs": 5000
+   }
+  },
+  {
    "name": "mute during a reply, quiet, then unmute, pass: one fresh stream after unmute, and the next phrase is sent",
    "mode": "pass",
    "steps": [

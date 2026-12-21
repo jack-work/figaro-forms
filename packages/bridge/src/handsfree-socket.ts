@@ -370,7 +370,7 @@ export function attendHandsfree(o: HandsfreeOptions, ws: WebSocket, req: Incomin
   loop.stream(current.gen, 0);
   if (o.sayRegistry) {
     const l = loop;
-    unwatch = o.sayRegistry.register(session, id, { started: () => undefined, chunk: (_turn, bytes) => l.sayChunk(bytes), ended: (_turn, why) => l.sayEnded(why) });
+    unwatch = o.sayRegistry.register(session, id, { started: () => undefined, chunk: (turn, bytes) => l.sayChunk(bytes, turn), ended: (_turn, why) => l.sayEnded(why) });
   }
 
   ws.on("message", (data, binary) => {
@@ -402,8 +402,8 @@ export function attendHandsfree(o: HandsfreeOptions, ws: WebSocket, req: Incomin
       return;
     }
     if (type === "speaking") {
-      const ms = (parsed as { ms?: unknown }).ms;
-      loop?.speaking(typeof ms === "number" ? ms : undefined);
+      const { ms, turn } = parsed as { ms?: unknown; turn?: unknown };
+      loop?.speaking(typeof ms === "number" ? ms : undefined, typeof turn === "number" ? turn : undefined);
       openReply();
       return;
     }
