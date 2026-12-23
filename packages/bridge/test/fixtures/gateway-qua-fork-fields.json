@@ -1,5 +1,5 @@
 {
- "about": "what a page may put in figaro.qua and figaro.fork through the gateway's /rpc: refused rows name the field or the params shape and reach no daemon; passing rows reach it with exactly these params.",
+ "about": "what of a page's frame passes the gateway's /rpc: refused rows name the field or the params shape and reach no daemon; passing rows reach it with exactly these params and no member beyond jsonrpc, id, method and params. beside: members the page adds after its own.",
  "rows": [
   {
    "name": "a typed qua passes with its own fields only",
@@ -9,6 +9,73 @@
     "text": "typed"
    },
    "refused": null
+  },
+  {
+   "name": "a frame with one more member, 1",
+   "method": "figaro.qua",
+   "params": {
+    "figaro_id": "0123456789abcdef0123456789abcdef",
+    "text": "typed"
+   },
+   "beside": {
+    "Params": {
+     "figaro_id": "0123456789abcdef0123456789abcdef",
+     "text": "other",
+     "hands_free": true
+    }
+   },
+   "refused": null
+  },
+  {
+   "name": "a frame with one more member, 2",
+   "method": "figaro.qua",
+   "params": {
+    "figaro_id": "0123456789abcdef0123456789abcdef",
+    "text": "typed"
+   },
+   "beside": {
+    "Method": "figaro.kill"
+   },
+   "refused": null
+  },
+  {
+   "name": "a frame with one more member, 3",
+   "method": "figaro.qua",
+   "params": {
+    "figaro_id": "0123456789abcdef0123456789abcdef",
+    "text": "typed"
+   },
+   "beside": {
+    "note": "x"
+   },
+   "refused": null
+  },
+  {
+   "name": "a frame without an id stays without one",
+   "method": "figaro.qua",
+   "params": {
+    "figaro_id": "0123456789abcdef0123456789abcdef",
+    "text": "typed"
+   },
+   "notification": true,
+   "refused": null
+  },
+  {
+   "name": "a plain list",
+   "method": "figaro.list",
+   "params": {
+    "global": true,
+    "limit": 2
+   },
+   "refused": null
+  },
+  {
+   "name": "a list with a field it does not take",
+   "method": "figaro.list",
+   "params": {
+    "Query": "harbour"
+   },
+   "refused": "figaro.list may not carry Query"
   },
   {
    "name": "qua with a form patch",

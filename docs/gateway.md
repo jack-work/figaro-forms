@@ -17,12 +17,13 @@ every request needs the edge secret in `X-Figaro-Edge` and the admin in
   `figaro.queue.delete`, `figaro.queue.update`, `figaro.fork`,
   `figaro.list`, `figaro.create`, `figaro.set`, `figaro.models.pick`.
   Everything else (form.create, kill) is refused. A `figaro.list` carrying `query`
-  is answered by the gateway itself (see Search). Params of the methods below must be an
+  is answered by the gateway itself (see Search). The gateway forwards only the members it
+  has checked: `jsonrpc`, `id`, `method` and `params`. Params of the methods below must be an
 object (an array, null or a scalar is refused). `figaro.qua` may carry only
   `figaro_id`, `text`, `images`, `traceparent` (W3C only, else refused), `attachments` and
   `dictation` (an `audio_id`, else refused; the gateway keeps it); a page's qua carrying
   `hands_free` is refused, since only the hands-free hand-off sets it. `figaro.fork` only `figaro_id`, `at_turn` and
-  `at_lt`, `figaro.create` only `outfits` (no patch, no cwd), `angelus.outfits` only
+  `at_lt`, `figaro.list` only `query`, `limit`, `before`, `global` and `ids_only`, `figaro.create` only `outfits` (no patch, no cwd), `angelus.outfits` only
   `spec`, `figaro.set` only `figaro_id`, `patch`, `client` and `seq`,
   `figaro.models.pick` only `figaro_id`, `provider` and `model`, `figaro.queued` only
   `figaro_id`, `figaro.queue.delete` only `figaro_id`, `epoch` and `ids`, and `figaro.queue.update`

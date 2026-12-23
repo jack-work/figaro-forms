@@ -3,6 +3,7 @@ import { request } from "node:http";
 import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import WebSocket from "ws";
 import { afterEach, describe, expect, it } from "vitest";
 import { webSocketDial } from "figaro-forms";
@@ -76,6 +77,10 @@ function open(url: string, headers: Record<string, string> = good): Promise<WebS
 const collect = (ws: WebSocket): (Record<string, unknown> | Buffer)[] => inbox.get(ws) ?? [];
 
 const ofType = (got: (Record<string, unknown> | Buffer)[], t: string): Record<string, unknown>[] => got.filter((f): f is Record<string, unknown> => !Buffer.isBuffer(f) && f.type === t);
+
+function asTheDaemonReads(frame: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(frame).map(([k, v]) => [k.toLowerCase(), v]));
+}
 
 describe("figaro gateway", () => {
   it("refuses a request without the edge secret, from the wrong user, or from a foreign origin", async () => {
@@ -163,22 +168,33 @@ describe("figaro gateway", () => {
     ]);
   });
 
-  it("takes from a page's qua and fork only their own fields, as an object (fixtures/gateway-qua-fork-fields.json)", async () => {
-    const { fake, port } = await rig();
-    fake.answers.set("figaro.qua", { ok: true, cursor: 1 });
-    fake.answers.set("figaro.fork", { figaro_id: "f".repeat(32) });
+  it("forwards of a page's frame only what it has checked (fixtures/gateway-qua-fork-fields.json)", async () => {
+    const reached = new Map<unknown, { members: string[]; method: unknown; params: unknown }>();
+    const { port } = await rig(undefined, {
+      upstream: () => async (events) => ({
+        send: (text) => {
+          const raw = JSON.parse(text) as Record<string, unknown>;
+          const { method, params } = asTheDaemonReads(raw);
+          reached.set(raw.id, { members: Object.keys(raw), method, params });
+          if (raw.id !== undefined) queueMicrotask(() => events.message(JSON.stringify({ jsonrpc: "2.0", id: raw.id, result: {} })));
+        },
+        close: () => undefined,
+      }),
+    });
     const ws = await open(`ws://127.0.0.1:${port}/rpc`);
     const got = collect(ws);
-    const rows = quaForkFields.rows as { name: string; method: string; params: unknown; refused: string | null }[];
-    rows.forEach((r, i) => ws.send(JSON.stringify({ jsonrpc: "2.0", id: 100 + i, method: r.method, params: r.params })));
-    await until("every answer", () => got.length === rows.length);
-    rows.forEach((r, i) => {
-      const reply = got.find((g) => (g as { id: number }).id === 100 + i) as { error?: { message: string } };
-      if (r.refused === null) expect(reply.error, r.name).toBeUndefined();
-      else expect(reply.error?.message, r.name).toContain(`gateway: ${r.refused}`);
+    const rows = quaForkFields.rows as unknown as { name: string; method: string; params: unknown; beside?: Record<string, unknown>; notification?: boolean; refused: string | null }[];
+    const idOf = (r: (typeof rows)[number]): number | undefined => (r.notification ? undefined : 100 + rows.indexOf(r));
+    for (const r of rows) ws.send(JSON.stringify({ jsonrpc: "2.0", id: idOf(r), method: r.method, params: r.params, ...r.beside }));
+    await until("every answer", () => got.length === rows.filter((r) => !r.notification).length);
+    const wrong = rows.filter((r) => {
+      const at = idOf(r);
+      const answer = got.find((g) => (g as { id?: number }).id === at) as { error?: { message: string } } | undefined;
+      if (r.refused !== null) return reached.has(at) || !answer?.error?.message.includes(`gateway: ${r.refused}`);
+      const members = at === undefined ? ["jsonrpc", "method", "params"] : ["jsonrpc", "id", "method", "params"];
+      return answer?.error !== undefined || !isDeepStrictEqual(reached.get(at), { members, method: r.method, params: r.params });
     });
-    const reached = fake.calls.filter((c) => c.method === "figaro.qua" || c.method === "figaro.fork").map((c) => [c.method, c.params]);
-    expect(reached).toEqual(rows.filter((r) => r.refused === null).map((r) => [r.method, r.params]));
+    expect(wrong.map((r) => r.name)).toEqual([]);
   });
 
   it("passes create naming outfits, outfit spec lookups and a plain set, and refuses every other field, naming it", async () => {

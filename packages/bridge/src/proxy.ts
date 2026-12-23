@@ -274,7 +274,7 @@ export function proxyUpstream(ws: WebSocket, dial: Dial, hub: AudioHub | undefin
       if (params && (frame.method === "figaro.qua" || asked !== undefined)) params.traceparent = sp.traceparent;
       if (frame.method === "figaro.qua" && typeof aria === "string") hub?.noteTrace(aria, sp.context);
     }
-    forward(JSON.stringify(frame));
+    forward(JSON.stringify({ jsonrpc: "2.0", id: frame.id, method: frame.method, params: frame.params }));
   });
 }
 

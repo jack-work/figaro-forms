@@ -22,6 +22,7 @@ export const allowed: ReadonlySet<string> = new Set(gatewayMethods);
 const permitted: Readonly<Record<string, ReadonlySet<string>>> = {
   "figaro.qua": new Set(["figaro_id", "text", "images", "traceparent", "attachments", "dictation"]),
   "figaro.fork": new Set(["figaro_id", "at_turn", "at_lt"]),
+  "figaro.list": new Set(["query", "limit", "before", "global", "ids_only"]),
   "figaro.create": new Set(["outfits"]),
   "angelus.outfits": new Set(["spec"]),
   "figaro.set": new Set(["figaro_id", "patch", "client", "seq"]),
