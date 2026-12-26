@@ -205,6 +205,8 @@ function speakPart(o: SpeechPageOptions, ws: WebSocket, req: IncomingMessage, sl
   let finished = false;
   let chars = 0;
   let bytes = 0;
+  let askedAt = 0;
+  let firstMs: number | undefined;
   const queued: string[] = [];
 
   const finish = (outcome: string, frame: object | undefined, close: number): void => {
@@ -214,7 +216,7 @@ function speakPart(o: SpeechPageOptions, ws: WebSocket, req: IncomingMessage, sl
     up?.terminate();
     if (!open) o.counters.correct(counterNames.chars, -chars);
     release();
-    o.log(`speech page: tts ${outcome} chars=${chars} bytes=${bytes} ms=${Date.now() - started} session=${sessionOf(req, true)}`);
+    o.log(`speech page: tts ${outcome} chars=${chars} bytes=${bytes} first_ms=${firstMs ?? "-"} ms=${Date.now() - started} session=${sessionOf(req, true)}`);
     if (ws.readyState !== ws.OPEN) return;
     if (frame) ws.send(JSON.stringify(frame));
     ws.close(close);
@@ -237,6 +239,7 @@ function speakPart(o: SpeechPageOptions, ws: WebSocket, req: IncomingMessage, sl
       if (finished) return;
       moved();
       if (binary) {
+        firstMs ??= Date.now() - askedAt;
         bytes += (data as Buffer).length;
         ws.send(data, { binary: true }, () => {
           moved();
@@ -277,7 +280,10 @@ function speakPart(o: SpeechPageOptions, ws: WebSocket, req: IncomingMessage, sl
       if (refused) return finish(refused.error, refused, 1013);
       chars += n;
     } else ended = true;
-    up ??= dial();
+    if (!up) {
+      askedAt = Date.now();
+      up = dial();
+    }
     if (open) up.send(JSON.stringify(f));
     else queued.push(JSON.stringify(f));
   });

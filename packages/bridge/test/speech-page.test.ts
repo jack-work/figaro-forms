@@ -33,6 +33,7 @@ type Step =
   | { closed: string; code: number }
   | { leave: string }
   | { pause: number }
+  | { logged: string }
   | { restart: true }
   | { unwritable: true }
   | { http: Body & { method: string }; want: { status: number; json?: unknown; text?: string; type?: string; cache?: string; range?: string } }
@@ -197,6 +198,7 @@ class Rig {
       });
     } else if ("closed" in s) await settles(() => expect(this.client(s.closed).code).toBe(s.code));
     else if ("leave" in s) this.client(s.leave).ws.terminate();
+    else if ("logged" in s) await settles(() => expect(this.logs.join("\n")).toMatch(new RegExp(s.logged)));
     else if ("pause" in s) await tick(s.pause);
     else if ("restart" in s) await this.start();
     else if ("unwritable" in s) mkdirSync(`${this.counts}.tmp`);

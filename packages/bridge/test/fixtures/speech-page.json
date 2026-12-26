@@ -11,6 +11,7 @@
    {"send": "a", "json": {"text": "Two 🎻."}},
    {"send": "a", "json": {"end": true}},
    {"got": "a", "frames": [{"audio_id": "203105-0123456789abcdef"}], "bytes": 960},
+   {"logged": "tts done audio_id=203105-0123456789abcdef chars=11 bytes=960 first_ms=\\d+ ms=\\d+ session=-"},
    {"closed": "a", "code": 1000},
    {"parts": [{"url": "/tts?voice=en-US-Sample%3ANeural&format=mp3", "frames": [{"text": "One. "}, {"text": "Two 🎻."}, {"end": true}], "closed": true}]},
    {"http": {"method": "GET", "path": "/audio/speech/limits"}, "want": {"status": 200, "json": {"tts": {"part_chars": 5000, "day_chars": 10000, "day_used": 11}, "stt": {"session_ms": 3900000, "day_ms": 20000, "day_used_ms": 0}, "file": {"bytes": 10485760}}}}
