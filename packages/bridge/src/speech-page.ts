@@ -12,6 +12,9 @@ export interface SpeechPageLimits {
   readonly partIdleMs?: number;
   readonly liveIdleMs?: number;
   readonly liveSessionMs?: number;
+  readonly liveSettledTurnMs?: number;
+  readonly liveLatestTurnMs?: number;
+  readonly liveDoneMs?: number;
   readonly fileTimeoutMs?: number;
 }
 
@@ -39,7 +42,7 @@ export const clipId = /^[0-9]{6}-[0-9a-f]{16}$/;
 const partChars = 5_000;
 const fileBytes = 10 * 1024 * 1024;
 const fileBytesPerMs = 2;
-const defaultSessionMs = 5 * 60_000;
+const defaultSessionMs = 65 * 60_000;
 const maxParts = 2;
 const sendCeiling = 1 << 20;
 const voicePattern = /^[A-Za-z]{2,3}-[A-Za-z0-9]{2,4}-[A-Za-z0-9:-]{1,80}$/;

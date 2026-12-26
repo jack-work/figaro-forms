@@ -33,6 +33,7 @@ export interface FakeSpeech {
   readonly streams: SttStreamCall[];
   readonly stored: Record<string, { type: string; body: string }>;
   holdStt: boolean;
+  hears: { readonly words: readonly string[]; readonly wordMs: number; readonly ids: readonly string[]; readonly refuses?: readonly number[]; readonly neverDone?: boolean } | undefined;
   sttLeft: number;
   streamReady: boolean;
   streamFailAfter: number | undefined;
@@ -68,7 +69,8 @@ export async function startFakeSpeech(): Promise<FakeSpeech> {
   const calls: SpeechCall[] = [];
   const server = createServer();
   const ws = new WebSocketServer({ noServer: true });
-  const fake: FakeSpeech = { path, calls, pcmPerText: 480, audioId: "a-1", rejectVoice: false, failAfterFirstAudio: false, heldEnds: [], holdUrl: undefined, replays: [], clips: [], lookups: [], streamAudioId: "clip-2", attached: [], sttStatus: 200, keyed: {}, sttReply: { text: "hello figaro", duration_ms: 1200, audio_id: "clip-1" }, streams: [], stored: {}, holdStt: false, sttLeft: 0, streamReady: true, streamFailAfter: undefined, streamScript: undefined, streamClosesOnEnd: true, streamLateFinal: undefined, streamPhrases: undefined, phrasesHeard: 0, streamIdleMs: undefined, streamBusyFrom: undefined, firstReadyAfterMs: undefined, dropStream: (how) => {
+  let streamDials = 0;
+  const fake: FakeSpeech = { path, calls, pcmPerText: 480, audioId: "a-1", rejectVoice: false, failAfterFirstAudio: false, heldEnds: [], holdUrl: undefined, replays: [], clips: [], lookups: [], streamAudioId: "clip-2", attached: [], sttStatus: 200, keyed: {}, sttReply: { text: "hello figaro", duration_ms: 1200, audio_id: "clip-1" }, streams: [], stored: {}, holdStt: false, hears: undefined, sttLeft: 0, streamReady: true, streamFailAfter: undefined, streamScript: undefined, streamClosesOnEnd: true, streamLateFinal: undefined, streamPhrases: undefined, phrasesHeard: 0, streamIdleMs: undefined, streamBusyFrom: undefined, firstReadyAfterMs: undefined, dropStream: (how) => {
     const s = [...fake.streams].reverse().find((x) => !x.closed);
     if (!s) return false;
     s.closedBy = "speech";
@@ -129,6 +131,10 @@ export async function startFakeSpeech(): Promise<FakeSpeech> {
       return;
     }
     if (url.startsWith("/stt/stream")) {
+      if (fake.hears?.refuses?.includes(++streamDials)) {
+        sock.end("HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+        return;
+      }
       ws.handleUpgrade(req, sock, head, (socket) => answerStream(fake, url, socket, typeof req.headers["x-figchat-session"] === "string" ? req.headers["x-figchat-session"] : undefined));
       return;
     }
@@ -182,6 +188,7 @@ function answerStream(fake: FakeSpeech, url: string, socket: WebSocket, session:
   };
   if (fake.streamReady && index === 0 && fake.firstReadyAfterMs !== undefined) setTimeout(ready, fake.firstReadyAfterMs);
   else if (fake.streamReady) ready();
+  if (fake.hears) return hearWords(fake.hears, call, fake.hears.ids[index] ?? fake.streamAudioId, send);
   let idle: ReturnType<typeof setTimeout> | undefined;
   const quiet = (): void => {
     clearTimeout(idle);
@@ -247,5 +254,72 @@ function answerStream(fake: FakeSpeech, url: string, socket: WebSocket, session:
       send({ type: "done", audio_id: fake.streamAudioId, duration_ms: bytes / 32, text });
       socket.close(1000);
     }
+  });
+}
+
+export interface Said {
+  readonly pcm: Buffer;
+  readonly words: string[];
+}
+
+export function sayText(text: string, o: { readonly wordMs: number; readonly gapMs: number; readonly pauseMs: number }): Said {
+  const words: string[] = [];
+  const parts: Buffer[] = [];
+  for (const token of text.split(" ")) {
+    if (token === "|") {
+      parts.push(Buffer.alloc((o.pauseMs - o.gapMs) * 32));
+      continue;
+    }
+    words.push(token);
+    const sound = Buffer.alloc(o.wordMs * 32);
+    for (let i = 0; i < sound.length; i += 2) sound.writeInt16LE(words.length, i);
+    parts.push(sound, Buffer.alloc(o.gapMs * 32));
+  }
+  return { pcm: Buffer.concat(parts), words };
+}
+
+function hearWords(o: NonNullable<FakeSpeech["hears"]>, call: SttStreamCall, audioId: string, send: (f: Record<string, unknown>) => void): void {
+  let ms = 0;
+  let start = 0;
+  let quiet = 0;
+  let phrase: { n: number; ms: number }[] = [];
+  const said: string[] = [];
+  const text = (): string => phrase.map((w) => (w.ms >= o.wordMs ? o.words[w.n - 1] : `${o.words[w.n - 1]}~`)).join(" ");
+  const settle = (): void => {
+    if (phrase.length === 0) return;
+    said.push(text());
+    send({ type: "final", text: text(), offset_ms: start, duration_ms: ms - quiet - start });
+    phrase = [];
+  };
+  call.socket.on("message", (data, binary) => {
+    if (!binary) {
+      const f = JSON.parse(data.toString()) as Record<string, unknown>;
+      call.frames.push(f);
+      if (f.type !== "end") return;
+      settle();
+      if (o.neverDone) return;
+      send({ type: "done", audio_id: audioId, duration_ms: ms, text: said.join(" ") });
+      call.socket.close(1000);
+      return;
+    }
+    const b = data as Buffer;
+    call.audio.push(b);
+    for (let at = 0; at < b.length; at += 32, ms++) {
+      const n = b.readInt16LE(at);
+      if (n === 0) {
+        if (++quiet === 150) {
+          ms++;
+          settle();
+          ms--;
+        }
+        continue;
+      }
+      if (phrase.length === 0) start = ms;
+      const last = phrase.at(-1);
+      if (last?.n === n) last.ms++;
+      else phrase.push({ n, ms: 1 });
+      quiet = 0;
+    }
+    if (phrase.length > 0) send({ type: "partial", text: text(), offset_ms: start });
   });
 }

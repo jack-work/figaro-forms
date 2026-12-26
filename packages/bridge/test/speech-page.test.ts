@@ -10,7 +10,7 @@ import { speechOverSocket } from "../src/speech.js";
 import type { SpeechPageLimits } from "../src/speech-page.js";
 import { stt } from "../src/stt.js";
 import { FakeAria, tick } from "../../figaro-forms/test/aria/fake-aria.js";
-import { fakePcm, startFakeSpeech, type FakeSpeech } from "./fake-speech.js";
+import { fakePcm, sayText, startFakeSpeech, type FakeSpeech } from "./fake-speech.js";
 
 type Headers = Record<string, string>;
 type Json = Record<string, unknown>;
@@ -27,6 +27,8 @@ type Step =
   | { refused: string; headers?: Headers; status: number }
   | { send: string; json?: unknown; fill?: number }
   | { audio: string; frames: number; bytes?: number }
+  | { say: string; to: number }
+  | { settled: string; want: { finals: [string, number, number][]; done: Json } }
   | { got: string; frames?: Json[]; last?: Json; bytes?: number | null }
   | { closed: string; code: number }
   | { leave: string }
@@ -52,6 +54,7 @@ interface Row {
   readonly off?: boolean;
   readonly limits?: Partial<SpeechPageLimits>;
   readonly speech?: Partial<FakeSpeech>;
+  readonly said?: { text: string; wordMs: number; gapMs: number; pauseMs: number; frameMs: number; ids: string[]; refuses?: number[]; neverDone?: boolean };
   readonly steps: Step[];
 }
 
@@ -85,6 +88,7 @@ interface Client {
   readonly ws: WebSocket;
   readonly frames: Json[];
   bytes: number;
+  said: number;
   code: number | undefined;
 }
 
@@ -132,7 +136,7 @@ class Rig {
   dial(path: string, headers: Headers = {}): Promise<Client | number> {
     const ws = new WebSocket(`ws://127.0.0.1:${this.port}${path}`, { headers: { ...signedIn, ...headers } });
     cleanups.push(() => ws.terminate());
-    const c: Client = { ws, frames: [], bytes: 0, code: undefined };
+    const c: Client = { ws, frames: [], bytes: 0, said: 0, code: undefined };
     ws.on("message", (d, binary) => {
       if (binary) c.bytes += (d as Buffer).length;
       else c.frames.push(JSON.parse(d.toString()) as Json);
@@ -174,7 +178,17 @@ class Rig {
     } else if ("refused" in s) expect(await this.dial(s.refused, s.headers)).toBe(s.status);
     else if ("send" in s) this.client(s.send).ws.send(JSON.stringify(s.fill ? { text: "x".repeat(s.fill) } : s.json));
     else if ("audio" in s) for (let i = 0; i < s.frames; i++) this.client(s.audio).ws.send(fakePcm(s.bytes ?? 6400));
-    else if ("got" in s) {
+    else if ("say" in s) {
+      const said = this.row.said;
+      if (!said) throw new Error("the row says nothing");
+      const { pcm } = sayText(said.text, said);
+      const c = this.client(s.say);
+      for (const size = said.frameMs * 32; c.said < s.to * 32; c.said += size) c.ws.send(Buffer.concat([pcm.subarray(c.said, c.said + size)], size));
+    } else if ("settled" in s) {
+      const { frames } = this.client(s.settled);
+      await settles(() => expect(frames.at(-1)).toEqual(s.want.done));
+      expect(frames.filter((f) => f.type === "final").map((f) => [f.text, f.offset_ms, f.duration_ms])).toEqual(s.want.finals);
+    } else if ("got" in s) {
       const c = this.client(s.got);
       await settles(() => {
         if (s.frames) expect(c.frames).toEqual(s.frames);
@@ -218,6 +232,7 @@ describe("speech both ways without a figaro (fixtures/speech-page.json)", () => 
     cleanups.push(() => speech.stop());
     Object.assign(speech, { audioId: fixture.clip, streamAudioId: fixture.clip, sttReply: { text: "hello figaro", duration_ms: 1200, audio_id: fixture.clip } }, row.speech);
     Object.assign(speech.stored, fixture.stored);
+    if (row.said) speech.hears = { ...row.said, words: sayText(row.said.text, row.said).words };
     const rig = new Rig(speech, row);
     await rig.start();
     for (const [i, step] of row.steps.entries()) {

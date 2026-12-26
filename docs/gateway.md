@@ -343,6 +343,16 @@ and the same check of the page's origin. `--no-speech` answers all of it with 40
 - `GET /audio/speech/voices`: `{"default", "voices"}`.
 - `/stt/speech/stream?lang=` (WebSocket): live words, one at once. The frames are those of
   `/stt/stream`; an `error` frame also carries its code as `error`.
+  A session may last 65 minutes. Speech's own sessions end after 5, so the gateway opens
+  the next one at a settled word after 4 minutes, or at 4:45, and sends it the sound since
+  that word again (after silence 10 s, never more than 2 minutes); offsets run on, and the
+  words of the session left behind are dropped from there. Each session is stored as a
+  clip: `done` carries them in order as `audio_ids`, the last as `audio_id`, and the whole
+  text. Sound sent again counts for the day. After `end` the answer is `done`, or an error
+  once speech has said nothing for 20 s. While two sessions meet, up to three of the
+  speech service's calls are held for some seconds, so another caller may hear `busy`. If
+  every next session is refused until the running one is 5 minutes old, the stream ends
+  with `too-long`.
 - `POST /stt/speech/file`: a recording (`audio/webm`, `audio/ogg` or `audio/mp4`, at most
   10 MiB, one at once), answered with `{"text", "duration_ms", "audio_id"}`.
 - `GET /audio/speech/limits`: `{"tts": {part_chars, day_chars, day_used}, "stt":

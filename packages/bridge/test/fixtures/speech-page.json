@@ -3,7 +3,7 @@
  "limits": {"dayChars": 10000, "dayLiveMs": 20000, "dayFileMs": 600000},
  "clip": "203105-0123456789abcdef",
  "stored": {"/audio/203105-0123456789abcdef": {"type": "audio/mpeg", "body": "MP3DATA"}, "/voices": {"type": "application/json", "body": "{\"default\":\"v\",\"voices\":[\"v\"]}"}},
- "secretWords": ["One.", "Two", "hello", "figaro"],
+ "secretWords": ["One.", "Two", "hello", "figaro", "alpha", "echo"],
  "rows": [
   {"name": "a part: text in pieces, sound back, the id at the end, the characters counted", "steps": [
    {"open": "a", "path": "/audio/speech/tts?voice=en-US-Sample:Neural&format=mp3&key=sample/x&evil=1"},
@@ -13,7 +13,7 @@
    {"got": "a", "frames": [{"audio_id": "203105-0123456789abcdef"}], "bytes": 960},
    {"closed": "a", "code": 1000},
    {"parts": [{"url": "/tts?voice=en-US-Sample%3ANeural&format=mp3", "frames": [{"text": "One. "}, {"text": "Two 🎻."}, {"end": true}], "closed": true}]},
-   {"http": {"method": "GET", "path": "/audio/speech/limits"}, "want": {"status": 200, "json": {"tts": {"part_chars": 5000, "day_chars": 10000, "day_used": 11}, "stt": {"session_ms": 300000, "day_ms": 20000, "day_used_ms": 0}, "file": {"bytes": 10485760}}}}
+   {"http": {"method": "GET", "path": "/audio/speech/limits"}, "want": {"status": 200, "json": {"tts": {"part_chars": 5000, "day_chars": 10000, "day_used": 11}, "stt": {"session_ms": 3900000, "day_ms": 20000, "day_used_ms": 0}, "file": {"bytes": 10485760}}}}
   ]},
   {"name": "a part without a voice or a format asks for pcm in the service's own voice", "steps": [
    {"open": "a", "path": "/audio/speech/tts"},
@@ -37,7 +37,7 @@
    {"send": "a", "json": {"text": "One."}},
    {"got": "a", "frames": [{"error": "voice not allowed"}]},
    {"closed": "a", "code": 1008},
-   {"http": {"method": "GET", "path": "/audio/speech/limits"}, "want": {"status": 200, "json": {"tts": {"part_chars": 5000, "day_chars": 10000, "day_used": 0}, "stt": {"session_ms": 300000, "day_ms": 20000, "day_used_ms": 0}, "file": {"bytes": 10485760}}}}
+   {"http": {"method": "GET", "path": "/audio/speech/limits"}, "want": {"status": 200, "json": {"tts": {"part_chars": 5000, "day_chars": 10000, "day_used": 0}, "stt": {"session_ms": 3900000, "day_ms": 20000, "day_used_ms": 0}, "file": {"bytes": 10485760}}}}
   ]},
   {"name": "a frame with another field is a bad request", "steps": [
    {"open": "a", "path": "/audio/speech/tts"},
@@ -45,7 +45,7 @@
    {"got": "a", "frames": [{"error": "bad-request"}]},
    {"closed": "a", "code": 1008},
    {"parts": []},
-   {"http": {"method": "GET", "path": "/audio/speech/limits"}, "want": {"status": 200, "json": {"tts": {"part_chars": 5000, "day_chars": 10000, "day_used": 0}, "stt": {"session_ms": 300000, "day_ms": 20000, "day_used_ms": 0}, "file": {"bytes": 10485760}}}}
+   {"http": {"method": "GET", "path": "/audio/speech/limits"}, "want": {"status": 200, "json": {"tts": {"part_chars": 5000, "day_chars": 10000, "day_used": 0}, "stt": {"session_ms": 3900000, "day_ms": 20000, "day_used_ms": 0}, "file": {"bytes": 10485760}}}}
   ]},
   {"name": "text and end in one frame is a bad request", "steps": [
    {"open": "a", "path": "/audio/speech/tts"},
@@ -53,7 +53,7 @@
    {"got": "a", "frames": [{"error": "bad-request"}]},
    {"closed": "a", "code": 1008},
    {"parts": []},
-   {"http": {"method": "GET", "path": "/audio/speech/limits"}, "want": {"status": 200, "json": {"tts": {"part_chars": 5000, "day_chars": 10000, "day_used": 0}, "stt": {"session_ms": 300000, "day_ms": 20000, "day_used_ms": 0}, "file": {"bytes": 10485760}}}}
+   {"http": {"method": "GET", "path": "/audio/speech/limits"}, "want": {"status": 200, "json": {"tts": {"part_chars": 5000, "day_chars": 10000, "day_used": 0}, "stt": {"session_ms": 3900000, "day_ms": 20000, "day_used_ms": 0}, "file": {"bytes": 10485760}}}}
   ]},
   {"name": "text that is no string is a bad request", "steps": [
    {"open": "a", "path": "/audio/speech/tts"},
@@ -61,7 +61,7 @@
    {"got": "a", "frames": [{"error": "bad-request"}]},
    {"closed": "a", "code": 1008},
    {"parts": []},
-   {"http": {"method": "GET", "path": "/audio/speech/limits"}, "want": {"status": 200, "json": {"tts": {"part_chars": 5000, "day_chars": 10000, "day_used": 0}, "stt": {"session_ms": 300000, "day_ms": 20000, "day_used_ms": 0}, "file": {"bytes": 10485760}}}}
+   {"http": {"method": "GET", "path": "/audio/speech/limits"}, "want": {"status": 200, "json": {"tts": {"part_chars": 5000, "day_chars": 10000, "day_used": 0}, "stt": {"session_ms": 3900000, "day_ms": 20000, "day_used_ms": 0}, "file": {"bytes": 10485760}}}}
   ]},
   {"name": "end that is not true is a bad request", "steps": [
    {"open": "a", "path": "/audio/speech/tts"},
@@ -69,7 +69,7 @@
    {"got": "a", "frames": [{"error": "bad-request"}]},
    {"closed": "a", "code": 1008},
    {"parts": []},
-   {"http": {"method": "GET", "path": "/audio/speech/limits"}, "want": {"status": 200, "json": {"tts": {"part_chars": 5000, "day_chars": 10000, "day_used": 0}, "stt": {"session_ms": 300000, "day_ms": 20000, "day_used_ms": 0}, "file": {"bytes": 10485760}}}}
+   {"http": {"method": "GET", "path": "/audio/speech/limits"}, "want": {"status": 200, "json": {"tts": {"part_chars": 5000, "day_chars": 10000, "day_used": 0}, "stt": {"session_ms": 3900000, "day_ms": 20000, "day_used_ms": 0}, "file": {"bytes": 10485760}}}}
   ]},
   {"name": "a list is a bad request", "steps": [
    {"open": "a", "path": "/audio/speech/tts"},
@@ -77,7 +77,7 @@
    {"got": "a", "frames": [{"error": "bad-request"}]},
    {"closed": "a", "code": 1008},
    {"parts": []},
-   {"http": {"method": "GET", "path": "/audio/speech/limits"}, "want": {"status": 200, "json": {"tts": {"part_chars": 5000, "day_chars": 10000, "day_used": 0}, "stt": {"session_ms": 300000, "day_ms": 20000, "day_used_ms": 0}, "file": {"bytes": 10485760}}}}
+   {"http": {"method": "GET", "path": "/audio/speech/limits"}, "want": {"status": 200, "json": {"tts": {"part_chars": 5000, "day_chars": 10000, "day_used": 0}, "stt": {"session_ms": 3900000, "day_ms": 20000, "day_used_ms": 0}, "file": {"bytes": 10485760}}}}
   ]},
   {"name": "null is a bad request", "steps": [
    {"open": "a", "path": "/audio/speech/tts"},
@@ -85,7 +85,7 @@
    {"got": "a", "frames": [{"error": "bad-request"}]},
    {"closed": "a", "code": 1008},
    {"parts": []},
-   {"http": {"method": "GET", "path": "/audio/speech/limits"}, "want": {"status": 200, "json": {"tts": {"part_chars": 5000, "day_chars": 10000, "day_used": 0}, "stt": {"session_ms": 300000, "day_ms": 20000, "day_used_ms": 0}, "file": {"bytes": 10485760}}}}
+   {"http": {"method": "GET", "path": "/audio/speech/limits"}, "want": {"status": 200, "json": {"tts": {"part_chars": 5000, "day_chars": 10000, "day_used": 0}, "stt": {"session_ms": 3900000, "day_ms": 20000, "day_used_ms": 0}, "file": {"bytes": 10485760}}}}
   ]},
   {"name": "a frame after end is a bad request", "speech": {"holdUrl": "/tts"}, "steps": [
    {"open": "a", "path": "/audio/speech/tts"},
@@ -93,7 +93,7 @@
    {"send": "a", "json": {"text": "more"}},
    {"got": "a", "frames": [{"error": "bad-request"}]},
    {"closed": "a", "code": 1008},
-   {"http": {"method": "GET", "path": "/audio/speech/limits"}, "want": {"status": 200, "json": {"tts": {"part_chars": 5000, "day_chars": 10000, "day_used": 0}, "stt": {"session_ms": 300000, "day_ms": 20000, "day_used_ms": 0}, "file": {"bytes": 10485760}}}}
+   {"http": {"method": "GET", "path": "/audio/speech/limits"}, "want": {"status": 200, "json": {"tts": {"part_chars": 5000, "day_chars": 10000, "day_used": 0}, "stt": {"session_ms": 3900000, "day_ms": 20000, "day_used_ms": 0}, "file": {"bytes": 10485760}}}}
   ]},
   {"name": "a part ends at 5000 characters, and the text past them never leaves", "steps": [
    {"open": "a", "path": "/audio/speech/tts"},
@@ -103,7 +103,7 @@
    {"got": "a", "frames": [{"error": "part-limit", "limit": 5000, "used": 5001}], "bytes": null},
    {"closed": "a", "code": 1008},
    {"partCount": 1, "texts": 1},
-   {"http": {"method": "GET", "path": "/audio/speech/limits"}, "want": {"status": 200, "json": {"tts": {"part_chars": 5000, "day_chars": 10000, "day_used": 4990}, "stt": {"session_ms": 300000, "day_ms": 20000, "day_used_ms": 0}, "file": {"bytes": 10485760}}}}
+   {"http": {"method": "GET", "path": "/audio/speech/limits"}, "want": {"status": 200, "json": {"tts": {"part_chars": 5000, "day_chars": 10000, "day_used": 4990}, "stt": {"session_ms": 3900000, "day_ms": 20000, "day_used_ms": 0}, "file": {"bytes": 10485760}}}}
   ]},
   {"name": "two parts at once, the third is busy, and a place comes free", "steps": [
    {"open": "a", "path": "/audio/speech/tts"},
@@ -140,7 +140,7 @@
    {"send": "b", "fill": 4000},
    {"got": "b", "frames": [], "bytes": 480},
    {"restart": true},
-   {"http": {"method": "GET", "path": "/audio/speech/limits"}, "want": {"status": 200, "json": {"tts": {"part_chars": 5000, "day_chars": 10000, "day_used": 9000}, "stt": {"session_ms": 300000, "day_ms": 20000, "day_used_ms": 0}, "file": {"bytes": 10485760}}}},
+   {"http": {"method": "GET", "path": "/audio/speech/limits"}, "want": {"status": 200, "json": {"tts": {"part_chars": 5000, "day_chars": 10000, "day_used": 9000}, "stt": {"session_ms": 3900000, "day_ms": 20000, "day_used_ms": 0}, "file": {"bytes": 10485760}}}},
    {"open": "c", "path": "/audio/speech/tts"},
    {"send": "c", "fill": 1001},
    {"got": "c", "frames": [{"error": "day-limit", "limit": 10000, "used": 9000}]},
@@ -186,19 +186,19 @@
    {"open": "a", "path": "/stt/speech/stream?lang=de-DE&aria=x"},
    {"audio": "a", "frames": 2},
    {"send": "a", "json": {"type": "end"}},
-   {"got": "a", "frames": [{"type": "ready"}, {"type": "partial", "text": "hello", "offset_ms": 0}, {"type": "partial", "text": "hello figaro", "offset_ms": 0}, {"type": "final", "text": "hello figaro", "offset_ms": 0, "duration_ms": 400}, {"type": "done", "audio_id": "203105-0123456789abcdef", "duration_ms": 400, "text": "hello figaro"}]},
+   {"got": "a", "frames": [{"type": "ready"}, {"type": "partial", "text": "hello", "offset_ms": 0}, {"type": "partial", "text": "hello figaro", "offset_ms": 0}, {"type": "final", "text": "hello figaro", "offset_ms": 0, "duration_ms": 400}, {"type": "done", "audio_id": "203105-0123456789abcdef", "audio_ids": ["203105-0123456789abcdef"], "duration_ms": 400, "text": "hello figaro"}]},
    {"closed": "a", "code": 1000},
    {"streams": ["/stt/stream?lang=de-DE"]},
-   {"http": {"method": "GET", "path": "/audio/speech/limits"}, "want": {"status": 200, "json": {"tts": {"part_chars": 5000, "day_chars": 10000, "day_used": 0}, "stt": {"session_ms": 300000, "day_ms": 20000, "day_used_ms": 400}, "file": {"bytes": 10485760}}}}
+   {"http": {"method": "GET", "path": "/audio/speech/limits"}, "want": {"status": 200, "json": {"tts": {"part_chars": 5000, "day_chars": 10000, "day_used": 0}, "stt": {"session_ms": 3900000, "day_ms": 20000, "day_used_ms": 400}, "file": {"bytes": 10485760}}}}
   ]},
   {"name": "live words: the count is taken ahead of the sound", "steps": [
    {"open": "a", "path": "/stt/speech/stream"},
    {"audio": "a", "frames": 1},
    {"heard": [1]},
-   {"http": {"method": "GET", "path": "/audio/speech/limits"}, "want": {"status": 200, "json": {"tts": {"part_chars": 5000, "day_chars": 10000, "day_used": 0}, "stt": {"session_ms": 300000, "day_ms": 20000, "day_used_ms": 5000}, "file": {"bytes": 10485760}}}},
+   {"http": {"method": "GET", "path": "/audio/speech/limits"}, "want": {"status": 200, "json": {"tts": {"part_chars": 5000, "day_chars": 10000, "day_used": 0}, "stt": {"session_ms": 3900000, "day_ms": 20000, "day_used_ms": 5000}, "file": {"bytes": 10485760}}}},
    {"leave": "a"},
    {"streamsClosed": [true]},
-   {"http": {"method": "GET", "path": "/audio/speech/limits"}, "want": {"status": 200, "json": {"tts": {"part_chars": 5000, "day_chars": 10000, "day_used": 0}, "stt": {"session_ms": 300000, "day_ms": 20000, "day_used_ms": 200}, "file": {"bytes": 10485760}}}}
+   {"http": {"method": "GET", "path": "/audio/speech/limits"}, "want": {"status": 200, "json": {"tts": {"part_chars": 5000, "day_chars": 10000, "day_used": 0}, "stt": {"session_ms": 3900000, "day_ms": 20000, "day_used_ms": 200}, "file": {"bytes": 10485760}}}}
   ]},
   {"name": "live words: one at once", "steps": [
    {"open": "a", "path": "/stt/speech/stream"},
@@ -362,6 +362,90 @@
    {"refused": "/audio/speech/other", "status": 404},
    {"refused": "/audio/speech/0123456789abcdef0123456789abcdef", "status": 404},
    {"http": {"method": "GET", "path": "/stt/speech/other"}, "want": {"status": 404}}
+  ]},
+  {"name": "a long talk turns to the next session in the middle of a word: no word is lost, doubled or cut, and what is sent again is counted", "said": {"wordMs": 300, "gapMs": 50, "pauseMs": 400, "frameMs": 50, "ids": ["203105-000000000000000a", "203105-000000000000000b"], "text": "alpha bravo | charlie delta echo"}, "limits": {"liveSettledTurnMs": 100000, "liveLatestTurnMs": 1500}, "steps": [
+   {"open": "a", "path": "/stt/speech/stream"},
+   {"got": "a", "frames": [{"type": "ready"}]},
+   {"say": "a", "to": 1000},
+   {"got": "a", "last": {"type": "final", "text": "alpha bravo", "offset_ms": 0, "duration_ms": 650}},
+   {"say": "a", "to": 1500},
+   {"heard": [30, 17]},
+   {"say": "a", "to": 2100},
+   {"send": "a", "json": {"type": "end"}},
+   {"settled": "a", "want": {"finals": [["alpha bravo", 0, 650], ["charlie delta echo", 1050, 1000]], "done": {"type": "done", "audio_id": "203105-000000000000000b", "audio_ids": ["203105-000000000000000a", "203105-000000000000000b"], "duration_ms": 2100, "text": "alpha bravo charlie delta echo"}}},
+   {"closed": "a", "code": 1000},
+   {"http": {"method": "GET", "path": "/audio/speech/limits"}, "want": {"status": 200, "json": {"tts": {"part_chars": 5000, "day_chars": 10000, "day_used": 0}, "stt": {"session_ms": 3900000, "day_ms": 20000, "day_used_ms": 2950}, "file": {"bytes": 10485760}}}}
+  ]},
+  {"name": "a long talk turns at a settled word when one comes in time", "said": {"wordMs": 300, "gapMs": 50, "pauseMs": 400, "frameMs": 50, "ids": ["203105-000000000000000a", "203105-000000000000000b"], "text": "alpha bravo | charlie delta echo"}, "limits": {"liveSettledTurnMs": 600, "liveLatestTurnMs": 100000}, "steps": [
+   {"open": "a", "path": "/stt/speech/stream"},
+   {"got": "a", "frames": [{"type": "ready"}]},
+   {"say": "a", "to": 800},
+   {"heard": [16, 3]},
+   {"say": "a", "to": 2100},
+   {"send": "a", "json": {"type": "end"}},
+   {"settled": "a", "want": {"finals": [["alpha bravo", 0, 650], ["charlie delta echo", 1050, 1000]], "done": {"type": "done", "audio_id": "203105-000000000000000b", "audio_ids": ["203105-000000000000000a", "203105-000000000000000b"], "duration_ms": 2100, "text": "alpha bravo charlie delta echo"}}},
+   {"closed": "a", "code": 1000}
+  ]},
+  {"name": "a long talk that ends while the next session opens keeps its last words", "said": {"wordMs": 300, "gapMs": 50, "pauseMs": 400, "frameMs": 50, "ids": ["203105-000000000000000a", "203105-000000000000000b"], "text": "alpha bravo | charlie delta echo"}, "limits": {"liveSettledTurnMs": 100000, "liveLatestTurnMs": 1500}, "steps": [
+   {"open": "a", "path": "/stt/speech/stream"},
+   {"got": "a", "frames": [{"type": "ready"}]},
+   {"say": "a", "to": 1000},
+   {"got": "a", "last": {"type": "final", "text": "alpha bravo", "offset_ms": 0, "duration_ms": 650}},
+   {"say": "a", "to": 1500},
+   {"send": "a", "json": {"type": "end"}},
+   {"settled": "a", "want": {"finals": [["alpha bravo", 0, 650], ["charlie delta~", 1050, 450]], "done": {"type": "done", "audio_id": "203105-000000000000000b", "audio_ids": ["203105-000000000000000a", "203105-000000000000000b"], "duration_ms": 1500, "text": "alpha bravo charlie delta~"}}},
+   {"closed": "a", "code": 1000}
+  ]},
+  {"name": "a next session that is refused leaves the first one talking", "said": {"wordMs": 300, "gapMs": 50, "pauseMs": 400, "frameMs": 50, "ids": ["203105-000000000000000a", "203105-000000000000000b"], "text": "alpha bravo | charlie delta echo", "refuses": [2]}, "limits": {"liveSettledTurnMs": 100000, "liveLatestTurnMs": 1500}, "steps": [
+   {"open": "a", "path": "/stt/speech/stream"},
+   {"got": "a", "frames": [{"type": "ready"}]},
+   {"say": "a", "to": 1000},
+   {"got": "a", "last": {"type": "final", "text": "alpha bravo", "offset_ms": 0, "duration_ms": 650}},
+   {"say": "a", "to": 1500},
+   {"pause": 100},
+   {"say": "a", "to": 2100},
+   {"send": "a", "json": {"type": "end"}},
+   {"settled": "a", "want": {"finals": [["alpha bravo", 0, 650], ["charlie delta echo", 1050, 1000]], "done": {"type": "done", "audio_id": "203105-000000000000000a", "audio_ids": ["203105-000000000000000a"], "duration_ms": 2100, "text": "alpha bravo charlie delta echo"}}},
+   {"heard": [42]}
+  ]},
+  {"name": "after silence only ten seconds are sent again", "said": {"wordMs": 300, "gapMs": 50, "pauseMs": 400, "frameMs": 200, "ids": ["203105-000000000000000a", "203105-000000000000000b"], "text": "alpha"}, "limits": {"dayLiveMs": 100000, "liveSettledTurnMs": 100000, "liveLatestTurnMs": 25000}, "steps": [
+   {"open": "a", "path": "/stt/speech/stream"},
+   {"got": "a", "frames": [{"type": "ready"}]},
+   {"say": "a", "to": 1000},
+   {"got": "a", "last": {"type": "final", "text": "alpha", "offset_ms": 0, "duration_ms": 300}},
+   {"say": "a", "to": 25000},
+   {"heard": [125, 50]},
+   {"send": "a", "json": {"type": "end"}},
+   {"settled": "a", "want": {"finals": [["alpha", 0, 300]], "done": {"type": "done", "audio_id": "203105-000000000000000b", "audio_ids": ["203105-000000000000000a", "203105-000000000000000b"], "duration_ms": 25000, "text": "alpha"}}}
+  ]},
+  {"name": "a phrase without an end keeps two minutes of sound and no more", "said": {"wordMs": 200000, "gapMs": 50, "pauseMs": 400, "frameMs": 200, "ids": ["203105-000000000000000a", "203105-000000000000000b"], "text": "alpha"}, "limits": {"dayLiveMs": 1000000, "liveSettledTurnMs": 100000, "liveLatestTurnMs": 140000}, "steps": [
+   {"open": "a", "path": "/stt/speech/stream"},
+   {"got": "a", "frames": [{"type": "ready"}]},
+   {"say": "a", "to": 200},
+   {"got": "a", "last": {"type": "partial", "text": "alpha~", "offset_ms": 0}},
+   {"say": "a", "to": 140000},
+   {"heard": [700, 600]},
+   {"leave": "a"},
+   {"streamsClosed": [true, true]}
+  ]},
+  {"name": "a client who leaves after a turn ends every session", "said": {"wordMs": 300, "gapMs": 50, "pauseMs": 400, "frameMs": 50, "ids": ["203105-000000000000000a", "203105-000000000000000b"], "text": "alpha bravo | charlie delta echo"}, "limits": {"liveSettledTurnMs": 100000, "liveLatestTurnMs": 1500}, "steps": [
+   {"open": "a", "path": "/stt/speech/stream"},
+   {"got": "a", "frames": [{"type": "ready"}]},
+   {"say": "a", "to": 1000},
+   {"got": "a", "last": {"type": "final", "text": "alpha bravo", "offset_ms": 0, "duration_ms": 650}},
+   {"say": "a", "to": 1500},
+   {"heard": [30, 17]},
+   {"leave": "a"},
+   {"streamsClosed": [true, true]}
+  ]},
+  {"name": "live words: a service that never finishes after the end is an error, not a wait", "said": {"wordMs": 300, "gapMs": 50, "pauseMs": 400, "frameMs": 50, "ids": ["203105-000000000000000a"], "text": "alpha bravo", "neverDone": true}, "limits": {"liveDoneMs": 80}, "steps": [
+   {"open": "a", "path": "/stt/speech/stream"},
+   {"got": "a", "frames": [{"type": "ready"}]},
+   {"say": "a", "to": 700},
+   {"send": "a", "json": {"type": "end"}},
+   {"got": "a", "last": {"type": "error", "code": "speech", "text": "speech did not finish", "error": "speech"}},
+   {"closed": "a", "code": 1011},
+   {"streamsClosed": [true]}
   ]}
  ]
 }
