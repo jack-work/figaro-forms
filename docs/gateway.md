@@ -67,6 +67,7 @@ every request needs the edge secret in `X-Figaro-Edge` and the admin in
 - `/stt/handsfree?aria=<store>/<aria>&lang=<bcp47>` (WebSocket): hands-free dictation that
   sends to the figaro on its own when the words meet its stop rule. Off unless the gateway
   is started with `--handsfree` (and not `--no-handsfree`); off, it answers 404. See below.
+- `/audio/speech/*` and `/stt/speech/*`: speech both ways without a figaro. See below.
 - Anything else goes to `GatewayOptions.routes` (HTTP) or `GatewayOptions.sockets`
   (upgrades), else 404. `figaro-gateway` mounts `stt({socket, store})` on both.
 
@@ -326,6 +327,38 @@ session starts, `handsfree: error code= close= after ...` for every failure,
 `handsfree: ready aria= stop=form|default`, `handsfree: decide failed (N in a
 row)`, `handsfree: speech stream N retired after`, and one closing line (`ended`,
 `cancelled`, `client left`, or the error code), each with `session=`; no words.
+
+## Speech without a figaro
+
+Text to sound and sound to text for a page that has no aria, behind the same edge gate
+and the same check of the page's origin. `--no-speech` answers all of it with 404.
+
+- `/audio/speech/tts?voice=&format=pcm|mp3` (WebSocket): one part of a text. In:
+  `{"text"}` any number of times, then `{"end":true}`, no other field. Out: binary sound
+  while it is made (pcm is s16le, 24 kHz, mono), then `{"audio_id"}` and close 1000, or
+  `{"error"}` and close. A part holds at most 5000 characters (`part-limit`); a longer
+  text is several parts, at most two at once. Without a frame either way for 30 s the
+  socket closes (`idle`).
+- `GET /audio/speech/clip/<audio_id>`: a stored part or recording, with `Range`; `HEAD` too.
+- `GET /audio/speech/voices`: `{"default", "voices"}`.
+- `/stt/speech/stream?lang=` (WebSocket): live words, one at once. The frames are those of
+  `/stt/stream`; an `error` frame also carries its code as `error`.
+- `POST /stt/speech/file`: a recording (`audio/webm`, `audio/ogg` or `audio/mp4`, at most
+  10 MiB, one at once), answered with `{"text", "duration_ms", "audio_id"}`.
+- `GET /audio/speech/limits`: `{"tts": {part_chars, day_chars, day_used}, "stt":
+  {session_ms, day_ms, day_used_ms}, "file": {bytes}}`.
+
+Each way has its own count per local day: `--speech-day-chars` (default 300000),
+`--speech-day-live-min` (300) and `--speech-day-file-min` (600); 0 shuts that way. The
+count is written to `$STATE_DIRECTORY` before the text or the sound goes to the speech
+service, so a restart keeps it, and what can not be counted is refused (`not-counted`):
+the gateway needs a state directory for these routes. Live sound is counted 5 s ahead and
+put right at the end; a recording is held at 2 bytes a millisecond until its real length
+is known. Past the day the answer is `{"error":"day-limit","limit","used"}`, as HTTP 429
+or as a frame and close 1013. `busy` is HTTP 503 or a frame and close 1013.
+
+When the client goes away the call to the speech service ends with it. The log names
+counts, times and ids, never the text or the words.
 
 ## /audio frames
 

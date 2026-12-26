@@ -22,6 +22,7 @@ import { DecideCut, SendUnknown, cutIds, defaultKnobs, handsFreeParam, type Hand
 import { SayRegistry } from "./say-window.js";
 import { DailyCounters } from "./daily-counters.js";
 import { join as joinPath } from "node:path";
+import { isSpeechPagePath, speechPage, type SpeechPageLimits } from "./speech-page.js";
 import { CharBudget, type Budget, type SayLimits } from "./say.js";
 
 export type GatewayListen = { readonly path: string; readonly mode?: number } | { readonly port: number; readonly host?: string };
@@ -51,6 +52,7 @@ export interface GatewayOptions {
   readonly sayRegistry?: SayRegistry;
   readonly dailyCounters?: DailyCounters;
   readonly say?: GatewaySay;
+  readonly speechPage?: SpeechPageLimits;
 }
 
 export interface GatewaySay extends Partial<SayLimits> {
@@ -153,8 +155,9 @@ export async function startGateway(o: GatewayOptions): Promise<Gateway> {
   const sayRegistry = o.sayRegistry ?? new SayRegistry();
   const sayDaily = o.say?.dailyChars ?? 200_000;
   const dailyCounters =
-    o.dailyCounters ?? (o.handsfree || sayDaily > 0 ? new DailyCounters({ ...(process.env.STATE_DIRECTORY ? { path: joinPath(process.env.STATE_DIRECTORY, "gateway-counters.json") } : {}), log }) : undefined);
+    o.dailyCounters ?? (o.handsfree || o.speechPage || sayDaily > 0 ? new DailyCounters({ ...(process.env.STATE_DIRECTORY ? { path: joinPath(process.env.STATE_DIRECTORY, "gateway-counters.json") } : {}), log }) : undefined);
   const ttsChars: Budget | undefined = dailyCounters && sayDaily > 0 ? { take: (amount) => dailyCounters.take([{ name: "tts-chars", amount, limit: sayDaily }]) } : undefined;
+  const page = o.speechPage && o.speechSocket && dailyCounters ? speechPage({ ...o.speechPage, socket: o.speechSocket, counters: dailyCounters, log }) : undefined;
   const hub = new AudioHub({
     log,
     registry: sayRegistry,
@@ -281,6 +284,10 @@ export async function startGateway(o: GatewayOptions): Promise<Gateway> {
       replay(o.speechSocket, o.store, key, req, res, session);
       return;
     }
+    if (isSpeechPagePath(path)) {
+      if (!page?.routes(req, res, path)) res.writeHead(404).end();
+      return;
+    }
     if (path === "/attach" && attach) {
       attach(req, res);
       return;
@@ -336,6 +343,16 @@ export async function startGateway(o: GatewayOptions): Promise<Gateway> {
         meterUpstream(ws, req.socket, session);
         o.faults?.page(ws, { session, audio: false });
         proxyUpstream(ws, upstreamFor(String(req.headers["remote-user"]), session, { session, audio: false }), hub, log, session, tracer, o.attachments, maxPayload);
+      });
+    } else if (isSpeechPagePath(path)) {
+      const speak = page?.sockets(path);
+      if (!speak) {
+        refuseUpgrade(sock, "404 Not Found");
+        return;
+      }
+      wss.handleUpgrade(req, sock, head, (ws) => {
+        track(ws);
+        speak(ws, req);
       });
     } else if (audio !== undefined && ariaIdPattern.test(audio)) {
       wss.handleUpgrade(req, sock, head, (ws) => {

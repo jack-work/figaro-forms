@@ -8,6 +8,8 @@ export interface DailyCountersOptions {
   readonly schedule?: (ms: number, fn: () => void) => void;
 }
 
+export type Claim = "ok" | "over" | "unsaved";
+
 interface Saved {
   day: string;
   counts: Record<string, number>;
@@ -50,6 +52,23 @@ export class DailyCounters {
     return true;
   }
 
+  claim(name: string, amount: number, limit: number): Claim {
+    this.roll();
+    const before = this.saved.counts[name] ?? 0;
+    if (before + amount > limit) return "over";
+    this.saved.counts[name] = before + amount;
+    if (this.o.path !== undefined && this.save()) return "ok";
+    this.saved.counts[name] = before;
+    return "unsaved";
+  }
+
+  correct(name: string, by: number): void {
+    if (by === 0) return;
+    this.roll();
+    this.saved.counts[name] = Math.max(0, (this.saved.counts[name] ?? 0) + by);
+    if (!this.save()) this.later();
+  }
+
   private roll(): void {
     const today = dayOf(this.now());
     if (today === this.saved.day) return;
@@ -77,15 +96,17 @@ export class DailyCounters {
     else setTimeout(run, ms).unref();
   }
 
-  private save(): void {
-    if (this.o.path === undefined) return;
+  private save(): boolean {
+    if (this.o.path === undefined) return false;
     try {
       const tmp = `${this.o.path}.tmp`;
       writeFileSync(tmp, JSON.stringify(this.saved), { mode: 0o600 });
       this.writes++;
       renameSync(tmp, this.o.path);
+      return true;
     } catch (e) {
       this.o.log?.(`daily counters: could not save: ${e instanceof Error ? e.message : String(e)}`);
+      return false;
     }
   }
 }

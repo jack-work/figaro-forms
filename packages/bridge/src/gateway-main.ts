@@ -28,6 +28,7 @@ Usage: figaro-gateway --upstream-url URL --speech-socket PATH --admin USER --sto
                        [--handsfree-outfit NAME] [--handsfree-threshold P] [--handsfree-gap-ms N]
                        [--handsfree-stop TEXT] [--handsfree-decide-deadline-ms N]
                        [--handsfree-reply-stream pass|fill|retire] [--handsfree] [--no-handsfree]
+                       [--speech-day-chars N] [--speech-day-live-min N] [--speech-day-file-min N] [--no-speech]
 
   --upstream-url URL     the figaro daemon's endpoint, e.g. wss://gluck.example.ts.net:7445/
                         (ws+unix://PATH:/ for a daemon's web socket)
@@ -80,6 +81,10 @@ Usage: figaro-gateway --upstream-url URL --speech-socket PATH --admin USER --sto
                         hands-free daily counters (default 200000; 0 off)
   --say-run-idle-ms N   a live say ends its speech session after N ms without new prose,
                         and the next prose opens another (default 20000)
+  --speech-day-chars N  characters a day /audio/speech/tts may speak (default 300000; 0 shuts it)
+  --speech-day-live-min N  minutes of live words a day on /stt/speech/stream (default 300; 0 shuts it)
+  --speech-day-file-min N  minutes of recordings a day on /stt/speech/file (default 600; 0 shuts it)
+  --no-speech           answer /audio/speech/* and /stt/speech/* with 404
   --otlp-endpoint URL   post spans to URL/v1/traces and figchat.gateway.* metrics to URL/v1/metrics
                         as OTLP/HTTP JSON (e.g. http://127.0.0.1:4318);
                         without it the gateway makes no spans and passes traceparent through
@@ -88,7 +93,9 @@ Routes behind the edge gate: /rpc (WebSocket, JSON-RPC, aria methods), /audio/<a
 (WebSocket, audio frames), GET /audio/key/<key> (replay from the speech service), POST /stt?aria=<store>/<aria>
 (a recording in, {text, duration_ms, audio_id} out), POST /stt/key/<key> (re-transcribe a stored clip),
 /stt/stream and /stt/handsfree (WebSocket, live dictation; hands-free sends to the figaro on its own),
-POST /attach (an image or pdf in, an id out for the next figaro.qua's attachments).`;
+POST /attach (an image or pdf in, an id out for the next figaro.qua's attachments),
+/audio/speech/tts and /stt/speech/stream (WebSocket), POST /stt/speech/file, GET /audio/speech/clip/<id>,
+/audio/speech/voices and /audio/speech/limits (speech both ways without a figaro).`;
 
 const { values } = parseArgs({
   options: {
@@ -112,6 +119,10 @@ const { values } = parseArgs({
     "say-session-chars": { type: "string" },
     "say-daily-chars": { type: "string" },
     "say-run-idle-ms": { type: "string" },
+    "speech-day-chars": { type: "string" },
+    "speech-day-live-min": { type: "string" },
+    "speech-day-file-min": { type: "string" },
+    "no-speech": { type: "boolean" },
     "fault-socket": { type: "string" },
     "speech-socket": { type: "string" },
     store: { type: "string" },
@@ -190,7 +201,7 @@ try {
   const deadlineMs = values["handsfree-decide-deadline-ms"] === undefined ? undefined : msFlag("handsfree-decide-deadline-ms", 0);
   const replyStream = values["handsfree-reply-stream"] ?? "pass";
   if (replyStream !== "pass" && replyStream !== "fill" && replyStream !== "retire") throw new Error("--handsfree-reply-stream must be pass, fill or retire");
-  const count = (name: "say-max-chars" | "say-session-chars" | "say-daily-chars", fallback: number): number => {
+  const count = (name: "say-max-chars" | "say-session-chars" | "say-daily-chars" | "speech-day-chars" | "speech-day-live-min" | "speech-day-file-min", fallback: number): number => {
     const v = Number(values[name] ?? String(fallback));
     if (!(Number.isInteger(v) && v >= 0 && v <= 10_000_000)) throw new Error(`--${name} must be a whole number from 0 to 10000000`);
     return v;
@@ -198,6 +209,7 @@ try {
   const sayMaxChars = count("say-max-chars", 3000);
   const saySessionChars = count("say-session-chars", 50_000);
   const sayDailyChars = count("say-daily-chars", 200_000);
+  const speechPage = { dayChars: count("speech-day-chars", 300_000), dayLiveMs: count("speech-day-live-min", 300) * 60_000, dayFileMs: count("speech-day-file-min", 600) * 60_000 };
   const runIdleMs = msFlag("say-run-idle-ms", 20_000);
   const credentials = gatewayCredentials(() => (minter ? bearer(() => (minter as ClientCredentials).token()) : token ? bearer(token) : undefined), { onBehalfOf: values["on-behalf-of"] === true });
   const exporter = values["otlp-endpoint"] ? otlpExporter({ endpoint: values["otlp-endpoint"], service: "figaro-gateway", log: (line) => process.stderr.write(`figaro-gateway: ${line}\n`) }) : undefined;
@@ -228,6 +240,7 @@ try {
     dictations,
     say: { maxChars: sayMaxChars > 0 ? sayMaxChars : Number.MAX_SAFE_INTEGER, sessionChars: saySessionChars, dailyChars: sayDailyChars, runIdleMs },
     ...stt({ socket: values["speech-socket"], store: values.store, dictations, log: (line) => process.stderr.write(`figaro-gateway: ${line}\n`), ...(faults ? { gate: () => (faults as Faults).speechGate() } : {}) }),
+    ...(values["no-speech"] ? {} : { speechPage }),
     ...(values.origin ? { origins: values.origin } : {}),
     ...(!handsfreeOn(values)
       ? {}

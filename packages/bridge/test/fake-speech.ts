@@ -31,6 +31,9 @@ export interface FakeSpeech {
   readonly keyed: Record<string, string>;
   sttReply: unknown;
   readonly streams: SttStreamCall[];
+  readonly stored: Record<string, { type: string; body: string }>;
+  holdStt: boolean;
+  sttLeft: number;
   streamReady: boolean;
   streamFailAfter: number | undefined;
   streamScript: Record<string, unknown>[][][] | undefined;
@@ -65,7 +68,7 @@ export async function startFakeSpeech(): Promise<FakeSpeech> {
   const calls: SpeechCall[] = [];
   const server = createServer();
   const ws = new WebSocketServer({ noServer: true });
-  const fake: FakeSpeech = { path, calls, pcmPerText: 480, audioId: "a-1", rejectVoice: false, failAfterFirstAudio: false, heldEnds: [], holdUrl: undefined, replays: [], clips: [], lookups: [], streamAudioId: "clip-2", attached: [], sttStatus: 200, keyed: {}, sttReply: { text: "hello figaro", duration_ms: 1200, audio_id: "clip-1" }, streams: [], streamReady: true, streamFailAfter: undefined, streamScript: undefined, streamClosesOnEnd: true, streamLateFinal: undefined, streamPhrases: undefined, phrasesHeard: 0, streamIdleMs: undefined, streamBusyFrom: undefined, firstReadyAfterMs: undefined, dropStream: (how) => {
+  const fake: FakeSpeech = { path, calls, pcmPerText: 480, audioId: "a-1", rejectVoice: false, failAfterFirstAudio: false, heldEnds: [], holdUrl: undefined, replays: [], clips: [], lookups: [], streamAudioId: "clip-2", attached: [], sttStatus: 200, keyed: {}, sttReply: { text: "hello figaro", duration_ms: 1200, audio_id: "clip-1" }, streams: [], stored: {}, holdStt: false, sttLeft: 0, streamReady: true, streamFailAfter: undefined, streamScript: undefined, streamClosesOnEnd: true, streamLateFinal: undefined, streamPhrases: undefined, phrasesHeard: 0, streamIdleMs: undefined, streamBusyFrom: undefined, firstReadyAfterMs: undefined, dropStream: (how) => {
     const s = [...fake.streams].reverse().find((x) => !x.closed);
     if (!s) return false;
     s.closedBy = "speech";
@@ -99,11 +102,23 @@ export async function startFakeSpeech(): Promise<FakeSpeech> {
       req.on("data", (c: Buffer) => parts.push(c));
       req.on("end", () => {
         fake.clips.push({ url: req.url ?? "", contentType: req.headers["content-type"], body: Buffer.concat(parts), ...(session !== undefined ? { session } : {}), ...(typeof req.headers.traceparent === "string" ? { traceparent: req.headers.traceparent } : {}) });
+        if (fake.holdStt) {
+          res.once("close", () => fake.sttLeft++);
+          return;
+        }
         res.writeHead(fake.sttStatus, { "Content-Type": "application/json" }).end(JSON.stringify(fake.sttReply));
       });
       return;
     }
     fake.replays.push({ url: req.url ?? "", range: req.headers.range, ...(session !== undefined ? { session } : {}) });
+    const kept = fake.stored[req.url ?? ""];
+    if (kept) {
+      const m = /^bytes=(\d+)-(\d+)$/.exec(req.headers.range ?? "");
+      const body = m ? kept.body.slice(Number(m[1]), Number(m[2]) + 1) : kept.body;
+      res.writeHead(m ? 206 : 200, { "Content-Type": kept.type, "Content-Length": body.length, "Accept-Ranges": "bytes", ...(m ? { "Content-Range": `bytes ${m[1]}-${m[2]}/${kept.body.length}` } : {}) });
+      res.end(req.method === "HEAD" ? undefined : body);
+      return;
+    }
     if (req.url?.startsWith("/audio/key/") && !req.url.includes("missing")) res.writeHead(200, { "Content-Type": "audio/mpeg", "Content-Length": 7 }).end("MP3DATA");
     else res.writeHead(404).end();
   });
