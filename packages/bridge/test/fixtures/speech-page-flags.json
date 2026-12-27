@@ -1,0 +1,20 @@
+{
+ "defends": "Speech without a figaro is served only by a gateway started with --speech: without it every route answers 404, the limits too. The argv goes through the flag table gateway-main parses.",
+ "rows": [
+  {"name": "no flag: off", "argv": []},
+  {"name": "limits for the day alone never turn it on", "argv": ["--speech-day-chars", "10", "--speech-day-live-min", "1", "--speech-day-file-min", "1"]},
+  {"name": "--speech: on, with the limits of old", "argv": ["--speech"], "limits": {"dayChars": 300000, "dayLiveMs": 18000000, "dayFileMs": 36000000}},
+  {"name": "--speech with limits of its own", "argv": ["--speech-day-chars", "10", "--speech", "--speech-day-live-min", "0", "--speech-day-file-min", "2"], "limits": {"dayChars": 10, "dayLiveMs": 0, "dayFileMs": 120000}},
+  {"name": "a limit that is no whole number is refused", "argv": ["--speech", "--speech-day-chars", "1.5"], "refused": "--speech-day-chars must be a whole number"},
+  {"name": "a limit below zero is refused", "argv": ["--speech", "--speech-day-live-min=-1"], "refused": "--speech-day-live-min must be a whole number"}
+ ],
+ "stored": {"/audio/203105-0123456789abcdef": {"type": "audio/mpeg", "body": "MP3DATA"}, "/voices": {"type": "application/json", "body": "{}"}},
+ "routes": [
+  {"method": "GET", "path": "/audio/speech/limits", "on": 200},
+  {"method": "GET", "path": "/audio/speech/voices", "on": 200},
+  {"method": "GET", "path": "/audio/speech/clip/203105-0123456789abcdef", "on": 200},
+  {"method": "POST", "path": "/stt/speech/file", "on": 415},
+  {"method": "upgrade", "path": "/audio/speech/tts", "on": 101},
+  {"method": "upgrade", "path": "/stt/speech/stream", "on": 101}
+ ]
+}

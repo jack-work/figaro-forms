@@ -331,7 +331,8 @@ row)`, `handsfree: speech stream N retired after`, and one closing line (`ended`
 ## Speech without a figaro
 
 Text to sound and sound to text for a page that has no aria, behind the same edge gate
-and the same check of the page's origin. `--no-speech` answers all of it with 404.
+and the same check of the page's origin. The gateway serves it only when started with
+`--speech`; without it every route here answers 404.
 
 - `/audio/speech/tts?voice=&format=pcm|mp3` (WebSocket): one part of a text. In:
   `{"text"}` any number of times, then `{"end":true}`, no other field. Out: binary sound

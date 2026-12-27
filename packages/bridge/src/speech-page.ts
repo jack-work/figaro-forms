@@ -18,6 +18,25 @@ export interface SpeechPageLimits {
   readonly fileTimeoutMs?: number;
 }
 
+export const speechPageFlags = {
+  speech: { type: "boolean" },
+  "speech-day-chars": { type: "string" },
+  "speech-day-live-min": { type: "string" },
+  "speech-day-file-min": { type: "string" },
+} as const;
+
+type SpeechPageValues = { readonly [K in keyof typeof speechPageFlags]?: ((typeof speechPageFlags)[K]["type"] extends "boolean" ? boolean : string) | undefined };
+
+export function speechPageOf(values: SpeechPageValues): SpeechPageLimits | undefined {
+  if (values.speech !== true) return undefined;
+  const count = (name: Exclude<keyof SpeechPageValues, "speech">, fallback: number): number => {
+    const v = Number(values[name] ?? fallback);
+    if (!(Number.isInteger(v) && v >= 0 && v <= 10_000_000)) throw new Error(`--${name} must be a whole number from 0 to 10000000`);
+    return v;
+  };
+  return { dayChars: count("speech-day-chars", 300_000), dayLiveMs: count("speech-day-live-min", 300) * 60_000, dayFileMs: count("speech-day-file-min", 600) * 60_000 };
+}
+
 export interface SpeechPageOptions extends SpeechPageLimits {
   readonly socket: string;
   readonly counters: DailyCounters;
