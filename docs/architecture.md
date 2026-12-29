@@ -103,6 +103,15 @@ second module would only pass a context back and forth.
    `confirmed`, renumbers or settles pending edits using the daemon's
    `last_seq`, and replays any deltas that arrived while it was loading.
 
+With `conflicts: "refuse"` an edit never overwrites what the writer has not
+seen. It remembers the value every touched field had when it was made and goes
+out with `if_version`, without a client sequence, which the daemon does not
+take beside a version. When the form has moved, the replica waits for the new
+version and looks at those fields alone: unchanged, the edit goes out again;
+changed, it settles with a `Refusal` of kind `conflict` whose `now` is the
+value that stands (absent when the field is gone). An edit resent after a lost
+answer finds its own value there and settles as done.
+
 An edit's promise resolves with the daemon's version when it settles, or with
 a `Refusal` when it is denied, the form closes, or the form is unavailable.
 

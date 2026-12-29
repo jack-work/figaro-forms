@@ -7,6 +7,7 @@ export const errFormUnavailable = -32041;
 export const errDormant = -32042;
 export const errDenied = -32020;
 export const errMoved = -32030;
+export const formMoved = /\bform moved\b/;
 
 export const method = {
   hello: "angelus.hello",

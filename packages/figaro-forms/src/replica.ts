@@ -1,5 +1,5 @@
 import { type Json, type JsonObject } from "./json.js";
-import { applyRoot, deleteAt, identity, isIdentity, setAt, touchedKeys, tryMerge, type Patch } from "./patch.js";
+import { applyRoot, clashOf, deleteAt, identity, isIdentity, seenUnder, setAt, touchedKeys, tryMerge, type Patch, type Seen } from "./patch.js";
 import { getAt, resolve, type Path, type PathLike } from "./path.js";
 import { Tree, type Listener } from "./tree.js";
 import { RpcError } from "./rpc.js";
@@ -8,6 +8,7 @@ import {
   errDenied,
   errFormUnavailable,
   formDeltaSchema,
+  formMoved,
   type FormAccess,
   type FormDelta,
   type FormResponse,
@@ -43,6 +44,7 @@ export interface ReplicaOptions {
   readonly debounceMs?: number;
   readonly maxWaitMs?: number;
   readonly confirmTimeoutMs?: number;
+  readonly conflicts?: "overwrite" | "refuse";
   readonly final?: (err: unknown) => boolean;
 }
 
@@ -53,6 +55,9 @@ interface PendingEdit {
   readonly patch: Patch;
   readonly sent: boolean;
   readonly waiters: readonly Waiter[];
+  readonly seen: readonly Seen[];
+  readonly landed?: number;
+  readonly outrun?: number;
 }
 
 interface State {
@@ -70,12 +75,16 @@ interface State {
   readonly pending: readonly PendingEdit[];
   readonly draft: Patch;
   readonly draftWaiters: readonly Waiter[];
+  readonly draftSeen: readonly Seen[];
+  readonly outrunAt: number;
   readonly nextSeq: number;
   readonly inFlight: boolean;
   readonly access: FormAccess | undefined;
   readonly view: FormView | undefined;
   readonly refusal: Refusal | undefined;
 }
+
+const mostOutrun = 8;
 
 const initial: State = {
   loaded: false,
@@ -92,6 +101,8 @@ const initial: State = {
   pending: [],
   draft: identity,
   draftWaiters: [],
+  draftSeen: [],
+  outrunAt: -1,
   nextSeq: 1,
   inFlight: false,
   access: undefined,
@@ -207,6 +218,7 @@ export class Replica {
       pending: [],
       draft: identity,
       draftWaiters: [],
+      draftSeen: [],
     });
     for (const w of pending) w({ ok: false, refusal });
     for (const w of this.readyWaiters.splice(0)) w.reject(new Error(reason));
@@ -256,10 +268,10 @@ export class Replica {
       let next: State = this.s;
       const merged = tryMerge(next.draft, p);
       if (merged) {
-        next = { ...next, draft: merged, draftWaiters: [...next.draftWaiters, resolveEdit] };
+        next = { ...next, draft: merged, draftWaiters: [...next.draftWaiters, resolveEdit], draftSeen: seenUnder(p, underDraft(next), next.draftSeen) };
       } else {
         next = this.flushDraft(next);
-        next = { ...next, draft: p, draftWaiters: [resolveEdit] };
+        next = { ...next, draft: p, draftWaiters: [resolveEdit], draftSeen: seenUnder(p, underDraft(next)) };
       }
       this.commit(recompute(next));
       this.arm();
@@ -304,7 +316,7 @@ export class Replica {
     if (d.origin && d.origin === s.origin && (d.seq ?? 0) > 0) {
       next = { ...next, pending: settle(next.pending, d.seq ?? 0, d.version) };
     }
-    this.commit(this.sendNext(recompute(next)));
+    this.commit(this.sendNext(recompute(settleLanded(next))));
   }
 
   rearm(): boolean {
@@ -386,7 +398,7 @@ export class Replica {
     let pending = this.seeded ? settle(s.pending, lastSeq, version) : s.pending.map((p, i) => ({ ...p, seq: lastSeq + 1 + i }));
     const nextSeq = Math.max(s.nextSeq, lastSeq + 1 + (this.seeded ? 0 : s.pending.length));
     if (!s.inFlight) pending = pending.map((p) => ({ ...p, sent: false }));
-    const next: State = {
+    const next: State = settleLanded({
       ...s,
       loaded: true,
       freshness: "current",
@@ -397,9 +409,10 @@ export class Replica {
       origin: resp.origin ?? "",
       pending,
       nextSeq,
+      outrunAt: -1,
       access: resp.access,
       view: resp.view,
-    };
+    });
     this.seeded = true;
     this.commit(this.sendNext(recompute(next)));
     const buffered = this.buffered;
@@ -416,8 +429,8 @@ export class Replica {
 
   private flushDraft(s: State): State {
     if (isIdentity(s.draft)) return s;
-    const edit: PendingEdit = { seq: s.nextSeq, patch: s.draft, sent: false, waiters: s.draftWaiters };
-    return this.sendNext({ ...s, pending: [...s.pending, edit], nextSeq: s.nextSeq + 1, draft: identity, draftWaiters: [] });
+    const edit: PendingEdit = { seq: s.nextSeq, patch: s.draft, sent: false, waiters: s.draftWaiters, seen: s.draftSeen };
+    return this.sendNext({ ...s, pending: [...s.pending, edit], nextSeq: s.nextSeq + 1, draft: identity, draftWaiters: [], draftSeen: [] });
   }
 
   private sendNext(s: State): State {
@@ -425,23 +438,37 @@ export class Replica {
     const i = s.pending.findIndex((p) => !p.sent);
     if (i < 0) return s;
     const pe = s.pending[i] as PendingEdit;
+    const guarded = this.o.conflicts === "refuse";
+    if (guarded) {
+      if (s.version <= s.outrunAt) return s;
+      const refusal = conflictOf(pe, s.confirmed);
+      if (refusal) return this.sendNext(recompute({ ...s, refusal, pending: settleOne(s.pending, pe.seq, { ok: false, refusal }) }));
+    }
     const pending = s.pending.map((p, j) => (j === i ? { ...p, sent: true } : p));
-    const req = { patch: pe.patch, client: this.client, seq: pe.seq };
+    const req = guarded ? { patch: pe.patch, if_version: s.version } : { patch: pe.patch, client: this.client, seq: pe.seq };
     const generation = s.generation;
     this.t.set(req).then(
-      (resp) => this.answer(pe.seq, resp, undefined, generation),
-      (err: unknown) => this.answer(pe.seq, undefined, err, generation),
+      (resp) => this.answer(pe.seq, resp, undefined, generation, s.version),
+      (err: unknown) => this.answer(pe.seq, undefined, err, generation, s.version),
     );
     return { ...s, pending, inFlight: true };
   }
 
-  private answer(seq: number, resp: SetResponse | undefined, err: unknown, generation: number): void {
+  private answer(seq: number, resp: SetResponse | undefined, err: unknown, generation: number, sentAt: number): void {
     if (!this.currentGeneration(generation) || this.s.failed) return;
     const s = this.s;
     let next: State = { ...s, inFlight: false };
     if (resp && resp.outcome === "applied" && (resp.version ?? 0) > s.version) {
-      this.expect(resp.version ?? 0);
-      this.commit(this.sendNext(next));
+      const landed = resp.version ?? 0;
+      this.expect(landed);
+      if (this.o.conflicts === "refuse") this.commit({ ...s, pending: s.pending.map((p) => (p.seq === seq ? { ...p, landed } : p)) });
+      else this.commit(this.sendNext(next));
+      return;
+    }
+    const outrun = (s.pending.find((p) => p.seq === seq)?.outrun ?? 0) + 1;
+    if (this.o.conflicts === "refuse" && err instanceof RpcError && formMoved.test(err.message) && outrun <= mostOutrun) {
+      this.expect(sentAt + 1);
+      this.commit(this.sendNext({ ...next, outrunAt: sentAt, pending: s.pending.map((p) => (p.seq === seq ? { ...p, sent: false, outrun } : p)) }));
       return;
     }
     if (resp) {
@@ -555,11 +582,28 @@ function sameStatus(a: FormStatus, b: FormStatus): boolean {
   );
 }
 
+function underDraft(s: State): JsonObject {
+  let root = s.confirmed;
+  for (const p of s.pending) root = applyRoot(p.patch, root);
+  return root;
+}
+
 function recompute(s: State): State {
-  let shown = s.confirmed;
-  for (const p of s.pending) shown = applyRoot(p.patch, shown);
-  shown = applyRoot(s.draft, shown);
-  return { ...s, shown };
+  return { ...s, shown: applyRoot(s.draft, underDraft(s)) };
+}
+
+function conflictOf(edit: PendingEdit, confirmed: JsonObject): Refusal | undefined {
+  const clash = clashOf(edit.patch, edit.seen, confirmed);
+  if (!clash) return undefined;
+  return { key: clash.path.join("."), kind: "conflict", reason: "changed meanwhile", ...(clash.now === undefined ? {} : { now: clash.now }) };
+}
+
+function settleLanded(s: State): State {
+  const through = (p: PendingEdit): boolean => p.landed !== undefined && p.landed <= s.version;
+  const landed = s.pending.filter(through);
+  if (landed.length === 0) return s;
+  for (const p of landed) for (const w of p.waiters) w({ ok: true, version: p.landed as number });
+  return { ...s, inFlight: false, pending: s.pending.filter((p) => !through(p)) };
 }
 
 function settle(ps: readonly PendingEdit[], through: number, version: number): readonly PendingEdit[] {

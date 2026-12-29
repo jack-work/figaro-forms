@@ -1,3 +1,4 @@
+import type { Json } from "./json.js";
 import type { FormAccess, KeyDeny } from "./wire.js";
 import type { Path } from "./path.js";
 
@@ -5,6 +6,7 @@ export interface Refusal {
   readonly key: string;
   readonly kind: string;
   readonly reason: string;
+  readonly now?: Json;
 }
 
 export function keyUnder(path: string, key: string): boolean {

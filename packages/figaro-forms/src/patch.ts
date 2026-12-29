@@ -1,4 +1,5 @@
 import { copyObject, equal, has, isObject, member, nullish, put, type Json, type JsonObject } from "./json.js";
+import { getAt } from "./path.js";
 
 export interface ScalarPatch {
   readonly Before: Json;
@@ -373,6 +374,38 @@ export function touchedKeys(p: Patch, prefix: readonly string[] = []): string[][
   };
   walk(p, prefix);
   return out;
+}
+
+export interface Seen {
+  readonly path: readonly string[];
+  readonly was: Json | undefined;
+}
+
+export function seenUnder(p: Patch, root: JsonObject, before: readonly Seen[] = []): readonly Seen[] {
+  let out = [...before];
+  for (const path of touchedKeys(p)) {
+    if (out.some((s) => startsWith(path, s.path))) continue;
+    out = out.filter((s) => !startsWith(s.path, path));
+    out.push({ path, was: getAt(root, path) });
+  }
+  return out;
+}
+
+export function clashOf(p: Patch, seen: readonly Seen[], root: JsonObject): { path: readonly string[]; now: Json | undefined } | undefined {
+  const wanted = applyRoot(p, root);
+  for (const { path, was } of seen) {
+    const now = getAt(root, path);
+    if (!same(now, was) && !same(now, getAt(wanted, path))) return { path, now };
+  }
+  return undefined;
+}
+
+function same(a: Json | undefined, b: Json | undefined): boolean {
+  return (a === undefined) === (b === undefined) && equal(a, b);
+}
+
+function startsWith(path: readonly string[], head: readonly string[]): boolean {
+  return head.length <= path.length && head.every((k, i) => path[i] === k);
 }
 
 export function applyRoot(p: Patch, root: JsonObject): JsonObject {
