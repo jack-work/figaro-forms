@@ -18,8 +18,11 @@ every request needs the edge secret in `X-Figaro-Edge` and the admin in
   `figaro.list`, `figaro.create`, `figaro.set`, `figaro.models.pick`.
   Everything else (form.create, kill) is refused. A `figaro.list` carrying `query`
   is answered by the gateway itself (see Search). The gateway forwards only the members it
-  has checked: `jsonrpc`, `id`, `method` and `params`. Params of the methods below must be an
-  object (an array, null or a scalar is refused). `figaro.qua` may carry only
+  has checked: `jsonrpc`, `id`, `method` and `params`. Params must be an
+  object (an array, null or a scalar is refused), and every method has its list of fields:
+  `angelus.hello` only `version`, `figaro.follow` only `figaro_id` and `channels`,
+  `figaro.unfollow` only `figaro_id`, `figaro.form` only `figaro_id`, `intrinsic`, `client` and
+  `traceparent`, `figaro.read` only `figaro_id`, `at`, `backward`, `limit` and `floor`. `figaro.qua` may carry only
   `figaro_id`, `text`, `images`, `traceparent` (W3C only, else refused), `attachments` and
   `dictation` (an `audio_id`, else refused; the gateway keeps it); a page's qua carrying
   `hands_free` is refused, since only the hands-free hand-off sets it. `figaro.fork` only `figaro_id`, `at_turn` and

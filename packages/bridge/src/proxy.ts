@@ -4,7 +4,7 @@ import type { AudioHub } from "./audio.js";
 import { noTracer, parseTraceparent, type Span, type Tracer } from "./trace.js";
 import { fold, type AttachStore } from "./attach.js";
 import { audioIdPattern } from "./dictation.js";
-import { allowed, forbiddenField, namedParams, queueDispositions } from "./methods.js";
+import { forbiddenField, isGatewayMethod, namedParams, queueDispositions } from "./methods.js";
 import { noSession } from "./session.js";
 import { cutIds } from "./ids.js";
 import { HeldListings, prepareListing, searchOf, searchRows, type Listing, type Search } from "./search.js";
@@ -189,12 +189,12 @@ export function proxyUpstream(ws: WebSocket, dial: Dial, hub: AudioHub | undefin
       refuse(ws, frame.id, `gateway: request ids above 2^52 are the gateway's own`);
       return;
     }
-    if (typeof frame.method !== "string" || !allowed.has(frame.method)) {
+    if (typeof frame.method !== "string" || !isGatewayMethod(frame.method)) {
       const name = typeof frame.method === "string" ? frame.method : "a frame without a method";
       refuse(ws, frame.id ?? null, `gateway: ${name} is not allowed`);
       return;
     }
-    if (!namedParams(frame.method, frame.params)) {
+    if (!namedParams(frame.params)) {
       refuse(ws, frame.id ?? null, `gateway: ${frame.method} params must be an object of named fields`);
       return;
     }

@@ -86,6 +86,157 @@
    "refused": null
   },
   {
+   "name": "angelus.hello with the fields the clients send",
+   "method": "angelus.hello",
+   "params": {
+    "version": 2
+   },
+   "refused": null
+  },
+  {
+   "name": "angelus.hello with a field it does not take",
+   "method": "angelus.hello",
+   "params": {
+    "version": 2,
+    "form": {}
+   },
+   "refused": "angelus.hello may not carry form"
+  },
+  {
+   "name": "angelus.hello whose params are an array",
+   "method": "angelus.hello",
+   "params": [
+    "0123456789abcdef0123456789abcdef"
+   ],
+   "refused": "angelus.hello params must be an object of named fields"
+  },
+  {
+   "name": "figaro.follow with the fields the clients send",
+   "method": "figaro.follow",
+   "params": {
+    "figaro_id": "0123456789abcdef0123456789abcdef",
+    "channels": [
+     "forms"
+    ]
+   },
+   "refused": null
+  },
+  {
+   "name": "figaro.follow with a field it does not take",
+   "method": "figaro.follow",
+   "params": {
+    "figaro_id": "0123456789abcdef0123456789abcdef",
+    "channels": [
+     "forms"
+    ],
+    "form": {}
+   },
+   "refused": "figaro.follow may not carry form"
+  },
+  {
+   "name": "figaro.follow whose params are an array",
+   "method": "figaro.follow",
+   "params": [
+    "0123456789abcdef0123456789abcdef"
+   ],
+   "refused": "figaro.follow params must be an object of named fields"
+  },
+  {
+   "name": "figaro.unfollow with the fields the clients send",
+   "method": "figaro.unfollow",
+   "params": {
+    "figaro_id": "0123456789abcdef0123456789abcdef"
+   },
+   "refused": null
+  },
+  {
+   "name": "figaro.unfollow with a field it does not take",
+   "method": "figaro.unfollow",
+   "params": {
+    "figaro_id": "0123456789abcdef0123456789abcdef",
+    "form": {}
+   },
+   "refused": "figaro.unfollow may not carry form"
+  },
+  {
+   "name": "figaro.unfollow whose params are an array",
+   "method": "figaro.unfollow",
+   "params": [
+    "0123456789abcdef0123456789abcdef"
+   ],
+   "refused": "figaro.unfollow params must be an object of named fields"
+  },
+  {
+   "name": "figaro.form with the fields the clients send",
+   "method": "figaro.form",
+   "params": {
+    "figaro_id": "0123456789abcdef0123456789abcdef",
+    "intrinsic": "queue",
+    "client": "c#1"
+   },
+   "refused": null
+  },
+  {
+   "name": "figaro.form with a field it does not take",
+   "method": "figaro.form",
+   "params": {
+    "figaro_id": "0123456789abcdef0123456789abcdef",
+    "intrinsic": "queue",
+    "client": "c#1",
+    "form": {}
+   },
+   "refused": "figaro.form may not carry form"
+  },
+  {
+   "name": "figaro.form whose params are an array",
+   "method": "figaro.form",
+   "params": [
+    "0123456789abcdef0123456789abcdef"
+   ],
+   "refused": "figaro.form params must be an object of named fields"
+  },
+  {
+   "name": "figaro.read with the fields the clients send",
+   "method": "figaro.read",
+   "params": {
+    "figaro_id": "0123456789abcdef0123456789abcdef",
+    "at": {
+     "lt": 4
+    },
+    "backward": true,
+    "limit": 65536,
+    "floor": {
+     "lt": 1
+    }
+   },
+   "refused": null
+  },
+  {
+   "name": "figaro.read with a field it does not take",
+   "method": "figaro.read",
+   "params": {
+    "figaro_id": "0123456789abcdef0123456789abcdef",
+    "at": {
+     "lt": 4
+    },
+    "backward": true,
+    "limit": 65536,
+    "floor": {
+     "lt": 1
+    },
+    "form": {}
+   },
+   "refused": "figaro.read may not carry form"
+  },
+  {
+   "name": "figaro.read whose params are an array",
+   "method": "figaro.read",
+   "params": [
+    "0123456789abcdef0123456789abcdef"
+   ],
+   "refused": "figaro.read params must be an object of named fields"
+  },
+  {
    "name": "a list with a field it does not take",
    "method": "figaro.list",
    "params": {
