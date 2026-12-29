@@ -1,0 +1,66 @@
+{
+ "about": "figaro-gateway's hands-free flags: the argv, whether gateway-main builds hands-free options, and what /stt/handsfree answers. v0.28.0's 'disabled' rows had the same job: no hands-free unless asked for.",
+ "rows": [
+  {
+   "name": "no flag: hands-free is off and /stt/handsfree answers 404",
+   "argv": [],
+   "on": false
+  },
+  {
+   "name": "--handsfree alone: the route is up",
+   "argv": [
+    "--handsfree"
+   ],
+   "on": true
+  },
+  {
+   "name": "--no-handsfree alone: off",
+   "argv": [
+    "--no-handsfree"
+   ],
+   "on": false
+  },
+  {
+   "name": "--handsfree then --no-handsfree: the explicit off wins",
+   "argv": [
+    "--handsfree",
+    "--no-handsfree"
+   ],
+   "on": false
+  },
+  {
+   "name": "--no-handsfree then --handsfree: the explicit off wins in either order",
+   "argv": [
+    "--no-handsfree",
+    "--handsfree"
+   ],
+   "on": false
+  },
+  {
+   "name": "--handsfree-reply-stream alone never turns hands-free on",
+   "argv": [
+    "--handsfree-reply-stream",
+    "fill"
+   ],
+   "on": false
+  },
+  {
+   "name": "--handsfree-reply-stream with --no-handsfree stays off",
+   "argv": [
+    "--handsfree-reply-stream",
+    "retire",
+    "--no-handsfree"
+   ],
+   "on": false
+  },
+  {
+   "name": "--handsfree with a reply-stream mode: on",
+   "argv": [
+    "--handsfree",
+    "--handsfree-reply-stream",
+    "fill"
+   ],
+   "on": true
+  }
+ ]
+}

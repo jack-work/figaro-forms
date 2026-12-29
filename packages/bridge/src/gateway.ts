@@ -1,10 +1,12 @@
 import { chmod, rm } from "node:fs/promises";
 import { createServer, request, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { WebSocketServer, type WebSocket } from "ws";
-import type { Dial } from "figaro-forms";
+import { CallTimeout, ConnectionLost, type Dial } from "figaro-forms";
 import { AriaClient, ariaRefusal, AriaUnavailable } from "figaro-forms/aria";
 import { AudioHub, ariaIdPattern, type AudioListener } from "./audio.js";
 import { proxyUpstream, redact } from "./proxy.js";
+import { shortAria } from "./ids.js";
+import { speechKey } from "./audio-selector.js";
 import { noSession, sessionHeader, sessionOf } from "./session.js";
 import { edgeRefusal, type EdgeGate } from "./edge.js";
 import type { SpeechDial } from "./speech.js";
@@ -16,7 +18,11 @@ import type { Faults, Who } from "./faults.js";
 import { noMetrics, type Metrics } from "./metrics.js";
 import type { Dictations } from "./dictation.js";
 import { attendHandsfree, type HandsfreeOptions } from "./handsfree-socket.js";
-import type { HandsfreeFigaro } from "./handsfree.js";
+import { DecideCut, SendUnknown, cutIds, defaultKnobs, handsFreeParam, type HandsfreeFigaro } from "./handsfree.js";
+import { SayRegistry } from "./say-window.js";
+import { DailyCounters } from "./daily-counters.js";
+import { join as joinPath } from "node:path";
+import { CharBudget, type Budget, type SayLimits } from "./say.js";
 
 export type GatewayListen = { readonly path: string; readonly mode?: number } | { readonly port: number; readonly host?: string };
 
@@ -42,6 +48,14 @@ export interface GatewayOptions {
   readonly audioLeaveGraceMs?: number;
   readonly dictations?: Dictations;
   readonly handsfree?: GatewayHandsfree;
+  readonly sayRegistry?: SayRegistry;
+  readonly dailyCounters?: DailyCounters;
+  readonly say?: GatewaySay;
+}
+
+export interface GatewaySay extends Partial<SayLimits> {
+  readonly sessionChars?: number;
+  readonly dailyChars?: number;
 }
 
 export type GatewayHandsfree = Omit<HandsfreeOptions, "socket" | "store" | "figaro" | "log"> & {
@@ -49,7 +63,8 @@ export type GatewayHandsfree = Omit<HandsfreeOptions, "socket" | "store" | "figa
   readonly decideUpstream: () => Dial;
   readonly maxSessions?: number;
   readonly openMs?: number;
-  readonly sendDeadline?: boolean;
+  readonly decideMarginMs?: number;
+  readonly daily?: { readonly decideCalls?: number; readonly decideTokens?: number; readonly sttMs?: number };
 };
 
 export type GatewayRoute = (req: IncomingMessage, res: ServerResponse, path: string, user: string) => boolean;
@@ -63,7 +78,7 @@ export interface Gateway {
   close(): Promise<void>;
 }
 
-const keyPattern = /^[a-z0-9-]{1,63}\/[0-9a-f]{32}:\d{1,20}\/(in|out)$/;
+const decideCutPrefix = "decide: deadline";
 const bufferCeiling = 8 << 20;
 
 function pathOf(req: IncomingMessage): string | undefined {
@@ -135,8 +150,16 @@ export async function startGateway(o: GatewayOptions): Promise<Gateway> {
     if (seenSessions[path].has(session)) metrics.count("figchat.gateway.reconnects", { "figchat.session": session, kind: path });
     else seenSessions[path].add(session);
   };
+  const sayRegistry = o.sayRegistry ?? new SayRegistry();
+  const sayDaily = o.say?.dailyChars ?? 200_000;
+  const dailyCounters =
+    o.dailyCounters ?? (o.handsfree || sayDaily > 0 ? new DailyCounters({ ...(process.env.STATE_DIRECTORY ? { path: joinPath(process.env.STATE_DIRECTORY, "gateway-counters.json") } : {}), log }) : undefined);
+  const ttsChars: Budget | undefined = dailyCounters && sayDaily > 0 ? { take: (amount) => dailyCounters.take([{ name: "tts-chars", amount, limit: sayDaily }]) } : undefined;
   const hub = new AudioHub({
     log,
+    registry: sayRegistry,
+    sayLimits: { ...(o.say?.maxChars !== undefined ? { maxChars: o.say.maxChars } : {}), ...(o.say?.runIdleMs !== undefined ? { runIdleMs: o.say.runIdleMs } : {}) },
+    ...(ttsChars ? { daily: ttsChars } : {}),
     tracer,
     ...(o.metrics ? { metrics: o.metrics } : {}),
     ...(o.audioLeaveGraceMs !== undefined ? { leaveGraceMs: o.audioLeaveGraceMs } : {}),
@@ -158,20 +181,41 @@ export async function startGateway(o: GatewayOptions): Promise<Gateway> {
   let handsfreeOwn: AriaClient | undefined;
   let handsfreeOpen = 0;
   const hf = o.handsfree;
-  const asUser = (): AriaClient => (handsfreeAs ??= new AriaClient({ dial: upstreamFor(e.admin, noSession, { session: noSession, audio: false }) }));
-  const asItself = (h: GatewayHandsfree): AriaClient => (handsfreeOwn ??= new AriaClient({ dial: upstreamFor("", noSession, { session: noSession, audio: false }, h.decideUpstream()) }));
+  const quaTimeoutMs = 10_000;
+  if (hf && (hf.settleMs ?? 15_000) <= quaTimeoutMs) throw new Error(`the hands-free settle wait (${hf.settleMs} ms) must be longer than the hand-off timeout (${quaTimeoutMs} ms), or a lost hand-off could be reported as unsent`);
+  const asUser = (): AriaClient => (handsfreeAs ??= new AriaClient({ dial: upstreamFor(e.admin, noSession, { session: noSession, audio: false }), callTimeoutMs: quaTimeoutMs }));
+  const decideDeadlineMs = hf?.knobs?.deadlineMs ?? defaultKnobs.deadlineMs;
+  const decideWaitMs = decideDeadlineMs > 0 ? decideDeadlineMs + (hf?.decideMarginMs ?? 2_000) : 10_000;
+  if (hf && decideDeadlineMs > 0 && decideWaitMs <= decideDeadlineMs) throw new Error(`the hands-free decide wait (${decideWaitMs} ms) must be longer than the decide deadline (${decideDeadlineMs} ms), or every cut would arrive as a timeout`);
+  const asItself = (h: GatewayHandsfree): AriaClient => (handsfreeOwn ??= new AriaClient({ dial: upstreamFor("", noSession, { session: noSession, audio: false }, h.decideUpstream()), callTimeoutMs: decideWaitMs }));
   const handsfreeFigaro: HandsfreeFigaro | undefined = hf && {
     stop: async (aria) => {
       const c = asUser();
       await openWithin(c, hf.openMs ?? 5_000);
       const r = await c.connection.send<{ snapshot?: { system?: { handsfree?: { stop?: unknown } } } } | null>("figaro.form", { figaro_id: aria });
       const v = r?.snapshot?.system?.handsfree?.stop;
-      return typeof v === "string" ? v : undefined;
+      if (typeof v !== "string" || v.trim() === "") return { text: undefined };
+      const lastOf = async (key: string): Promise<FormLogEntry | undefined> => {
+        const l = await c.connection.send<{ records?: FormLogEntry[] } | null>("figaro.form.log", { figaro_id: aria, key: [key], tail: true, limit: 1 });
+        return l?.records?.[l.records.length - 1];
+      };
+      try {
+        const [own, parent] = await Promise.all([lastOf("system.handsfree.stop"), lastOf("system")]);
+        if (!own || own.by?.aria) return { text: undefined, refused: v };
+        const later = parent && parent.version > own.version && parent.by?.aria && JSON.stringify(parent.patch ?? null).includes('"handsfree"');
+        return later ? { text: undefined, refused: v } : { text: v };
+      } catch (e) {
+        log(cutIds(`handsfree: the stop rule's history could not be read, so it is refused: ${e instanceof Error ? e.message : String(e)}`));
+        return { text: undefined, refused: v };
+      }
     },
     decide: async (question, context, deadlineMs) => {
       const c = asItself(hf);
       await openWithin(c, hf.openMs ?? 5_000);
-      const r = await c.connection.send<{ rows?: { option?: unknown; probability?: unknown }[] } | null>("figaro.decide", { outfit: hf.outfit, question, context, ...(hf.sendDeadline && deadlineMs !== undefined ? { deadline_ms: deadlineMs } : {}) });
+      const r = await c.connection.send<{ rows?: { option?: unknown; probability?: unknown }[] } | null>("figaro.decide", { outfit: hf.outfit, question, context, ...(deadlineMs !== undefined ? { deadline_ms: deadlineMs } : {}) }).catch((e: unknown) => {
+        const why = e instanceof Error ? e.message : String(e);
+        throw why.startsWith(decideCutPrefix) ? new DecideCut(why) : e;
+      });
       const yes = r?.rows?.find((row) => row.option === "yes")?.probability;
       if (typeof yes !== "number") throw new Error("decide answered without a yes row");
       return yes;
@@ -179,7 +223,12 @@ export async function startGateway(o: GatewayOptions): Promise<Gateway> {
     send: async (aria, text) => {
       const c = asUser();
       if (c.connection.state !== "open") throw new Error("the upstream is not connected");
-      await c.connection.send("figaro.qua", { figaro_id: aria, text });
+      try {
+        await c.connection.send("figaro.qua", { figaro_id: aria, text, [handsFreeParam]: true });
+      } catch (e) {
+        if (e instanceof CallTimeout || e instanceof ConnectionLost) throw new SendUnknown(e.message);
+        throw e;
+      }
     },
   };
   const handsfreeSlot = (): (() => void) | undefined => {
@@ -216,7 +265,7 @@ export async function startGateway(o: GatewayOptions): Promise<Gateway> {
     const sp = tracer.recording ? tracer.start(`http ${req.method ?? "-"} ${routeOf(path)}`, asked, { "http.request.method": req.method ?? "-", "figchat.session": session }) : undefined;
     if (sp) req.headers.traceparent = sp.traceparent;
     res.once("finish", () => {
-      log(`http ${req.method ?? "-"} ${redact(path)} ${res.statusCode} ${Date.now() - started} ms session=${session}`);
+      log(`http ${req.method ?? "-"} ${path.startsWith("/audio/key/") ? "/audio/key" : redact(path)} ${res.statusCode} ${Date.now() - started} ms session=${session}`);
       sp?.set("http.response.status_code", res.statusCode);
       if (res.statusCode >= 500) sp?.fail(`status ${res.statusCode}`);
       sp?.end();
@@ -277,6 +326,7 @@ export async function startGateway(o: GatewayOptions): Promise<Gateway> {
     }
     const session = sessionOf(req, true);
     const target = /^\/audio\/(?:([^/]+)\/)?([^/]+)$/.exec(path);
+    const sayOnly = new URL(req.url ?? "/", "http://gateway").searchParams.get("follow") === "say";
     const audio = target?.[2];
     const asked = target?.[1];
     let take: ReturnType<GatewaySocket>;
@@ -292,15 +342,18 @@ export async function startGateway(o: GatewayOptions): Promise<Gateway> {
         track(ws);
         o.faults?.page(ws, { session, audio: true });
         reconnect("audio", session);
-        void attend(ws, audio, asked, String(req.headers["remote-user"]), session);
+        void attend(ws, audio, asked, String(req.headers["remote-user"]), session, sayOnly);
       });
     } else if (path === "/stt/handsfree" && hf && handsfreeFigaro && o.speechSocket) {
       const figaro = handsfreeFigaro;
       const speechSocket = o.speechSocket;
       wss.handleUpgrade(req, sock, head, (ws) => {
         track(ws);
-        const { outfit: _outfit, decideUpstream: _dial, maxSessions: _max, openMs: _open, sendDeadline: _send, ...rest } = hf;
-        attendHandsfree({ ...rest, socket: speechSocket, store: o.store, figaro, log }, ws, req, handsfreeSlot);
+        const { outfit: _outfit, decideUpstream: _dial, maxSessions: _max, openMs: _open, decideMarginMs: _margin, daily, ...rest } = hf;
+        const counted = dailyCounters
+          ? { daily: { counters: dailyCounters, decideCalls: daily?.decideCalls ?? 10_000, decideTokens: daily?.decideTokens ?? 10_000_000, sttMs: daily?.sttMs ?? 6 * 3600_000 } }
+          : {};
+        attendHandsfree({ ...rest, ...counted, socket: speechSocket, store: o.store, figaro, sayRegistry, log }, ws, req, handsfreeSlot);
       });
     } else if ((take = o.sockets?.(path))) {
       const attend = take;
@@ -401,11 +454,13 @@ export async function startGateway(o: GatewayOptions): Promise<Gateway> {
     ws.on("close", () => pings.delete(ws));
   }
 
-  async function attend(ws: WebSocket, aria: string, asked: string | undefined, user: string, session: string): Promise<void> {
+  async function attend(ws: WebSocket, aria: string, asked: string | undefined, user: string, session: string, sayOnly: boolean): Promise<void> {
     let jsonSent = 0;
     let binarySent = 0;
     const listener: AudioListener = {
       session,
+      ...(sayOnly ? { sayOnly: true } : {}),
+      budget: new CharBudget(o.say?.sessionChars ?? 50_000),
       json: (f) => {
         if (ws.readyState !== ws.OPEN) return;
         jsonSent += 1;
@@ -414,7 +469,7 @@ export async function startGateway(o: GatewayOptions): Promise<Gateway> {
       binary: (b) => {
         if (ws.readyState !== ws.OPEN) return;
         if (ws.bufferedAmount > bufferCeiling) {
-          log(`audio: closing aria=${aria}, client too slow session=${session}`);
+          log(`audio: closing aria=${shortAria(aria)}, client too slow session=${session}`);
           ws.close(1013, "client too slow for audio");
           return;
         }
@@ -424,14 +479,14 @@ export async function startGateway(o: GatewayOptions): Promise<Gateway> {
     };
     let leave: (() => void) | undefined;
     let closed = false;
-    log(`audio: connect aria=${aria} user=${user}${asked !== undefined ? ` store=${asked}` : ""} session=${session}`);
+    log(`audio: connect aria=${shortAria(aria)} user=${user}${asked !== undefined ? ` store=${asked}` : ""}${sayOnly ? " follow=say" : ""} session=${session}`);
     ws.on("close", (code, reason) => {
       closed = true;
       leave?.();
-      log(`audio: closed aria=${aria} code=${code} reason=${redact(reason.toString())} json=${jsonSent} binary=${binarySent} session=${session}`);
+      log(`audio: closed aria=${shortAria(aria)} code=${code} reason=${redact(reason.toString())} json=${jsonSent} binary=${binarySent} session=${session}`);
     });
     if (asked !== undefined && asked !== o.store) {
-      log(`audio: refused aria=${aria}, store ${redact(asked)} is not served here session=${session}`);
+      log(`audio: refused aria=${shortAria(aria)}, store ${redact(asked)} is not served here session=${session}`);
       listener.json({ type: "error", code: "store", text: `this gateway serves the store ${o.store}, not ${asked}` });
       ws.close(1008, "unknown store");
       return;
@@ -444,10 +499,13 @@ export async function startGateway(o: GatewayOptions): Promise<Gateway> {
         return;
       }
       try {
-        const f = JSON.parse(data.toString()) as { type?: unknown; turn?: unknown };
-        if (f.type === "cancel") hub.cancel(aria, "client", listener);
+        const f = JSON.parse(data.toString()) as Record<string, unknown>;
+        if (f.type === "cancel") {
+          if (f.source !== undefined || f.turn !== undefined) hub.cancelSelected(aria, listener, f.turn, f);
+          else hub.cancel(aria, "client", listener);
+        }
         else if (f.type === "say") void joined.then(async (ok) => {
-          if (ok && !closed) await hub.say(aria, listener, f.turn);
+          if (ok && !closed) await hub.say(aria, listener, f.turn, Object.fromEntries(Object.entries(f).filter(([k]) => k !== "type" && k !== "turn")));
         });
       } catch {
         ws.close(1007, "not JSON");
@@ -462,11 +520,11 @@ export async function startGateway(o: GatewayOptions): Promise<Gateway> {
       }
       leave = left;
       ready(true);
-      log(`audio: follow ready aria=${aria} session=${session}`);
-      listener.json({ type: "ready", aria, store: o.store });
+      log(`audio: follow ready aria=${shortAria(aria)} session=${session}`);
+      listener.json({ type: "ready", aria, store: o.store, input: true, ...(sayOnly ? { follow: "say" } : {}) });
     } catch (err) {
       const text = err instanceof Error ? err.message : String(err);
-      log(`audio: follow failed aria=${aria} code=${refusalCode(err)} text=${redact(text)} session=${session}`);
+      log(`audio: follow failed aria=${shortAria(aria)} code=${refusalCode(err)} text=${redact(text)} session=${session}`);
       ready(false);
       listener.json({ type: "error", code: refusalCode(err), text });
       ws.close(1011, "cannot attend");
@@ -492,6 +550,7 @@ export async function startGateway(o: GatewayOptions): Promise<Gateway> {
       new Promise<void>((ok) => {
         clearInterval(beat);
         hub.close();
+        dailyCounters?.flush();
         handsfreeAs?.close();
         handsfreeOwn?.close();
         for (const c of wss.clients) c.terminate();
@@ -500,6 +559,12 @@ export async function startGateway(o: GatewayOptions): Promise<Gateway> {
         server.closeAllConnections();
       }),
   };
+}
+
+interface FormLogEntry {
+  readonly version: number;
+  readonly by?: { readonly aria?: string };
+  readonly patch?: unknown;
 }
 
 function openWithin(c: AriaClient, ms: number): Promise<void> {
@@ -535,7 +600,8 @@ function replay(socket: string | undefined, store: string, key: string, req: Inc
     res.writeHead(405, { Allow: "GET, HEAD" }).end();
     return;
   }
-  if (!socket || !keyPattern.test(key)) {
+  const storedKey = speechKey(key);
+  if (!socket || storedKey === undefined) {
     res.writeHead(socket ? 400 : 404).end();
     return;
   }
@@ -547,7 +613,7 @@ function replay(socket: string | undefined, store: string, key: string, req: Inc
   if (typeof req.headers.range === "string") headers.range = req.headers.range;
   if (session !== noSession) headers[sessionHeader] = session;
   if (typeof req.headers.traceparent === "string" && parseTraceparent(req.headers.traceparent)) headers.traceparent = req.headers.traceparent;
-  const up = request({ socketPath: socket, path: `/audio/key/${key}`, method: req.method, headers }, (r) => {
+  const up = request({ socketPath: socket, path: `/audio/key/${storedKey}`, method: req.method, headers }, (r) => {
     const keep = ["content-type", "content-length", "content-range", "accept-ranges", "cache-control"];
     const out: Record<string, string> = { "x-content-type-options": "nosniff", "cache-control": "no-store" };
     for (const k of keep) if (typeof r.headers[k] === "string") out[k] = r.headers[k] as string;

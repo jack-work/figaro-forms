@@ -22,6 +22,7 @@ export const allowed: ReadonlySet<string> = new Set(gatewayMethods);
 const permitted: Readonly<Record<string, ReadonlySet<string>>> = {
   "figaro.qua": new Set(["figaro_id", "text", "images", "traceparent", "attachments", "dictation"]),
   "figaro.fork": new Set(["figaro_id", "at_turn", "at_lt"]),
+  "figaro.list": new Set(["query", "limit", "before", "global", "ids_only"]),
   "figaro.create": new Set(["outfits"]),
   "angelus.outfits": new Set(["spec"]),
   "figaro.set": new Set(["figaro_id", "patch", "client", "seq", "if_version"]),
@@ -33,6 +34,11 @@ const permitted: Readonly<Record<string, ReadonlySet<string>>> = {
 };
 
 export const queueDispositions: ReadonlySet<unknown> = new Set([undefined, "keep", "clear"]);
+
+export function namedParams(method: string, params: unknown): boolean {
+  if (!permitted[method] || params === undefined) return true;
+  return typeof params === "object" && params !== null && !Array.isArray(params);
+}
 
 export function forbiddenField(method: string, params: unknown): string | undefined {
   const keys = permitted[method];

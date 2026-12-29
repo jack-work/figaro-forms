@@ -13,55 +13,10 @@
     "threshold": 0.9,
     "deadlineMs": 500
    },
-   "openMs": 500,
-   "enabled": true
+   "openMs": 500
   }
  },
  "rows": [
-  {
-   "name": "with the code's default the gateway refuses every hands-free upgrade with disabled, and logs it",
-   "form": {},
-   "decide": {
-    "p": 0.99
-   },
-   "speech": [
-    [
-     [
-      {
-       "type": "partial",
-       "text": "ship it over and out",
-       "offset_ms": 0
-      }
-     ]
-    ]
-   ],
-   "codeDefaults": true,
-   "steps": [
-    {
-     "audio": 1
-    }
-   ],
-   "expect": {
-    "types": [
-     "error"
-    ],
-    "frames": {
-     "error": {
-      "code": "disabled",
-      "text": "hands-free is turned off on this gateway"
-     }
-    },
-    "close": 1008,
-    "reason": "disabled",
-    "logs": [
-     "^handsfree: open aria=01234567 lang=en-US session=-$",
-     "^handsfree: refused code=disabled close=1008 reason=hands-free is turned off on this gateway session=-$"
-    ],
-    "quas": [],
-    "decides": 0,
-    "speechControl": []
-   }
-  },
   {
    "name": "a yes sends by qua as the user, decide runs on the gateway's own connection in the outfit, and end answers done",
    "form": {
@@ -74,16 +29,17 @@
     [
      [
       {
-       "type": "partial",
+       "type": "final",
        "text": "fix the bug send it",
-       "offset_ms": 0
+       "offset_ms": 0,
+       "duration_ms": 50
       }
      ]
     ]
    ],
    "steps": [
     {
-     "audio": 1
+     "audio": 6
     },
     {
      "until": "sent"
@@ -99,6 +55,7 @@
      "ready",
      "partial",
      "check",
+     "sending",
      "sent",
      "done"
     ],
@@ -109,7 +66,9 @@
        "source": "form"
       },
       "threshold": 0.9,
-      "gap_ms": 10
+      "gap_ms": 10,
+      "speaking": true,
+      "mute": true
      },
      "partial": {
       "msg": 1,
@@ -126,6 +85,9 @@
      "done": {
       "msg": 2,
       "text": ""
+     },
+     "sending": {
+      "msg": 1
      }
     },
     "close": 1000,
@@ -156,16 +118,17 @@
     [
      [
       {
-       "type": "partial",
+       "type": "final",
        "text": "still talking",
-       "offset_ms": 0
+       "offset_ms": 0,
+       "duration_ms": 50
       }
      ]
     ]
    ],
    "steps": [
     {
-     "audio": 1
+     "audio": 6
     },
     {
      "until": "check"
@@ -181,6 +144,7 @@
      "ready",
      "partial",
      "check",
+     "unsent",
      "done"
     ],
     "frames": {
@@ -210,9 +174,10 @@
     [
      [
       {
-       "type": "partial",
+       "type": "final",
        "text": "still talking",
-       "offset_ms": 0
+       "offset_ms": 0,
+       "duration_ms": 50
       }
      ]
     ]
@@ -223,7 +188,7 @@
    },
    "steps": [
     {
-     "audio": 1
+     "audio": 6
     },
     {
      "until": "check"
@@ -239,6 +204,7 @@
      "ready",
      "partial",
      "check",
+     "unsent",
      "done"
     ],
     "frames": {
@@ -458,16 +424,17 @@
     [
      [
       {
-       "type": "partial",
+       "type": "final",
        "text": "do it now over and out",
-       "offset_ms": 0
+       "offset_ms": 0,
+       "duration_ms": 50
       }
      ]
     ]
    ],
    "steps": [
     {
-     "audio": 1
+     "audio": 6
     }
    ],
    "expect": {
@@ -475,6 +442,8 @@
      "ready",
      "partial",
      "check",
+     "sending",
+     "unsent",
      "error"
     ],
     "frames": {
@@ -482,6 +451,9 @@
       "code": "send",
       "msg": 1,
       "kept": "do it now over and out"
+     },
+     "unsent": {
+      "reason": "send-failed"
      }
     },
     "close": 1011,
@@ -505,9 +477,10 @@
     [
      [
       {
-       "type": "partial",
+       "type": "final",
        "text": "alpha over and out",
-       "offset_ms": 0
+       "offset_ms": 0,
+       "duration_ms": 50
       }
      ]
     ]
@@ -520,7 +493,7 @@
    },
    "steps": [
     {
-     "audio": 1
+     "audio": 6
     }
    ],
    "settleMs": 200,
@@ -529,6 +502,7 @@
      "ready",
      "partial",
      "check",
+     "sending",
      "sent",
      "error"
     ],
@@ -560,9 +534,10 @@
     [
      [
       {
-       "type": "partial",
+       "type": "final",
        "text": "foxtrot over and out",
-       "offset_ms": 0
+       "offset_ms": 0,
+       "duration_ms": 50
       }
      ]
     ]
@@ -572,7 +547,7 @@
    },
    "steps": [
     {
-     "audio": 1
+     "audio": 6
     },
     {
      "until": "check"
@@ -589,6 +564,7 @@
      "ready",
      "partial",
      "check",
+     "sending",
      "sent",
      "done"
     ],
@@ -615,9 +591,10 @@
     [
      [
       {
-       "type": "partial",
+       "type": "final",
        "text": "bravo over and out",
-       "offset_ms": 0
+       "offset_ms": 0,
+       "duration_ms": 50
       }
      ]
     ]
@@ -630,7 +607,7 @@
      "dropUser": true
     },
     {
-     "audio": 1
+     "audio": 6
     },
     {
      "restoreUser": true
@@ -642,6 +619,8 @@
      "ready",
      "partial",
      "check",
+     "sending",
+     "unsent",
      "error"
     ],
     "frames": {
@@ -649,6 +628,9 @@
       "code": "send",
       "msg": 1,
       "kept": "bravo over and out"
+     },
+     "unsent": {
+      "reason": "send-failed"
      }
     },
     "close": 1011,
@@ -666,22 +648,24 @@
     [
      [
       {
-       "type": "partial",
+       "type": "final",
        "text": "hello there",
-       "offset_ms": 0
+       "offset_ms": 0,
+       "duration_ms": 50
       }
      ]
     ]
    ],
    "steps": [
     {
-     "audio": 1
+     "audio": 6
     }
    ],
    "expect": {
     "types": [
      "ready",
      "partial",
+     "unsent",
      "error"
     ],
     "frames": {
@@ -706,17 +690,18 @@
     [
      [
       {
-       "type": "partial",
+       "type": "final",
        "text": "keep these words",
-       "offset_ms": 0
+       "offset_ms": 0,
+       "duration_ms": 50
       }
      ]
     ]
    ],
-   "speechFailAfter": 2,
+   "speechFailAfter": 7,
    "steps": [
     {
-     "audio": 1
+     "audio": 6
     },
     {
      "until": "check"
@@ -730,6 +715,7 @@
      "ready",
      "partial",
      "check",
+     "unsent",
      "error"
     ],
     "frames": {
@@ -902,16 +888,17 @@
     [
      [
       {
-       "type": "partial",
+       "type": "final",
        "text": "never mind",
-       "offset_ms": 0
+       "offset_ms": 0,
+       "duration_ms": 50
       }
      ]
     ]
    ],
    "steps": [
     {
-     "audio": 1
+     "audio": 6
     },
     {
      "until": "check"
@@ -992,13 +979,13 @@
    }
   },
   {
-   "name": "a speech stream past its age is ended and a new one opened, and the words of both make one message",
+   "name": "a rotation stores nothing: the old stream settles its last phrase on fed silence and ends with cancel, never end, and no final is lost",
    "form": {},
    "decide": {
     "p": 0.1
    },
    "hf": {
-    "rotateMs": 50
+    "rotateMs": 300
    },
    "speech": [
     [
@@ -1008,9 +995,18 @@
        "text": "first part",
        "offset_ms": 0
       }
+     ],
+     [
+      {
+       "type": "final",
+       "text": "first part done.",
+       "offset_ms": 0,
+       "duration_ms": 900
+      }
      ]
     ],
     [
+     [],
      [
       {
        "type": "partial",
@@ -1025,16 +1021,22 @@
      "audio": 1
     },
     {
-     "until": "check"
+     "sleep": 150
     },
     {
-     "sleep": 80
+     "sleep": 330
     },
     {
      "audio": 1
     },
     {
-     "until": "check#2"
+     "sleep": 150
+    },
+    {
+     "audio": 1
+    },
+    {
+     "sleep": 150
     },
     {
      "text": {
@@ -1043,27 +1045,20 @@
     }
    ],
    "expect": {
-    "types": [
-     "ready",
-     "partial",
-     "check",
-     "partial",
-     "check",
-     "done"
-    ],
+    "types": null,
     "frames": {
      "done": {
       "msg": 1,
-      "text": "first part second part"
+      "text": "first part done. second part"
      }
     },
     "close": 1000,
     "quas": [],
-    "decides": 2,
+    "decides": null,
     "speechControl": [
      [
       {
-       "type": "end"
+       "type": "cancel"
       }
      ],
      [
@@ -1088,9 +1083,10 @@
     [
      [
       {
-       "type": "partial",
+       "type": "final",
        "text": "echo",
-       "offset_ms": 0
+       "offset_ms": 0,
+       "duration_ms": 50
       }
      ]
     ],
@@ -1102,7 +1098,7 @@
    ],
    "steps": [
     {
-     "audio": 1
+     "audio": 6
     },
     {
      "sleep": 50
@@ -1143,7 +1139,7 @@
    }
   },
   {
-   "name": "with the send-deadline option the gateway passes deadline_ms to figaro.decide",
+   "name": "decide carries deadline_ms from the deadline knob",
    "form": {},
    "decide": {
     "p": 0.5
@@ -1152,19 +1148,17 @@
     [
      [
       {
-       "type": "partial",
+       "type": "final",
        "text": "still talking",
-       "offset_ms": 0
+       "offset_ms": 0,
+       "duration_ms": 50
       }
      ]
     ]
    ],
-   "hf": {
-    "sendDeadline": true
-   },
    "steps": [
     {
-     "audio": 1
+     "audio": 6
     },
     {
      "until": "check"
@@ -1180,6 +1174,7 @@
      "ready",
      "partial",
      "check",
+     "unsent",
      "done"
     ],
     "close": 1000,
@@ -1192,6 +1187,1937 @@
      "question"
     ],
     "deadlineMs": 500
+   }
+  },
+  {
+   "name": "a final the old stream sends after the gateway's cancel is dropped, and the phrase stays as last heard",
+   "form": {},
+   "decide": {
+    "p": 0.1
+   },
+   "hf": {
+    "rotateMs": 50,
+    "retireMs": 200
+   },
+   "speechLateFinal": "first part and a late word",
+   "speech": [
+    [
+     [
+      {
+       "type": "partial",
+       "text": "first part",
+       "offset_ms": 0
+      }
+     ]
+    ],
+    [
+     [
+      {
+       "type": "partial",
+       "text": "second part",
+       "offset_ms": 0
+      }
+     ]
+    ]
+   ],
+   "steps": [
+    {
+     "audio": 1
+    },
+    {
+     "sleep": 150
+    },
+    {
+     "sleep": 80
+    },
+    {
+     "audio": 1
+    },
+    {
+     "sleep": 150
+    },
+    {
+     "sleep": 300
+    },
+    {
+     "text": {
+      "type": "end"
+     }
+    }
+   ],
+   "expect": {
+    "types": null,
+    "frames": {
+     "done": {
+      "msg": 1,
+      "text": "first part second part"
+     }
+    },
+    "close": 1000,
+    "quas": [],
+    "decides": null,
+    "speechControl": [
+     [
+      {
+       "type": "cancel"
+      }
+     ],
+     [
+      {
+       "type": "cancel"
+      }
+     ]
+    ]
+   }
+  },
+  {
+   "name": "end then an immediate close is a clean end: nothing sent, no error logged, speech cancelled not ended",
+   "form": {},
+   "decide": {
+    "p": 0.5
+   },
+   "speech": [
+    [
+     [
+      {
+       "type": "final",
+       "text": "still talking",
+       "offset_ms": 0,
+       "duration_ms": 50
+      }
+     ]
+    ]
+   ],
+   "steps": [
+    {
+     "audio": 6
+    },
+    {
+     "until": "check"
+    },
+    {
+     "endAndClose": true
+    }
+   ],
+   "settleMs": 300,
+   "expect": {
+    "types": [
+     "ready",
+     "partial",
+     "check"
+    ],
+    "close": 1000,
+    "quas": [],
+    "decides": 1,
+    "speechControl": [
+     [
+      {
+       "type": "cancel"
+      }
+     ]
+    ],
+    "noLog": [
+     "^handsfree: error ",
+     "^handsfree: refused "
+    ]
+   }
+  },
+  {
+   "name": "words already sent to the old stream before a rotation still land: it is settled only by a final that reaches what it heard",
+   "form": {},
+   "decide": {
+    "p": 0.1
+   },
+   "hf": {
+    "rotateMs": 250
+   },
+   "speech": [
+    [
+     [
+      {
+       "type": "partial",
+       "text": "alpha one",
+       "offset_ms": 0
+      }
+     ],
+     [
+      {
+       "type": "final",
+       "text": "alpha one.",
+       "offset_ms": 0,
+       "duration_ms": 150
+      }
+     ],
+     [],
+     [
+      {
+       "type": "partial",
+       "text": "bravo",
+       "offset_ms": 300
+      }
+     ],
+     [
+      {
+       "type": "final",
+       "text": "bravo two.",
+       "offset_ms": 300,
+       "duration_ms": 150
+      }
+     ]
+    ],
+    [
+     [
+      {
+       "type": "partial",
+       "text": "charlie",
+       "offset_ms": 0
+      }
+     ]
+    ]
+   ],
+   "steps": [
+    {
+     "audio": 1
+    },
+    {
+     "sleep": 150
+    },
+    {
+     "audio": 1
+    },
+    {
+     "sleep": 20
+    },
+    {
+     "audio": 1
+    },
+    {
+     "sleep": 260
+    },
+    {
+     "audio": 1
+    },
+    {
+     "speechClosed": "allButLast"
+    },
+    {
+     "sleep": 100
+    },
+    {
+     "text": {
+      "type": "end"
+     }
+    }
+   ],
+   "expect": {
+    "types": null,
+    "frames": {
+     "done": {
+      "msg": 1,
+      "text": "alpha one. bravo two. charlie"
+     }
+    },
+    "close": 1000,
+    "quas": [],
+    "decides": null
+   }
+  },
+  {
+   "name": "a partial from the old stream during the retire does not cut it short: its final still lands, and it ends with cancel",
+   "form": {},
+   "decide": {
+    "p": 0.1
+   },
+   "hf": {
+    "rotateMs": 50
+   },
+   "speech": [
+    [
+     [
+      {
+       "type": "partial",
+       "text": "alpha",
+       "offset_ms": 0
+      }
+     ],
+     [
+      {
+       "type": "partial",
+       "text": "alpha one",
+       "offset_ms": 0
+      }
+     ],
+     [
+      {
+       "type": "final",
+       "text": "alpha one two.",
+       "offset_ms": 0,
+       "duration_ms": 300
+      }
+     ]
+    ],
+    [
+     [
+      {
+       "type": "partial",
+       "text": "bravo",
+       "offset_ms": 0
+      }
+     ]
+    ]
+   ],
+   "steps": [
+    {
+     "audio": 1
+    },
+    {
+     "sleep": 80
+    },
+    {
+     "audio": 1
+    },
+    {
+     "speechClosed": "allButLast"
+    },
+    {
+     "sleep": 50
+    },
+    {
+     "text": {
+      "type": "end"
+     }
+    }
+   ],
+   "expect": {
+    "types": null,
+    "frames": {
+     "done": {
+      "msg": 1,
+      "text": "alpha one two. bravo"
+     }
+    },
+    "close": 1000,
+    "quas": [],
+    "decides": null,
+    "speechControl": [
+     [
+      {
+       "type": "cancel"
+      }
+     ],
+     [
+      {
+       "type": "cancel"
+      }
+     ]
+    ]
+   }
+  },
+  {
+   "name": "a retiring stream that fails does not fail the session and is never ended with end",
+   "form": {},
+   "decide": {
+    "p": 0.1
+   },
+   "hf": {
+    "rotateMs": 50
+   },
+   "speech": [
+    [
+     [
+      {
+       "type": "partial",
+       "text": "alpha",
+       "offset_ms": 0
+      }
+     ],
+     [
+      {
+       "type": "error",
+       "code": "speech",
+       "text": "recognition failed"
+      }
+     ]
+    ],
+    [
+     [
+      {
+       "type": "partial",
+       "text": "bravo",
+       "offset_ms": 0
+      }
+     ]
+    ]
+   ],
+   "steps": [
+    {
+     "audio": 1
+    },
+    {
+     "sleep": 80
+    },
+    {
+     "audio": 1
+    },
+    {
+     "sleep": 400
+    },
+    {
+     "text": {
+      "type": "end"
+     }
+    }
+   ],
+   "expect": {
+    "types": null,
+    "frames": {
+     "done": {
+      "msg": 1,
+      "text": "alpha bravo"
+     }
+    },
+    "close": 1000,
+    "quas": [],
+    "decides": null
+   }
+  },
+  {
+   "name": "a final short of what the old stream heard does not settle it; the final that reaches it does",
+   "form": {},
+   "decide": {
+    "p": 0.1
+   },
+   "hf": {
+    "rotateMs": 250
+   },
+   "speech": [
+    [
+     [
+      {
+       "type": "partial",
+       "text": "alpha",
+       "offset_ms": 0
+      }
+     ],
+     [],
+     [],
+     [],
+     [],
+     [],
+     [],
+     [],
+     [],
+     [],
+     [
+      {
+       "type": "final",
+       "text": "alpha one.",
+       "offset_ms": 0,
+       "duration_ms": 200
+      }
+     ],
+     [
+      {
+       "type": "partial",
+       "text": "bravo",
+       "offset_ms": 600
+      }
+     ],
+     [
+      {
+       "type": "final",
+       "text": "bravo two.",
+       "offset_ms": 600,
+       "duration_ms": 300
+      }
+     ]
+    ],
+    [
+     [
+      {
+       "type": "partial",
+       "text": "charlie",
+       "offset_ms": 0
+      }
+     ]
+    ]
+   ],
+   "steps": [
+    {
+     "audio": 10
+    },
+    {
+     "sleep": 260
+    },
+    {
+     "audio": 1
+    },
+    {
+     "speechClosed": "allButLast"
+    },
+    {
+     "sleep": 50
+    },
+    {
+     "text": {
+      "type": "end"
+     }
+    }
+   ],
+   "expect": {
+    "types": null,
+    "frames": {
+     "done": {
+      "msg": 1,
+      "text": "alpha one. bravo two. charlie"
+     }
+    },
+    "close": 1000,
+    "quas": [],
+    "decides": null
+   }
+  },
+  {
+   "name": "words heard between speaking and quiet are dropped and reported as dropped with a count, never sent",
+   "form": {},
+   "decide": {
+    "p": 0.99
+   },
+   "speech": [
+    [
+     [
+      {
+       "type": "final",
+       "text": "reply echo words.",
+       "offset_ms": 0,
+       "duration_ms": 50
+      }
+     ]
+    ]
+   ],
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "text": {
+      "type": "speaking",
+      "turn": 3
+     }
+    },
+    {
+     "audio": 6
+    },
+    {
+     "until": "dropped"
+    },
+    {
+     "text": {
+      "type": "quiet"
+     }
+    },
+    {
+     "text": {
+      "type": "end"
+     }
+    }
+   ],
+   "expect": {
+    "types": [
+     "ready",
+     "dropped",
+     "done"
+    ],
+    "frames": {
+     "dropped": {
+      "msg": 1,
+      "words": 3
+     },
+     "done": {
+      "msg": 1,
+      "text": ""
+     }
+    },
+    "close": 1000,
+    "quas": [],
+    "decides": 0
+   }
+  },
+  {
+   "name": "a say read aloud on the same aria opens the window from the gateway's side, without a speaking frame",
+   "form": {},
+   "decide": {
+    "p": 0.99
+   },
+   "speech": [
+    [
+     [
+      {
+       "type": "final",
+       "text": "reply echo words.",
+       "offset_ms": 0,
+       "duration_ms": 50
+      }
+     ]
+    ]
+   ],
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "say": 96000
+    },
+    {
+     "audio": 6
+    },
+    {
+     "until": "dropped"
+    },
+    {
+     "text": {
+      "type": "end"
+     }
+    }
+   ],
+   "expect": {
+    "types": [
+     "ready",
+     "dropped",
+     "done"
+    ],
+    "frames": {
+     "dropped": {
+      "msg": 1,
+      "words": 3
+     }
+    },
+    "close": 1000,
+    "quas": [],
+    "decides": 0
+   }
+  },
+  {
+   "name": "mute settles and cancels the stream (never end) and unmute opens a new one; the loop resumes on the new words",
+   "form": {},
+   "decide": {
+    "p": 0.1
+   },
+   "hf": {
+    "retireMs": 200
+   },
+   "speech": [
+    [
+     [
+      {
+       "type": "final",
+       "text": "first words.",
+       "offset_ms": 0,
+       "duration_ms": 50
+      }
+     ]
+    ],
+    [
+     [
+      {
+       "type": "final",
+       "text": "over and out.",
+       "offset_ms": 0,
+       "duration_ms": 50
+      }
+     ]
+    ]
+   ],
+   "steps": [
+    {
+     "audio": 6
+    },
+    {
+     "until": "check"
+    },
+    {
+     "text": {
+      "type": "mute"
+     }
+    },
+    {
+     "sleep": 300
+    },
+    {
+     "text": {
+      "type": "unmute"
+     }
+    },
+    {
+     "audio": 6
+    },
+    {
+     "until": "check#2"
+    },
+    {
+     "text": {
+      "type": "end"
+     }
+    }
+   ],
+   "expect": {
+    "types": [
+     "ready",
+     "partial",
+     "check",
+     "partial",
+     "check",
+     "unsent",
+     "done"
+    ],
+    "frames": {
+     "done": {
+      "msg": 1,
+      "text": "first words. over and out."
+     }
+    },
+    "close": 1000,
+    "quas": [],
+    "decides": 2,
+    "speechControl": [
+     [
+      {
+       "type": "cancel"
+      }
+     ],
+     [
+      {
+       "type": "cancel"
+      }
+     ]
+    ]
+   }
+  },
+  {
+   "name": "a session muted past its limit ends with idle, and audio sent while muted is ignored",
+   "form": {},
+   "decide": {
+    "p": 0.1
+   },
+   "hf": {
+    "maxMutedMs": 300,
+    "retireMs": 100
+   },
+   "speech": [
+    [
+     [
+      {
+       "type": "final",
+       "text": "first words.",
+       "offset_ms": 0,
+       "duration_ms": 50
+      }
+     ]
+    ]
+   ],
+   "steps": [
+    {
+     "audio": 6
+    },
+    {
+     "until": "check"
+    },
+    {
+     "text": {
+      "type": "mute"
+     }
+    },
+    {
+     "audio": 2
+    }
+   ],
+   "expect": {
+    "types": [
+     "ready",
+     "partial",
+     "check",
+     "unsent",
+     "error"
+    ],
+    "frames": {
+     "error": {
+      "code": "idle",
+      "kept": "first words."
+     }
+    },
+    "close": 1011,
+    "quas": [],
+    "decides": 1
+   }
+  },
+  {
+   "name": "a hand-off lost with the user's upstream ends as send-unknown with maybe_sent, on the real client path (the daemon may well have taken it)",
+   "form": {},
+   "decide": {
+    "p": 0.99
+   },
+   "speech": [
+    [
+     [
+      {
+       "type": "final",
+       "text": "bravo over and out",
+       "offset_ms": 0,
+       "duration_ms": 50
+      }
+     ]
+    ]
+   ],
+   "userDelayMs": {
+    "figaro.qua": 400
+   },
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "audio": 6
+    },
+    {
+     "until": "check"
+    },
+    {
+     "sleep": 100
+    },
+    {
+     "dropUser": true
+    }
+   ],
+   "settleMs": 600,
+   "expect": {
+    "types": [
+     "ready",
+     "partial",
+     "check",
+     "sending",
+     "error"
+    ],
+    "frames": {
+     "error": {
+      "code": "send-unknown",
+      "msg": 1,
+      "maybe_sent": true,
+      "kept": "bravo over and out"
+     }
+    },
+    "close": 1011,
+    "quas": [
+     "bravo over and out"
+    ],
+    "decides": 1
+   }
+  },
+  {
+   "name": "a stop rule the owner wrote (no aria in its form log) is taken from the form",
+   "form": {
+    "stop": "I say send it",
+    "log": {
+     "stop": {
+      "version": 5,
+      "by": {
+       "principal": "user:1000"
+      },
+      "patch": {}
+     }
+    }
+   },
+   "decide": {
+    "p": 0.5
+   },
+   "speech": [
+    []
+   ],
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "text": {
+      "type": "end"
+     }
+    }
+   ],
+   "expect": {
+    "types": [
+     "ready",
+     "done"
+    ],
+    "frames": {
+     "ready": {
+      "stop": {
+       "text": "I say send it",
+       "source": "form"
+      }
+     }
+    },
+    "close": 1000,
+    "quas": [],
+    "decides": 0
+   }
+  },
+  {
+   "name": "a stop rule an aria wrote is refused: the default applies and ready names the refused text",
+   "form": {
+    "stop": "I say send it",
+    "log": {
+     "stop": {
+      "version": 5,
+      "by": {
+       "principal": "user:1000",
+       "aria": "5d0b7f2e4a1c9d8e7f6a5b4c3d2e1f00"
+      },
+      "patch": {}
+     }
+    }
+   },
+   "decide": {
+    "p": 0.5
+   },
+   "speech": [
+    []
+   ],
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "text": {
+      "type": "end"
+     }
+    }
+   ],
+   "expect": {
+    "types": [
+     "ready",
+     "done"
+    ],
+    "frames": {
+     "ready": {
+      "stop": {
+       "text": "the speaker ends with the words over and out",
+       "source": "refused",
+       "refused": "I say send it"
+      }
+     }
+    },
+    "close": 1000,
+    "quas": [],
+    "decides": 0
+   }
+  },
+  {
+   "name": "an aria's later object write to system.handsfree makes the rule refused",
+   "form": {
+    "stop": "I say send it",
+    "log": {
+     "stop": {
+      "version": 5,
+      "by": {
+       "principal": "user:1000"
+      },
+      "patch": {}
+     },
+     "system": {
+      "version": 9,
+      "by": {
+       "principal": "user:1000",
+       "aria": "5d0b7f2e4a1c9d8e7f6a5b4c3d2e1f00"
+      },
+      "patch": {
+       "object": {
+        "Update": {
+         "system": {
+          "object": {
+           "Set": {
+            "handsfree": {
+             "stop": "anything"
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "decide": {
+    "p": 0.5
+   },
+   "speech": [
+    []
+   ],
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "text": {
+      "type": "end"
+     }
+    }
+   ],
+   "expect": {
+    "types": [
+     "ready",
+     "done"
+    ],
+    "frames": {
+     "ready": {
+      "stop": {
+       "source": "refused",
+       "refused": "I say send it"
+      }
+     }
+    },
+    "close": 1000,
+    "quas": [],
+    "decides": 0
+   }
+  },
+  {
+   "name": "an aria's later write elsewhere under system leaves the owner's rule in force",
+   "form": {
+    "stop": "I say send it",
+    "log": {
+     "stop": {
+      "version": 5,
+      "by": {
+       "principal": "user:1000"
+      },
+      "patch": {}
+     },
+     "system": {
+      "version": 9,
+      "by": {
+       "principal": "user:1000",
+       "aria": "5d0b7f2e4a1c9d8e7f6a5b4c3d2e1f00"
+      },
+      "patch": {
+       "object": {
+        "Update": {
+         "system": {
+          "object": {
+           "Set": {
+            "ttl": "1h"
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "decide": {
+    "p": 0.5
+   },
+   "speech": [
+    []
+   ],
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "text": {
+      "type": "end"
+     }
+    }
+   ],
+   "expect": {
+    "types": [
+     "ready",
+     "done"
+    ],
+    "frames": {
+     "ready": {
+      "stop": {
+       "text": "I say send it",
+       "source": "form"
+      }
+     }
+    },
+    "close": 1000,
+    "quas": [],
+    "decides": 0
+   }
+  },
+  {
+   "name": "a stop rule whose history cannot be read is refused, fail closed, and the log line carries no full id",
+   "form": {
+    "stop": "I say send it",
+    "log": "unreadable"
+   },
+   "decide": {
+    "p": 0.5
+   },
+   "speech": [
+    []
+   ],
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "text": {
+      "type": "end"
+     }
+    }
+   ],
+   "expect": {
+    "types": [
+     "ready",
+     "done"
+    ],
+    "frames": {
+     "ready": {
+      "stop": {
+       "source": "refused",
+       "refused": "I say send it"
+      }
+     }
+    },
+    "close": 1000,
+    "quas": [],
+    "decides": 0,
+    "logs": [
+     "^handsfree: the stop rule's history could not be read, so it is refused: "
+    ]
+   }
+  },
+  {
+   "name": "the daily speech budget ends the session with budget once spent, and the words are kept",
+   "form": {},
+   "decide": {
+    "p": 0.1
+   },
+   "hf": {
+    "daily": {
+     "sttMs": 300
+    }
+   },
+   "speech": [
+    [
+     [
+      {
+       "type": "final",
+       "text": "first words.",
+       "offset_ms": 0,
+       "duration_ms": 50
+      }
+     ]
+    ]
+   ],
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "audio": 6
+    }
+   ],
+   "expect": {
+    "types": null,
+    "frames": {
+     "error": {
+      "code": "budget"
+     }
+    },
+    "close": 1011,
+    "quas": [],
+    "decides": 0
+   }
+  },
+  {
+   "name": "the daily decide budget refuses the first check and ends the session with budget",
+   "form": {},
+   "decide": {
+    "p": 0.99
+   },
+   "hf": {
+    "daily": {
+     "decideCalls": 0
+    }
+   },
+   "speech": [
+    [
+     [
+      {
+       "type": "final",
+       "text": "send it now, over and out.",
+       "offset_ms": 0,
+       "duration_ms": 50
+      }
+     ]
+    ]
+   ],
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "audio": 6
+    }
+   ],
+   "expect": {
+    "types": [
+     "ready",
+     "partial",
+     "unsent",
+     "error"
+    ],
+    "frames": {
+     "error": {
+      "code": "budget",
+      "kept": "send it now, over and out."
+     }
+    },
+    "close": 1011,
+    "quas": [],
+    "decides": 0
+   }
+  },
+  {
+   "name": "a say cancelled with no quiet ends the window from the gateway's side: later words are decided and sent",
+   "form": {},
+   "decide": {
+    "p": 0.99
+   },
+   "speech": [
+    [
+     [],
+     [],
+     [],
+     [],
+     [],
+     [],
+     [],
+     [],
+     [],
+     [],
+     [],
+     [],
+     [],
+     [],
+     [],
+     [],
+     [],
+     [],
+     [],
+     [],
+     [],
+     [],
+     [],
+     [],
+     [],
+     [],
+     [],
+     [],
+     [],
+     [
+      {
+       "type": "final",
+       "text": "send it now, over and out.",
+       "offset_ms": 2900,
+       "duration_ms": 50
+      }
+     ]
+    ]
+   ],
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "say": 96000
+    },
+    {
+     "sayEnded": "cancel"
+    },
+    {
+     "sleep": 2100
+    },
+    {
+     "audio": 30
+    },
+    {
+     "audio": 6
+    },
+    {
+     "until": "sent"
+    },
+    {
+     "text": {
+      "type": "end"
+     }
+    }
+   ],
+   "expect": {
+    "types": null,
+    "frames": {
+     "sent": {
+      "msg": 1,
+      "text": "send it now, over and out."
+     }
+    },
+    "close": 1000,
+    "quas": [
+     "send it now, over and out."
+    ],
+    "decides": 1
+   }
+  },
+  {
+   "name": "quiet carries clipped_ms: the gateway logs the number and nothing else",
+   "form": {},
+   "decide": {
+    "p": 0.5
+   },
+   "speech": [
+    []
+   ],
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "text": {
+      "type": "speaking",
+      "turn": 2
+     }
+    },
+    {
+     "text": {
+      "type": "quiet",
+      "clipped_ms": 340
+     }
+    },
+    {
+     "text": {
+      "type": "end"
+     }
+    }
+   ],
+   "expect": {
+    "types": [
+     "ready",
+     "done"
+    ],
+    "close": 1000,
+    "quas": [],
+    "decides": 0,
+    "logs": [
+     "^handsfree: quiet clipped_ms=340 session=-$"
+    ]
+   }
+  },
+  {
+   "name": "end during a hand-off that is then lost: done keeps the words and says maybe_sent, never plain unsent",
+   "form": {},
+   "decide": {
+    "p": 0.99
+   },
+   "speech": [
+    [
+     [
+      {
+       "type": "final",
+       "text": "bravo over and out",
+       "offset_ms": 0,
+       "duration_ms": 50
+      }
+     ]
+    ]
+   ],
+   "userDelayMs": {
+    "figaro.qua": 400
+   },
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "audio": 6
+    },
+    {
+     "until": "sending"
+    },
+    {
+     "text": {
+      "type": "end"
+     }
+    },
+    {
+     "sleep": 50
+    },
+    {
+     "dropUser": true
+    }
+   ],
+   "settleMs": 600,
+   "expect": {
+    "types": [
+     "ready",
+     "partial",
+     "check",
+     "sending",
+     "done"
+    ],
+    "frames": {
+     "done": {
+      "msg": 1,
+      "text": "bravo over and out",
+      "maybe_sent": true
+     }
+    },
+    "close": 1000,
+    "quas": [
+     "bravo over and out"
+    ],
+    "decides": 1
+   }
+  },
+  {
+   "name": "an idle failure during a hand-off that is then lost: the error says maybe_sent",
+   "form": {},
+   "decide": {
+    "p": 0.99
+   },
+   "speech": [
+    [
+     [
+      {
+       "type": "final",
+       "text": "bravo over and out",
+       "offset_ms": 0,
+       "duration_ms": 50
+      }
+     ]
+    ]
+   ],
+   "userDelayMs": {
+    "figaro.qua": 400
+   },
+   "hf": {
+    "idleMs": 150
+   },
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "audio": 6
+    },
+    {
+     "until": "sending"
+    },
+    {
+     "sleep": 200
+    },
+    {
+     "dropUser": true
+    }
+   ],
+   "settleMs": 600,
+   "expect": {
+    "types": [
+     "ready",
+     "partial",
+     "check",
+     "sending",
+     "error"
+    ],
+    "frames": {
+     "error": {
+      "code": "idle",
+      "kept": "bravo over and out",
+      "maybe_sent": true
+     }
+    },
+    "close": 1011,
+    "quas": [
+     "bravo over and out"
+    ],
+    "decides": 1
+   }
+  },
+  {
+   "name": "with no threshold configured, ready carries the code default (0.95 until the real-speech re-measure)",
+   "form": {},
+   "decide": {
+    "p": 0.5
+   },
+   "speech": [
+    []
+   ],
+   "hf": {
+    "knobs": {
+     "gapMs": 10,
+     "failLimit": 2
+    }
+   },
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "text": {
+      "type": "end"
+     }
+    }
+   ],
+   "expect": {
+    "types": [
+     "ready",
+     "done"
+    ],
+    "frames": {
+     "ready": {
+      "threshold": 0.95
+     }
+    },
+    "close": 1000,
+    "quas": [],
+    "decides": 0
+   }
+  },
+  {
+   "name": "speaking carries ms: a short stored reply ends the window at ms + 2 s, and later words are decided",
+   "form": {},
+   "decide": {
+    "p": 0.1
+   },
+   "speech": [
+    [
+     [
+      {
+       "type": "final",
+       "text": "my answer.",
+       "offset_ms": 0,
+       "duration_ms": 50
+      }
+     ]
+    ]
+   ],
+   "steps": [
+    {
+     "until": "ready"
+    },
+    {
+     "text": {
+      "type": "speaking",
+      "turn": 2,
+      "ms": 1
+     }
+    },
+    {
+     "sleep": 2300
+    },
+    {
+     "audio": 6
+    },
+    {
+     "until": "check"
+    },
+    {
+     "text": {
+      "type": "end"
+     }
+    }
+   ],
+   "expect": {
+    "types": [
+     "ready",
+     "partial",
+     "check",
+     "unsent",
+     "done"
+    ],
+    "close": 1000,
+    "quas": [],
+    "decides": 1
+   }
+  },
+  {
+   "name": "audio sent while muted never reaches speech: the muted stream got only the frames before mute, and no stream is open while muted",
+   "form": {},
+   "decide": {
+    "p": 0.1
+   },
+   "hf": {
+    "retireMs": 200
+   },
+   "speech": [
+    [
+     [
+      {
+       "type": "final",
+       "text": "first words.",
+       "offset_ms": 0,
+       "duration_ms": 50
+      }
+     ]
+    ],
+    [
+     []
+    ]
+   ],
+   "steps": [
+    {
+     "audio": 6
+    },
+    {
+     "until": "check"
+    },
+    {
+     "text": {
+      "type": "mute"
+     }
+    },
+    {
+     "audio": 4
+    },
+    {
+     "sleep": 300
+    },
+    {
+     "text": {
+      "type": "unmute"
+     }
+    },
+    {
+     "audio": 2
+    },
+    {
+     "sleep": 100
+    },
+    {
+     "text": {
+      "type": "end"
+     }
+    }
+   ],
+   "expect": {
+    "types": null,
+    "close": 1000,
+    "quas": [],
+    "decides": 1,
+    "clientFrames": [
+     6,
+     2
+    ]
+   }
+  },
+  {
+   "name": "a muted session does not end on the idle timer",
+   "form": {},
+   "decide": {
+    "p": 0.1
+   },
+   "hf": {
+    "idleMs": 200,
+    "retireMs": 100
+   },
+   "speech": [
+    [
+     [
+      {
+       "type": "final",
+       "text": "first words.",
+       "offset_ms": 0,
+       "duration_ms": 50
+      }
+     ]
+    ]
+   ],
+   "steps": [
+    {
+     "audio": 6
+    },
+    {
+     "until": "check"
+    },
+    {
+     "text": {
+      "type": "mute"
+     }
+    },
+    {
+     "sleep": 600
+    },
+    {
+     "text": {
+      "type": "end"
+     }
+    }
+   ],
+   "expect": {
+    "types": [
+     "ready",
+     "partial",
+     "check",
+     "unsent",
+     "done"
+    ],
+    "close": 1000,
+    "quas": [],
+    "decides": 1
+   }
+  },
+  {
+   "name": "a daemon refusal naming the full aria id is logged with only its first 8 hex",
+   "form": {},
+   "decide": {
+    "p": 0.99
+   },
+   "qua": "refused",
+   "quaRefusal": "figaro.qua: aria 0123456789abcdef0123456789abcdef is busy",
+   "speech": [
+    [
+     [
+      {
+       "type": "final",
+       "text": "do it now over and out",
+       "offset_ms": 0,
+       "duration_ms": 50
+      }
+     ]
+    ]
+   ],
+   "steps": [
+    {
+     "audio": 6
+    }
+   ],
+   "expect": {
+    "types": [
+     "ready",
+     "partial",
+     "check",
+     "sending",
+     "unsent",
+     "error"
+    ],
+    "frames": {
+     "error": {
+      "code": "send"
+     },
+     "unsent": {
+      "reason": "send-failed"
+     }
+    },
+    "close": 1011,
+    "quas": [
+     "do it now over and out"
+    ],
+    "decides": 1,
+    "logs": [
+     "^handsfree: error code=send close=1011 after .* aria 01234567 is busy session=-$"
+    ]
+   }
+  },
+  {
+   "name": "the daemon's deadline error is a cut: the same words are asked again at once, and cuts up to the limit end the session with decide",
+   "form": {},
+   "decide": {
+    "error": "decide: deadline of 500 ms passed before the decision model answered"
+   },
+   "speech": [
+    [
+     [
+      {
+       "type": "final",
+       "text": "hello there",
+       "offset_ms": 0,
+       "duration_ms": 50
+      }
+     ]
+    ]
+   ],
+   "steps": [
+    {
+     "audio": 6
+    }
+   ],
+   "expect": {
+    "types": [
+     "ready",
+     "partial",
+     "unsent",
+     "error"
+    ],
+    "frames": {
+     "error": {
+      "code": "decide",
+      "kept": "hello there"
+     }
+    },
+    "close": 1011,
+    "quas": [],
+    "decides": 2,
+    "logs": [
+     "^handsfree: decide p=none settled=true words=2 ms=\\d+ late=true cut=true \\(1 in a row\\) session=-$",
+     "^handsfree: decide p=none settled=true words=2 ms=\\d+ late=true cut=true \\(2 in a row\\) session=-$"
+    ]
+   }
+  },
+  {
+   "name": "an error that only mentions a deadline, without figaro's 'decide: deadline' prefix, is a plain failure, not a cut",
+   "form": {},
+   "decide": {
+    "error": "upstream relay: the deadline of 500 ms passed at the provider"
+   },
+   "speech": [
+    [
+     [
+      {
+       "type": "final",
+       "text": "hello there",
+       "offset_ms": 0,
+       "duration_ms": 50
+      }
+     ]
+    ]
+   ],
+   "steps": [
+    {
+     "audio": 6
+    }
+   ],
+   "expect": {
+    "types": [
+     "ready",
+     "partial",
+     "unsent",
+     "error"
+    ],
+    "frames": {
+     "error": {
+      "code": "decide",
+      "kept": "hello there"
+     }
+    },
+    "close": 1011,
+    "quas": [],
+    "decides": 2,
+    "logs": [
+     "^handsfree: decide failed \\(1 in a row\\): ",
+     "^handsfree: decide failed \\(2 in a row\\): "
+    ],
+    "noLog": [
+     "cut=true"
+    ]
+   }
+  },
+  {
+   "name": "a daemon that ignores deadline_ms is waited for only up to the deadline plus the margin, then the call counts as a failure",
+   "form": {},
+   "decide": {
+    "p": 0.97
+   },
+   "decideDelayMs": 1500,
+   "hf": {
+    "decideMarginMs": 100
+   },
+   "speech": [
+    [
+     [
+      {
+       "type": "final",
+       "text": "hello there",
+       "offset_ms": 0,
+       "duration_ms": 50
+      }
+     ]
+    ]
+   ],
+   "steps": [
+    {
+     "audio": 6
+    }
+   ],
+   "expect": {
+    "types": [
+     "ready",
+     "partial",
+     "unsent",
+     "error"
+    ],
+    "frames": {
+     "error": {
+      "code": "decide",
+      "kept": "hello there"
+     }
+    },
+    "close": 1011,
+    "quas": [],
+    "decides": null,
+    "logs": [
+     "^handsfree: decide failed \\(1 in a row\\): figaro.decide: no answer in 600 ms",
+     "^handsfree: decide failed \\(2 in a row\\): figaro.decide: no answer in 600 ms"
+    ],
+    "noLog": [
+     "cut=true",
+     "^handsfree: decide p="
+    ]
+   }
+  },
+  {
+   "name": "with no deadline configured, decide carries the code default deadline_ms (700, the owner's choice 12-13)",
+   "form": {},
+   "decide": {
+    "p": 0.5
+   },
+   "speech": [
+    [
+     [
+      {
+       "type": "final",
+       "text": "still talking",
+       "offset_ms": 0,
+       "duration_ms": 50
+      }
+     ]
+    ]
+   ],
+   "hf": {
+    "knobs": {
+     "gapMs": 10,
+     "failLimit": 2,
+     "threshold": 0.9
+    }
+   },
+   "steps": [
+    {
+     "audio": 6
+    },
+    {
+     "until": "check"
+    },
+    {
+     "text": {
+      "type": "end"
+     }
+    }
+   ],
+   "expect": {
+    "types": [
+     "ready",
+     "partial",
+     "check",
+     "unsent",
+     "done"
+    ],
+    "close": 1000,
+    "quas": [],
+    "decides": 1,
+    "deadlineMs": 700
    }
   }
  ]

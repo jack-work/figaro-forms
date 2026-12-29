@@ -17,10 +17,13 @@ every request needs the edge secret in `X-Figaro-Edge` and the admin in
   `figaro.queue.delete`, `figaro.queue.update`, `figaro.fork`,
   `figaro.list`, `figaro.create`, `figaro.set`, `figaro.models.pick`.
   Everything else (form.create, kill) is refused. A `figaro.list` carrying `query`
-  is answered by the gateway itself (see Search). `figaro.qua` may carry only
+  is answered by the gateway itself (see Search). The gateway forwards only the members it
+  has checked: `jsonrpc`, `id`, `method` and `params`. Params of the methods below must be an
+  object (an array, null or a scalar is refused). `figaro.qua` may carry only
   `figaro_id`, `text`, `images`, `traceparent` (W3C only, else refused), `attachments` and
-  `dictation` (an `audio_id`, else refused; the gateway keeps it), `figaro.fork` only `figaro_id`, `at_turn` and
-  `at_lt`, `figaro.create` only `outfits` (no patch, no cwd), `angelus.outfits` only
+  `dictation` (an `audio_id`, else refused; the gateway keeps it); a page's qua carrying
+  `hands_free` is refused, since only the hands-free hand-off sets it. `figaro.fork` only `figaro_id`, `at_turn` and
+  `at_lt`, `figaro.list` only `query`, `limit`, `before`, `global` and `ids_only`, `figaro.create` only `outfits` (no patch, no cwd), `angelus.outfits` only
   `spec`, `figaro.set` only `figaro_id`, `patch`, `client`, `seq` and `if_version`,
   `figaro.models.pick` only `figaro_id`, `provider` and `model`, `figaro.queued` only
   `figaro_id`, `figaro.queue.delete` only `figaro_id`, `epoch` and `ids`, and `figaro.queue.update`
@@ -59,7 +62,8 @@ every request needs the edge secret in `X-Figaro-Edge` and the admin in
 - `POST /stt/key/<store>/<aria>:<turn>/in`: re-transcribe a stored clip. See below.
 - `/stt/stream?aria=<store>/<aria>&lang=<bcp47>` (WebSocket): live dictation. See below.
 - `/stt/handsfree?aria=<store>/<aria>&lang=<bcp47>` (WebSocket): hands-free dictation that
-  sends to the figaro on its own when the words meet its stop rule. See below.
+  sends to the figaro on its own when the words meet its stop rule. Off unless the gateway
+  is started with `--handsfree` (and not `--no-handsfree`); off, it answers 404. See below.
 - Anything else goes to `GatewayOptions.routes` (HTTP) or `GatewayOptions.sockets`
   (upgrades), else 404. `figaro-gateway` mounts `stt({socket, store})` on both.
 
@@ -176,43 +180,88 @@ speech out.
 The stop rule is the aria's form key `system.handsfree.stop`, read as the user when the
 socket opens (a read that does not answer within 5 s fails the session with `stop`)
 and again after every send; `system.*` never reaches the aria's context.
-Without it the gateway's `--handsfree-stop` applies (default: the speaker ends with the
+The value is taken only when the owner wrote it: the gateway reads the key's form log (and
+the latest write under `system`) as the user, and a value whose last write carries an aria,
+or that an aria's later write to `system.handsfree` may have changed, or whose history
+cannot be read, is refused; the default applies and `ready.stop` says `source: "refused"`
+with the refused text. Without a value the gateway's `--handsfree-stop` applies (default: the speaker ends with the
 words over and out). The threshold and the gap are gateway flags.
 
-The loop: whenever the pending words (every final since the last send, then the
-current partial) change, the gateway calls `figaro.decide` with the whole pending
-transcript as `context`, the question built from the stop rule, and `outfit` set to
-`--handsfree-outfit`. One check at a time: the next check starts `--handsfree-gap-ms`
-after the last answer, and only on words that changed (case and punctuation do not
-count). A check not answered within `--handsfree-decide-deadline-ms` (500) is abandoned:
-its answer, even a yes, counts for nothing, and the words are asked again at once. The
-abandoned call still runs in the daemon (and is billed) unless `--handsfree-send-deadline`
-passes the deadline to `figaro.decide` as `deadline_ms`, which needs a figaro that knows
-the field. Never more than two calls in flight: a check waits for a slot while an
-abandoned call and a second one are both still running. Five misses in a row end the
-session with `decide`; an answer resets the count. 0 turns the deadline off. An answer at or over `--handsfree-threshold` for words that have not changed
-since the call sends them with `figaro.qua` as the user, and only while the user's
-upstream connection is open (otherwise the session fails at once with `send` and the
-words are kept; a hand-off is never queued for later). If words were added meanwhile
-nothing is sent and the new words are asked about. Words spoken after the sent ones
-stay pending as the next message: the recognizer's later text for a phrase that was
-partly sent loses as many leading words as were sent, matched word for word when it
-repeats them and counted when it revises them (a number written as digits). A failed decide is retried after the gap times 2,
-4, 8 and so on; the fifth failure in a row ends the session.
+The loop judges only SETTLED text: the consecutive final phrases of the message, once
+the newest is final and the client has sent 500 ms of audio after its end (the session's
+client-audio clock; silence the gateway feeds a retiring stream never counts). A final
+forced by a rotation, or an open phrase promoted when its stream is cancelled, waits
+until the stream now taking audio has reported, or 1.5 s of client audio. A partial is
+never judged. The gateway calls `figaro.decide` with that text as `context` (its last
+`contextChars` characters when that knob is set), the question built from the stop rule
+(passed as quoted data, at most 300 characters), and `outfit` set to
+`--handsfree-outfit`. Never more than one decide call in flight; the next starts
+`--handsfree-gap-ms` after the last answer, and only on settled words that changed. A
+call is passed `deadline_ms` = `--handsfree-decide-deadline-ms` (700): the daemon cuts a call
+not answered by then, and the same settled text is asked again at once (5 cuts in a row
+end the session with `decide`; needs figaro 0.103.7 or later). An answer at or over
+`--handsfree-threshold` (0.95) sends exactly the judged phrases with `figaro.qua` as the user,
+marked `hands_free: true` (a style hint for the figaro, never authority);
+anything begun after them stays as the next message. Each session may make 1500 decide
+calls and spend 1.5M estimated input tokens; a shared daily budget may refuse a call;
+either ends the session with `budget`. A gateway also keeps daily caps, all reset at local midnight: 10000 decide calls,
+10M estimated decide input tokens and 6 hours of client audio for hands-free; past any of
+them a session ends with `budget`. The counts persist in `$STATE_DIRECTORY` when systemd
+sets it (gateway-counters.json); without it they are kept in memory, a restart resets
+them, and the gateway says so once in its log. Decide failures, or deadline misses, 5 in a
+row end it with `decide`.
 
 `figaro.decide` is not delegable, so the gateway calls it as its own principal on a
 second upstream connection without `X-Figaro-On-Behalf-Of` (a call waits at most 5 s
-for that connection to open, and counts as a failed decide if it does not). The daemon must grant that
-principal `decide:outfit:<name>` and nothing more is needed; such a caller may not
-choose the provider or model, the outfit's `[system.decide]` does.
+for that connection to open, and counts as a failed decide if it does not). The daemon
+admits a decide by `send` as well as by `decide:outfit:<name>`, and the gateway's role
+holds `send:*`, so today the gateway may decide in any outfit it names (captains-log
+2026/12/20/gateway-decide-least-privilege-design.md). Such a caller may not choose the
+provider or model; the outfit's `[system.decide]` does.
 
 Speech streams last at most 5 minutes, so the gateway ends its stream after 4.5
-minutes (or 8.64 MB) and opens the next one first; the old stream's last words still
-land, before the new stream's, and the gateway closes it on its `done`. A session holds
+minutes (or 8.64 MB) and opens the next one first. The old stream is fed silence and
+kept until a final reaches the end of the audio it heard from the client (less
+300 ms), or for 1.5 s at most, so words spoken just before the switch are still
+recognised; its finals land before the new stream's words. The gateway then ends it
+with `cancel`, never `end`, so figchat-speech stores no clip. A final that arrives
+after that cancel is dropped, and a failure of the old stream does not end the session. A session holds
 at most two speech streams: the next rotation waits until the retired one has closed.
 The client sees one stream. Words recognized before `ready` are held, not lost: they
 show in the first partial, and `done` or `error` returns them if the session ends
 first.
+
+Speaking window and mute. `{"type":"speaking","turn":T}` and `{"type":"quiet"}` bracket a
+reply the client plays (it sends zeros in place of the microphone meanwhile). A say read
+aloud on the same aria and session opens the window from the gateway's side too, except
+that a chunk of the turn the client last quieted does not reopen it (a tap that stops a
+reply keeps the words said after it); the client's next `speaking` for that turn does. A
+`speaking` with `ms` (a stored reply's length) holds the window to `ms` + 2 s, capped at
+10 minutes; a `speaking` with neither audio nor `ms` ends after 10 s, and a say that ends
+with cancel, error or a lost listener ends it 2 s later. If
+`quiet` never comes the window ends at the running playhead's end + 2 s. While it is open
+no decide runs, and every phrase that starts inside it is dropped: a dropped final with
+words is reported as `{type:"dropped", msg, words}` (a count, never the words).
+`quiet` may carry `clipped_ms`, the voiced time the client zeroed in its tail; the
+gateway logs the number (`handsfree: quiet clipped_ms=N`) and nothing else.
+`{"type":"mute"}` settles and cancels the speech stream (never `end`), stops the idle
+timer, ignores audio and makes no decide call until `{"type":"unmute"}`, which opens a
+fresh stream; a session muted for 30 minutes ends with `idle`. `ready` carries
+`speaking: true` and `mute: true` when the gateway takes these frames.
+
+A client may stop its capture while a reply plays instead of sending zeros.
+`--handsfree-reply-stream` says what the speech stream gets from the client's `speaking`
+until its `quiet` or the end of the speaking window, whichever comes first (an experiment
+for dev; prod keeps the default). `pass` (default): only the client's frames, so a silent
+client is ended as `idle` after 10 s and speech ends an unfed stream after its own 10 s.
+`fill`: after 120 ms without a client frame, the gateway feeds zeros on the client's
+clock into the same stream, so rotation, billing and the window go on as with zeros from
+the client; it logs `handsfree: reply ended by <quiet|window|cap> after N ms, M ms filled`.
+`retire`: the stream is settled and cancelled at `speaking` (as by `mute`, never `end`),
+client frames meet no stream and are not billed, and a fresh stream opens at the end,
+whose first audio is held up to 2 s until speech is ready. In `fill` and `retire` the
+idle timer holds through the bracket, which a cap of 10 minutes and 2 s also ends. The window and its
+drops are the same in every mode.
 
 Client to server, text: `{"type":"end"}` (stop listening, send nothing more; a send
 already in flight finishes and reports `sent`; then `done`, close 1000),
@@ -227,25 +276,47 @@ Server to client, text (JSON):
 - `{type:"partial", msg, text}`: the whole pending transcript of message `msg`
   (from 1; across partials it never goes down); each replaces the last for the same
   `msg`.
-- `{type:"check", msg, p, ms}`: one decide answer (the probability of complete, the
-  call's round trip). A client may ignore it.
+- `{type:"check", msg, p, ms, words, late}`: one decide answer (the probability of
+  complete, the call's round trip, the settled words judged, and whether it came after
+  the deadline). `ms` and `late` are measured at the gateway, the decide connection's first
+  dial and the transit back included, so `late` can read true for an answer a cutting
+  daemon gave just under the deadline. A client may ignore it.
+- `{type:"unsent", msg, words, reason}`: words of message `msg` were not sent: a yes held
+  back by the speaking window or mute (`muted`), a yes on words that changed while it was
+  asked (`late-changed`), a yes whose hand-off failed without reaching the aria
+  (`send-failed`: the figaro refused it, or the user's upstream was down), the session
+  ending with pending words after a no (`no`), or ending before those words were judged
+  (`ended`). Each reason other than `ended` holds only while the pending settled words are
+  the ones that answer was on. It comes only after `ready`, before `done` or `error`, never on
+  `cancel` or when the client leaves, and never while a hand-off is in flight. Counts
+  only, never the words.
+- `{type:"sending", msg}`: a yes started the hand-off of message `msg`; `sent` or an
+  error follows.
 - `{type:"sent", msg, text}`: the aria took `text` as a prompt. No partial of `msg`
   follows it. After a clear during the hand-off, partials of a later message can
   precede it.
 - `{type:"stop", text, source}`: the rule changed on the form since the last read.
-- `{type:"done", msg, text}`: after `end`; `text` is the unsent remainder. Close 1000.
+- `{type:"done", msg, text, maybe_sent?}`: after `end`; `text` is the unsent remainder.
+  `maybe_sent: true` when a hand-off in flight was lost with its outcome unknown: the
+  words are kept, and they may also have reached the figaro. Close 1000. An `error` after
+  such a hand-off carries `maybe_sent: true` the same way.
 - `{type:"error", code, text, msg, kept}`, then close 1011 (1008 for `bad-request`);
   `kept` is the unsent remainder; the close reason is the code. A failure during a hand-off waits for it (at most
   15 s): if the aria took the words, `sent` comes first and `kept` never holds them;
   if not, `kept` does. Never both. Codes: `bad-request`, `busy`, `idle` (no audio frame
   for 10 s), `too-long` (2 hours, or one message over 40000 characters), `speech`,
-  `unreachable`, `stop` (the form could not be read), `decide`, `send` (the aria
-  refused the prompt), and `bad-aria` (the `aria` query field is not
+  `unreachable`, `stop` (the form could not be read), `decide`, `budget`, `send` (the aria
+  refused the prompt), `send-unknown` (the outcome is unknown: the words may have been
+  sent; `maybe_sent: true`), and `bad-aria` (the `aria` query field is not
   `<store>/<32 hex>` of this gateway's store, or has anything after the id; close
   1008).
 
 A socket is one session: a client that reconnects starts again at message 1.
 
+Per decide: `handsfree: decide p=<2dp> settled=true words=<n> ms=<n> late=<bool>`, or for a
+cut `decide p=none ... late=true cut=true (N in a row)`; per send `handsfree: sent msg=<n>
+words=<n> via=decide`; per unsent message `handsfree: not sent msg=<n> words=<n>
+reason=<no|late-changed|muted|send-failed|ended>`. Counts only.
 Log lines: `handsfree: open aria= lang=` for every upgrade (the aria's first 8 hex, or
 `invalid`), `handsfree: refused code= close= reason=` for every refusal before the
 session starts, `handsfree: error code= close= after ...` for every failure,
@@ -255,9 +326,18 @@ row)`, `handsfree: speech stream N retired after`, and one closing line (`ended`
 
 ## /audio frames
 
+`/audio/<aria>?follow=say` is the hands-free reader. On such a socket nothing is
+spoken unasked: the live follow below never speaks to it, and the gateway
+synthesizes nothing for it until it sends `say`. `ready` then carries
+`follow:"say"`. Its `say` also takes a turn that is still running (below), its
+`cancel` stops only its own say, and a hands-free socket of the same figchat
+session and aria watches its says (started, each chunk relayed, ended) to place
+its speaking window.
+
 Server to client, text (JSON):
 
-- `{type:"ready", aria, store}` once the follow is live. Finished turns are never
+- `{type:"ready", aria, store, follow?}` once the follow is live (`follow:"say"` on a
+  `?follow=say` socket). Finished turns are never
   spoken. A turn already running when the follow starts is spoken **from the join
   point on**: the text its open message holds at that moment counts as heard, and
   what arrives after it is spoken (a sentence cut in half by the join is spoken
@@ -290,7 +370,12 @@ Server to client, text (JSON):
   key answers 404 until something speaks the whole turn; ask with `say`.
 - `{type:"audio.cancel", turn, key, why}`; `why` is `new-turn`, `interrupt` or
   `client`. No `audio.end` follows.
+- `{type:"audio.end", turn, key?, cut:true, ...}` when a say passed its character
+  cap: the gateway stopped at the last sentence end before it, spoke "The rest is
+  on screen.", and sent nothing after the cut to speech.
 - `{type:"error", turn?, code, text}`: `code` is `speech` (that turn's audio is over),
+  `budget` (this socket's or the gateway's daily character budget is spent; nothing
+  more is synthesized for it),
   or on attach `aria_gone`, `denied`, `unavailable`, or `store` for a store this
   gateway does not serve, after which the socket closes.
 
@@ -313,6 +398,23 @@ Client to server:
   `open` (still running: live audio covers it), `silent` (no output prose), `busy`
   (a say is already running on this socket), `speech` (synthesis failed), `upstream`
   (the turn could not be read).
+- On a `?follow=say` socket, `say` on a running turn speaks what the turn holds and
+  then follows it live, sentence by sentence, until it seals (`audio.end`), is
+  interrupted (`audio.cancel why:"interrupt"`) or a newer turn opens (it ends).
+  `audio.start` then carries `live:true` and no `key`: a live say is not stored
+  under the turn's key. Each run of prose gets its own speech session: a non-prose
+  node (a tool call) or `--say-run-idle-ms` without new prose ends the run, and the
+  next prose opens the next one, so a long tool run never holds a speech session
+  open. The client still sees one `audio.start`, contiguous offsets and one
+  `audio.end`. A running turn that ends without prose answers `silent`.
+
+Limits on every say and the live follow, counted as characters written to speech:
+`--say-max-chars` per say (default 3000; past it the cut above),
+`--say-session-chars` per `/audio` socket (default 50000) and `--say-daily-chars`
+per gateway per day (default 200000), counted as `tts-chars` in the gateway's daily
+counters (persisted under `$STATE_DIRECTORY` when systemd sets one). Past a budget
+the say or turn ends with `error budget`. A say on a plain socket goes through the
+same path and the same caps.
 
 Prose is fed to speech from the first sentence (a terminator followed by space, a
 newline, or 160 characters), not when a node closes. Thinking, tools, steering
@@ -320,14 +422,57 @@ newline, or 160 characters), not when a node closes. Thinking, tools, steering
 daemon's `turn.done`: `interrupted` cancels the audio (`why: "interrupt"`), any
 other end finishes it. Markdown stripping is the speech service's.
 
+## Reading a tapped input message
+
+Both default-follow and `follow=say` authenticated `/audio/<aria>` sockets
+advertise `input:true` in their `ready` frame. Absent means false. A client MUST
+NOT enable input actions or send an input selector until it has seen `input:true`
+on that connection. Queued input selectors wait for negotiation on reconnect,
+never fall back to a reply say, and remain disabled on old/rolled-back gateways.
+Reply actions are unchanged.
+
+On that socket send `{type:"say",turn:T,source:"input",from:0,part:P}`.
+There is no text field.
+`part` is the original `inquiry_segments` ordinal; when that list is absent or
+empty, `inquiry` is part 0. The gateway reads the turn head under the attended
+aria's existing authorization, validates the selector, and speaks only that
+input text, never the reply. Input is finite even if the reply is still running.
+The native inquiry anchor is `from:0`; other values are refused, not interpreted
+as output nodes. Missing/empty parts, unknown sources, extra fields (including
+text), invalid ordinals and orphan selector fields produce `bad-selector`.
+
+Every input start/chunk/end/stored/cancel/error frame carries
+`{turn:T,source:"input",from:0,part:P}`. Format, PCM chunk framing, voice,
+filtering and all character budgets are unchanged. Input node is 0, not an
+output highlight. Reply requests and frame identities remain unchanged.
+
+Input cache keys are `<store>/<aria>:<turn>/input-0-<part>/out`, distinct from
+reply `/out` and STT `/in`. They are replayable through the existing
+`/audio/key/<key>` route. The gateway translates them to domain-separated SHA256
+speech aliases in the speech service's existing grammar; no speech upgrade is
+needed. Validation/read happens before stored lookup. A repeated input request
+can return `audio.stored` but never a reply or sibling part's cache.
+
+Feed and player identity must include aria, turn, source, from and part (source
+is output by default). On a dedicated socket `{type:"cancel"}` still works. On
+a shared socket send `{type:"cancel",turn:T,source:"input",from:0,part:P}` to
+cancel only that pending/running job. A stale cancellation cannot stop a later
+part or reply. Closing the socket cancels its own job. Reply cancellation can
+also specify its turn alone.
+
 ## Log
 
 Each `/audio` connection writes to stderr (the journal), never a token or query
-string: `audio: connect aria= user=` (and `store=` when the client named one),
+string: `audio: connect aria= user=` (and `store=` when the client named one, `follow=say` on
+a say-only socket); `aria=` is the first 8 hex of the aria id, and no line carries
+the full id or the turn key
+(daemon text quoted in a line has every 32-hex id cut to its first 8),
 `audio: dialing the upstream`, `audio: follow ready` or `audio: follow failed code=
 text=` with the refusal verbatim, `turn seen`, `tts open`, `tts done` / `tts error`
 / `turn cancelled` with chunk and byte counts (a say logs `say seen`, `say aria= turn=
-chunks= bytes=`, `say stored`, `say refused ... code=`, `say failed code=speech`), and `audio: closed code= reason=
+chunks= bytes=`, `say stored`, `say refused ... code=`, `say failed code=speech`; a
+follow=say say logs `say seen ... live`, `tts open ... run=`, `say cut`, `say done
+runs= chars= bytes=`, `say cancelled why=` and `say failed code=`), and `audio: closed code= reason=
 json= binary=` with the frame counts sent.
 
 Each `/rpc` socket logs one line per call it passes to the upstream, `upstream: call

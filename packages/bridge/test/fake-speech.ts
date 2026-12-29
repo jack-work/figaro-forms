@@ -19,6 +19,8 @@ export interface FakeSpeech {
   pcmPerText: number;
   audioId: string;
   rejectVoice: boolean;
+  failAfterFirstAudio: boolean;
+  readonly heldEnds: (() => void)[];
   holdUrl: string | undefined;
   readonly replays: { url: string; range: string | undefined; session?: string | undefined }[];
   readonly clips: { url: string; contentType: string | undefined; body: Buffer; session?: string | undefined; traceparent?: string | undefined }[];
@@ -33,6 +35,13 @@ export interface FakeSpeech {
   streamFailAfter: number | undefined;
   streamScript: Record<string, unknown>[][][] | undefined;
   streamClosesOnEnd: boolean;
+  streamLateFinal: string | undefined;
+  streamPhrases: string[] | undefined;
+  phrasesHeard: number;
+  streamIdleMs: number | undefined;
+  streamBusyFrom: number | undefined;
+  firstReadyAfterMs: number | undefined;
+  dropStream(how: "error" | "done" | "close"): boolean;
   stop(): Promise<void>;
 }
 
@@ -43,6 +52,8 @@ export interface SttStreamCall {
   readonly socket: WebSocket;
   readonly session: string | undefined;
   closed: boolean;
+  closedBy?: "gateway" | "speech";
+  closeCode?: number;
 }
 
 export const streamWords = ["hello", "figaro", "how", "are", "you"];
@@ -54,7 +65,15 @@ export async function startFakeSpeech(): Promise<FakeSpeech> {
   const calls: SpeechCall[] = [];
   const server = createServer();
   const ws = new WebSocketServer({ noServer: true });
-  const fake: FakeSpeech = { path, calls, pcmPerText: 480, audioId: "a-1", rejectVoice: false, holdUrl: undefined, replays: [], clips: [], lookups: [], streamAudioId: "clip-2", attached: [], sttStatus: 200, keyed: {}, sttReply: { text: "hello figaro", duration_ms: 1200, audio_id: "clip-1" }, streams: [], streamReady: true, streamFailAfter: undefined, streamScript: undefined, streamClosesOnEnd: true, stop: () => new Promise((ok) => { for (const c of [...calls, ...fake.streams]) c.socket.terminate(); server.close(() => ok()); server.closeAllConnections(); }) };
+  const fake: FakeSpeech = { path, calls, pcmPerText: 480, audioId: "a-1", rejectVoice: false, failAfterFirstAudio: false, heldEnds: [], holdUrl: undefined, replays: [], clips: [], lookups: [], streamAudioId: "clip-2", attached: [], sttStatus: 200, keyed: {}, sttReply: { text: "hello figaro", duration_ms: 1200, audio_id: "clip-1" }, streams: [], streamReady: true, streamFailAfter: undefined, streamScript: undefined, streamClosesOnEnd: true, streamLateFinal: undefined, streamPhrases: undefined, phrasesHeard: 0, streamIdleMs: undefined, streamBusyFrom: undefined, firstReadyAfterMs: undefined, dropStream: (how) => {
+    const s = [...fake.streams].reverse().find((x) => !x.closed);
+    if (!s) return false;
+    s.closedBy = "speech";
+    if (how === "error") s.socket.send(JSON.stringify({ type: "error", code: "speech", text: "recognition failed" }));
+    if (how === "done") s.socket.send(JSON.stringify({ type: "done", audio_id: fake.streamAudioId, duration_ms: 0, text: "" }));
+    s.socket.close(how === "done" ? 1000 : 1011);
+    return true;
+  }, stop: () => new Promise((ok) => { for (const c of [...calls, ...fake.streams]) c.socket.terminate(); server.close(() => ok()); server.closeAllConnections(); }) };
   server.on("request", (req, res) => {
     const session = typeof req.headers["x-figchat-session"] === "string" ? req.headers["x-figchat-session"] : undefined;
     const attach = req.method === "POST" ? /^\/audio\/([^/?]+)\/key\?key=(.+)$/.exec(req.url ?? "") : null;
@@ -107,10 +126,18 @@ export async function startFakeSpeech(): Promise<FakeSpeech> {
         const f = JSON.parse(data.toString()) as Record<string, unknown>;
         call.frames.push(f);
         if (typeof f.text === "string" && fake.pcmPerText > 0) socket.send(fakePcm(fake.pcmPerText));
-        if (f.end === true && !(fake.holdUrl && url.includes(fake.holdUrl))) {
+        if (typeof f.text === "string" && fake.failAfterFirstAudio) {
+          socket.send(JSON.stringify({ error: "speech failed" }));
+          socket.close();
+          return;
+        }
+        if (f.end !== true) return;
+        const finish = (): void => {
           socket.send(JSON.stringify({ audio_id: fake.audioId }));
           socket.close();
-        }
+        };
+        if (fake.holdUrl && url.includes(fake.holdUrl)) fake.heldEnds.push(finish);
+        else finish();
       });
     });
   });
@@ -121,13 +148,59 @@ export async function startFakeSpeech(): Promise<FakeSpeech> {
 function answerStream(fake: FakeSpeech, url: string, socket: WebSocket, session: string | undefined): void {
   const call: SttStreamCall = { url, audio: [], frames: [], socket, session, closed: false };
   const script = fake.streamScript?.[fake.streams.length];
+  const index = fake.streams.length;
   fake.streams.push(call);
-  socket.on("close", () => (call.closed = true));
-  if (fake.streamReady) socket.send(JSON.stringify({ type: "ready" }));
+  socket.on("close", (code) => {
+    call.closed = true;
+    call.closedBy ??= "gateway";
+    call.closeCode = code;
+  });
   const send = (f: Record<string, unknown>): void => socket.send(JSON.stringify(f));
+  if (fake.streamBusyFrom !== undefined && index >= fake.streamBusyFrom) {
+    call.closedBy = "speech";
+    send({ type: "error", code: "busy", text: "speech busy" });
+    socket.close(1011);
+    return;
+  }
+  const ready = (): void => {
+    if (!call.closed) socket.send(JSON.stringify({ type: "ready" }));
+  };
+  if (fake.streamReady && index === 0 && fake.firstReadyAfterMs !== undefined) setTimeout(ready, fake.firstReadyAfterMs);
+  else if (fake.streamReady) ready();
+  let idle: ReturnType<typeof setTimeout> | undefined;
+  const quiet = (): void => {
+    clearTimeout(idle);
+    if (fake.streamIdleMs === undefined) return;
+    idle = setTimeout(() => {
+      if (call.closed) return;
+      call.closedBy = "speech";
+      send({ type: "error", code: "idle", text: "no audio" });
+      socket.close(1011);
+    }, fake.streamIdleMs);
+  };
+  quiet();
+  socket.on("close", () => clearTimeout(idle));
+  let heard = 0;
+  let run: { start: number; bytes: number; text: string | undefined } | undefined;
+  const recognise = (b: Buffer): void => {
+    const voiced = b.some((x) => x !== 0);
+    if (voiced) {
+      if (!run) {
+        run = { start: heard, bytes: 0, text: fake.streamPhrases?.[fake.phrasesHeard++] };
+        if (run.text !== undefined) send({ type: "partial", text: run.text, offset_ms: run.start / 32 });
+      }
+      run.bytes += b.length;
+    } else if (run) {
+      if (run.text !== undefined) send({ type: "final", text: run.text, offset_ms: run.start / 32, duration_ms: run.bytes / 32 });
+      run = undefined;
+    }
+    heard += b.length;
+  };
   socket.on("message", (data, binary) => {
     if (binary) {
+      quiet();
       call.audio.push(data as Buffer);
+      if (fake.streamPhrases) return recognise(data as Buffer);
       const n = call.audio.length;
       if (fake.streamFailAfter !== undefined && n >= fake.streamFailAfter) {
         send({ type: "error", code: "speech", text: "recognition failed" });
@@ -143,7 +216,10 @@ function answerStream(fake: FakeSpeech, url: string, socket: WebSocket, session:
     }
     const f = JSON.parse(data.toString()) as Record<string, unknown>;
     call.frames.push(f);
-    if (f.type === "cancel") socket.close(1000);
+    if (f.type === "cancel") {
+      if (fake.streamLateFinal !== undefined) send({ type: "final", text: fake.streamLateFinal, offset_ms: 0, duration_ms: 0 });
+      socket.close(1000);
+    }
     if (f.type === "end" && fake.streamScript) {
       send({ type: "done", audio_id: fake.streamAudioId, duration_ms: 0, text: "" });
       if (fake.streamClosesOnEnd) socket.close(1000);

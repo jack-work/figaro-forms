@@ -91,7 +91,7 @@ function get(port: number, path: string): Promise<number> {
 }
 
 describe("dictation audio", () => {
-  it("keys the dictation a qua names to the turn that qua opens, so /in plays, and passes no dictation to figaro", async () => {
+  it("keys the dictation a qua names to the turn that qua opens, so /in plays, and passes neither dictation nor the hands-free mark to figaro", async () => {
     const { fake, speech, port, lines } = await rig();
     await dictate(port, sa);
     await send(port, sa, "what I said", clip);
@@ -99,8 +99,9 @@ describe("dictation audio", () => {
     fake.openTurn(id, 5, "what I said");
     await until("the clip keyed", () => speech.attached.length === 1);
     expect(speech.attached).toEqual([{ audioId: clip, key: `gluck/${id}:5/in` }]);
-    const keyed = `dictation keyed audio_id=${clip} key=gluck/${id}:5/in session=${sa}`;
+    const keyed = `dictation keyed audio_id=${clip} key=gluck/${id.slice(0, 8)}:5/in session=${sa}`;
     await until("the keyed line", () => lines.includes(keyed));
+    expect(lines.filter((l) => l.startsWith("dictation") && l.includes(id))).toEqual([]);
     expect(await get(port, `/audio/key/gluck/${id}%3A5/in`)).toBe(200);
     expect(speech.replays.at(-1)).toMatchObject({ url: `/audio/key/gluck/${id}:5/in`, range: "bytes=0-1" });
   });

@@ -4,8 +4,9 @@ import type { AudioHub } from "./audio.js";
 import { noTracer, parseTraceparent, type Span, type Tracer } from "./trace.js";
 import { fold, type AttachStore } from "./attach.js";
 import { audioIdPattern } from "./dictation.js";
-import { allowed, forbiddenField, queueDispositions } from "./methods.js";
+import { allowed, forbiddenField, namedParams, queueDispositions } from "./methods.js";
 import { noSession } from "./session.js";
+import { cutIds } from "./ids.js";
 import { HeldListings, prepareListing, searchOf, searchRows, type Listing, type Search } from "./search.js";
 
 const loggedAria = /^@?[A-Za-z0-9_-]{1,64}$/;
@@ -17,7 +18,7 @@ function refuse(ws: WebSocket, id: unknown, message: string): void {
 }
 
 export function redact(text: string): string {
-  return text.replace(/(\w+:\/\/)[^@/\s]*@/g, "$1").replace(/\?[^\s"')]*/g, "");
+  return cutIds(text.replace(/(\w+:\/\/)[^@/\s]*@/g, "$1").replace(/\?[^\s"')]*/g, ""));
 }
 
 export function proxyUpstream(ws: WebSocket, dial: Dial, hub: AudioHub | undefined, log: (line: string) => void = () => {}, session: string = noSession, tracer: Tracer = noTracer, attachments?: AttachStore, maxFrame: number = 1 << 20): void {
@@ -193,6 +194,10 @@ export function proxyUpstream(ws: WebSocket, dial: Dial, hub: AudioHub | undefin
       refuse(ws, frame.id ?? null, `gateway: ${name} is not allowed`);
       return;
     }
+    if (!namedParams(frame.method, frame.params)) {
+      refuse(ws, frame.id ?? null, `gateway: ${frame.method} params must be an object of named fields`);
+      return;
+    }
     const field = forbiddenField(frame.method, frame.params);
     if (field !== undefined) {
       refuse(ws, frame.id ?? null, `gateway: ${frame.method} may not carry ${field}; the gateway passes only the fields a plain call needs (no form patch on qua or fork, no outfit, seat, study or abdication)`);
@@ -269,7 +274,7 @@ export function proxyUpstream(ws: WebSocket, dial: Dial, hub: AudioHub | undefin
       if (params && (frame.method === "figaro.qua" || asked !== undefined)) params.traceparent = sp.traceparent;
       if (frame.method === "figaro.qua" && typeof aria === "string") hub?.noteTrace(aria, sp.context);
     }
-    forward(JSON.stringify(frame));
+    forward(JSON.stringify({ jsonrpc: "2.0", id: frame.id, method: frame.method, params: frame.params }));
   });
 }
 

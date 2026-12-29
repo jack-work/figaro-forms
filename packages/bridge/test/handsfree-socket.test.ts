@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import WebSocket from "ws";
 import type { Dial, SocketEvents } from "figaro-forms";
 import { startGateway } from "../src/gateway.js";
+import { SayRegistry } from "../src/say-window.js";
+import { handsFreeParam } from "../src/handsfree.js";
 import { speechOverSocket } from "../src/speech.js";
 import { FakeAria, tick } from "../../figaro-forms/test/aria/fake-aria.js";
 import { fakePcm, startFakeSpeech } from "./fake-speech.js";
@@ -16,7 +18,10 @@ type Step =
   | { next: true }
   | { dropUser: true }
   | { restoreUser: true }
-  | { speechClosed: "allButLast" };
+  | { speechClosed: "allButLast" }
+  | { endAndClose: true }
+  | { say: number }
+  | { sayEnded: "end" | "cancel" | "error" | "left" };
 
 interface Gateway {
   readonly secret: string;
@@ -29,32 +34,36 @@ interface Gateway {
 
 interface Row {
   readonly name: string;
-  readonly form: { stop?: string } | "refused";
+  readonly form: { stop?: string; log?: "unreadable" | { stop?: Record<string, unknown>; system?: Record<string, unknown> } } | "refused";
   readonly decide: { p: number } | { error: string };
   readonly qua?: "refused";
+  readonly quaRefusal?: string;
   readonly speech: Record<string, unknown>[][][];
   readonly speechFailAfter?: number;
   readonly speechReady?: boolean;
   readonly speechClosesOnEnd?: boolean;
   readonly speechMissing?: boolean;
+  readonly speechLateFinal?: string;
   readonly userDelayMs?: Record<string, number>;
+  readonly decideDelayMs?: number;
   readonly query?: string;
   readonly headers?: Record<string, string>;
   readonly hf?: Record<string, unknown>;
-  readonly codeDefaults?: boolean;
   readonly steps: Step[];
   readonly settleMs?: number;
   readonly expect: {
-    readonly types: string[];
+    readonly types: string[] | null;
     readonly frames?: Record<string, Record<string, unknown>>;
     readonly close: number;
     readonly reason?: string;
     readonly logs?: string[];
     readonly opens?: number;
+    readonly noLog?: string[];
+    readonly clientFrames?: number[];
     readonly decideKeys?: string[];
     readonly deadlineMs?: number;
     readonly quas: string[];
-    readonly decides: number;
+    readonly decides: number | null;
     readonly speechControl?: Record<string, unknown>[][];
   };
 }
@@ -86,35 +95,35 @@ function dial(port: number, query: string, headers: Record<string, string>) {
   return { ws, got, closed, opened };
 }
 
+function delayed(sock: { send(f: string): void; close(): void }, delays: Record<string, number>) {
+  return {
+    send: (f: string) => {
+      const method = /"method":"([^"]+)"/.exec(f)?.[1] ?? "";
+      const ms = delays[method];
+      if (ms === undefined) sock.send(f);
+      else
+        setTimeout(() => {
+          try {
+            sock.send(f);
+          } catch {
+            return;
+          }
+        }, ms);
+    },
+    close: () => sock.close(),
+  };
+}
+
 function userDial(fake: FakeAria, row: Row, state: { down: boolean; live: SocketEvents | undefined }): Dial {
   return async (events) => {
     if (state.down) throw new Error("upstream down");
     state.live = events;
-    const sock = await fake.dial(events);
-    const delays = row.userDelayMs ?? {};
-    return {
-      send: (f: string) => {
-        const method = /"method":"([^"]+)"/.exec(f)?.[1] ?? "";
-        const ms = delays[method];
-        if (ms === undefined) sock.send(f);
-        else
-          setTimeout(() => {
-            try {
-              sock.send(f);
-            } catch {
-              return;
-            }
-          }, ms);
-      },
-      close: () => sock.close(),
-    };
+    return delayed(await fake.dial(events), row.userDelayMs ?? {});
   };
 }
 
-function hfOptions(row: Row, own: FakeAria): Record<string, unknown> {
-  const merged: Record<string, unknown> = { outfit: g.outfit, decideUpstream: () => own.dial, ...g.hf, ...row.hf };
-  if (row.codeDefaults) delete merged.enabled;
-  return merged;
+function ownDial(fake: FakeAria, row: Row): Dial {
+  return async (events) => delayed(await fake.dial(events), row.decideDelayMs === undefined ? {} : { "figaro.decide": row.decideDelayMs });
 }
 
 async function run(row: Row) {
@@ -124,17 +133,26 @@ async function run(row: Row) {
   speech.streamFailAfter = row.speechFailAfter;
   speech.streamReady = row.speechReady ?? true;
   speech.streamClosesOnEnd = row.speechClosesOnEnd ?? true;
+  speech.streamLateFinal = row.speechLateFinal;
   const asUser = new FakeAria();
   const own = new FakeAria();
   asUser.addAria(g.aria);
   if (row.form === "refused") asUser.refuseForm.set(g.aria, { code: -32020, message: "refused" });
   else asUser.forms.set(g.aria, { value: row.form.stop === undefined ? { name: "invented" } : { system: { handsfree: { stop: row.form.stop } } }, version: 1, incarnation: 1 });
-  if (row.qua === "refused") asUser.refuseQua.set(g.aria, { code: -32020, message: "refused" });
+  const logOf = row.form === "refused" ? undefined : row.form.log;
+  if (logOf !== "unreadable") {
+    asUser.answers.set('figaro.form.log ["system.handsfree.stop"]', { records: [logOf?.stop ?? { version: 2, by: { principal: "user:1000" }, patch: {} }] } as never);
+    asUser.answers.set('figaro.form.log ["system"]', { records: [logOf?.system ?? logOf?.stop ?? { version: 2, by: { principal: "user:1000" }, patch: {} }] } as never);
+  }
+  if (row.qua === "refused") asUser.refuseQua.set(g.aria, { code: -32020, message: row.quaRefusal ?? "refused" });
+  if ("error" in row.decide) own.refuseMethod.set("figaro.decide", { code: -32000, message: row.decide.error });
   if ("p" in row.decide) own.answers.set("figaro.decide", { kind: "yes_no", rows: [{ option: "yes", probability: row.decide.p }, { option: "no", probability: 1 - row.decide.p }] });
   const state = { down: false, live: undefined as SocketEvents | undefined };
   const logs: string[] = [];
   const speechPath = row.speechMissing ? `${speech.path}.missing` : speech.path;
+  const sayRegistry = new SayRegistry();
   const gw = await startGateway({
+    sayRegistry,
     listen: { port: 0 },
     edge: { secret: g.secret, admin: g.admin, peers: ["127.0.0.1"] },
     upstream: () => userDial(asUser, row, state),
@@ -142,7 +160,7 @@ async function run(row: Row) {
     speechSocket: speechPath,
     store: g.store,
     log: (line) => logs.push(line),
-    handsfree: hfOptions(row, own) as never,
+    handsfree: { outfit: g.outfit, decideUpstream: () => ownDial(own, row), ...g.hf, ...row.hf } as never,
   });
   cleanups.push(() => gw.close());
   const addr = gw.server.address();
@@ -157,6 +175,14 @@ async function run(row: Row) {
       await until(step.until, () => c.got.filter((f) => f.type === type).length >= Number(n ?? 1));
     } else if ("sleep" in step) await tick(step.sleep);
     else if ("text" in step) c.ws.send(JSON.stringify(step.text));
+    else if ("say" in step) {
+      for (const w of sayRegistry.watchers("-", g.aria)) w.chunk(1, step.say, Date.now());
+    } else if ("sayEnded" in step) {
+      for (const w of sayRegistry.watchers("-", g.aria)) w.ended(1, step.sayEnded);
+    } else if ("endAndClose" in step) {
+      c.ws.send(JSON.stringify({ type: "end" }));
+      c.ws.close(1000);
+    }
     else if ("second" in step) {
       const second = dial(port, query, {});
       expect((await second.closed).code).toBe(1011);
@@ -179,26 +205,30 @@ async function run(row: Row) {
 }
 
 const said = (row: Row): string[] => [
-  ...row.speech.flat(2).map((f) => String(f.text ?? "")),
+  ...row.speech.flat(2).filter((f) => f.type === "partial" || f.type === "final").map((f) => String(f.text ?? "")),
   ...(row.form !== "refused" && row.form.stop !== undefined ? [row.form.stop] : []),
 ].filter((t) => t.trim() !== "");
 
 describe("WS /stt/handsfree (fixtures/handsfree-socket.json)", () => {
   it.each(fixture.rows.map((r) => [r.name, r] as const))("%s", async (_name, row) => {
     const got = await run(row);
-    expect(got.got.map((f) => f.type)).toEqual(row.expect.types);
+    if (process.env.HANDSFREE_DUMP) console.log(JSON.stringify({ name: row.name, types: got.got.map((f) => f.type), unsent: got.got.filter((f) => f.type === "unsent") }));
+    if (row.expect.types !== null) expect(got.got.map((f) => f.type)).toEqual(row.expect.types);
+    for (const st of got.speech.streams) expect(st.frames.map((f) => f.type)).not.toContain("end");
     for (const [type, want] of Object.entries(row.expect.frames ?? {})) expect(got.got.find((f) => f.type === type)).toMatchObject(want);
     expect(got.close.code).toBe(row.expect.close);
     if (row.expect.reason !== undefined) expect(got.close.reason).toBe(row.expect.reason);
     for (const pattern of row.expect.logs ?? []) expect(got.logs.some((line) => new RegExp(pattern).test(line))).toBe(true);
     expect(got.logs.filter((line) => line.startsWith("handsfree: open "))).toHaveLength(row.expect.opens ?? 1);
     for (const line of got.logs) expect(line).not.toContain(g.aria);
-    expect(got.quaCalls.map((x) => ({ figaro_id: x.params.figaro_id, text: x.params.text }))).toEqual(row.expect.quas.map((text) => ({ figaro_id: g.aria, text })));
-    expect(got.decideCalls).toHaveLength(row.expect.decides);
+    if (row.expect.clientFrames) expect(got.speech.streams.map((st) => st.audio.filter((b) => b.some((x) => x !== 0)).length)).toEqual(row.expect.clientFrames);
+    for (const pattern of row.expect.noLog ?? []) expect(got.logs.filter((line) => new RegExp(pattern).test(line))).toEqual([]);
+    expect(got.quaCalls.map((x) => x.params)).toEqual(row.expect.quas.map((text) => ({ figaro_id: g.aria, text, [handsFreeParam]: true })));
+    if (row.expect.decides !== null) expect(got.decideCalls).toHaveLength(row.expect.decides);
     expect(got.delegatedDecides).toBe(0);
     expect(got.ownOther).toBe(0);
     for (const d of got.decideCalls) {
-      expect(Object.keys(d.params).sort()).toEqual(row.expect.decideKeys ?? ["context", "outfit", "question"]);
+      expect(Object.keys(d.params).sort()).toEqual(row.expect.decideKeys ?? ["context", "deadline_ms", "outfit", "question"]);
       if (row.expect.deadlineMs !== undefined) expect(d.params.deadline_ms).toBe(row.expect.deadlineMs);
       expect(d.params.outfit).toBe(g.outfit);
     }

@@ -1,13 +1,19 @@
-import type { Anchor, AppliedFrame, AriaClient, AriaStream, Message, Node, TurnEnd } from "figaro-forms/aria";
+import type { Anchor, AppliedFrame, AriaClient, AriaStream, InquirySegment, Message, Node, TurnEnd } from "figaro-forms/aria";
 import { pcmFormat, type SpeechDial, type SpeechSession } from "./speech.js";
 import { takeSentences } from "./sentences.js";
 import { redact } from "./proxy.js";
+import { shortAria } from "./ids.js";
 import { sessionField, sessionList } from "./session.js";
 import { noTracer, type Span, type SpanContext, type Tracer } from "./trace.js";
 import type { Metrics } from "./metrics.js";
+import { Say as LiveSay, defaultSayLimits, type Budget, type SayLimits, type SayStop } from "./say.js";
+import type { SayRegistry } from "./say-window.js";
+import { inputSelector, inputKey, sayFields, speechKey, type InputSelector } from "./audio-selector.js";
 
 export interface AudioListener {
   readonly session?: string;
+  readonly sayOnly?: boolean;
+  readonly budget?: Budget;
   json(frame: Record<string, unknown>): void;
   binary(pcm: Buffer): void;
 }
@@ -22,6 +28,9 @@ export interface AudioHubOptions {
   readonly tracer?: Tracer;
   readonly metrics?: Metrics;
   readonly leaveGraceMs?: number;
+  readonly registry?: SayRegistry;
+  readonly sayLimits?: Partial<SayLimits>;
+  readonly daily?: Budget;
 }
 
 const traceJoinMs = 120_000;
@@ -35,7 +44,6 @@ export function audioKey(store: string, aria: string, turn: number): string {
 }
 
 interface Active {
-  readonly only: AudioListener | undefined;
   readonly turn: number;
   readonly key: string;
   partial: boolean;
@@ -62,12 +70,16 @@ interface Active {
 
 const interruptedReason = /^(interrupt|cancel|abort)/i;
 
-interface Say {
-  cancelled: boolean;
-  active: Active | undefined;
+interface Pending {
+  readonly turn: number;
+  readonly events: ((s: LiveSay) => void)[];
+  stopped: SayStop | undefined;
+  readonly input?: InputSelector;
 }
 
 interface Replayed {
+  readonly inquiry?: string;
+  readonly segments?: readonly InquirySegment[];
   readonly sealed: boolean;
   readonly nodes: Map<number, Node>;
 }
@@ -80,7 +92,9 @@ class Follower {
   private stream: AriaStream | undefined;
   private offs: (() => void)[] = [];
   private finished = 0;
-  private readonly says = new Map<AudioListener, Say>();
+  private readonly lives = new Map<AudioListener, LiveSay>();
+  private readonly pending = new Map<AudioListener, Pending>();
+  private readonly capped = new Set<AudioListener>();
 
   constructor(
     readonly aria: string,
@@ -102,7 +116,7 @@ class Follower {
   }
 
   private baseline(open: Message | undefined): void {
-    if (this.active || !open || open.turn <= this.finished) return;
+    if (this.active || !open || open.turn <= this.finished || this.live().length === 0) return;
     const a = this.begin(open.turn);
     open.nodes.forEach((n, i) => {
       if (spoken(n)) a.texts.set(open.from + i, (n.markdown ?? "").length);
@@ -113,7 +127,7 @@ class Follower {
   detach(client: AriaClient): void {
     for (const off of this.offs.splice(0)) off();
     this.cancel("reaped", false);
-    for (const l of [...this.says.keys()]) this.cancelSay(l, "reaped", false);
+    for (const l of [...this.lives.keys(), ...this.pending.keys()]) this.cancelSay(l, "reaped", false);
     client.release(this.aria);
   }
 
@@ -130,70 +144,131 @@ class Follower {
     a.speech?.cancel();
     a.span?.set("tts.cancelled", why);
     a.span?.end();
-    this.log(`${a.only ? "say" : "turn"} cancelled aria=${this.aria} turn=${a.turn} why=${why} chunks=${a.chunks} bytes=${a.offset}`, this.heard(a));
+    this.log(`turn cancelled aria=${shortAria(this.aria)} turn=${a.turn} why=${why} chunks=${a.chunks} bytes=${a.offset}`, this.heard(a));
     if (tell && a.started) this.tellStarted(a, { type: "audio.cancel", turn: a.turn, key: a.key, why });
     else if (tell && (a.written.length > 0 || a.buf !== "")) this.tell(a, { type: "audio.cancel", turn: a.turn, key: a.key, why });
   }
 
-  cancelSay(listener: AudioListener, why: CancelReason, tell = true): void {
-    const s = this.says.get(listener);
-    if (!s) return;
-    this.says.delete(listener);
-    s.cancelled = true;
-    if (s.active) this.halt(s.active, why, tell);
+  cancelSelected(listener: AudioListener, turn: unknown, selection: Record<string, unknown>): void {
+    const input = inputSelector(selection);
+    if (!sayFields(selection) || (selection.source !== undefined && !input) || !Number.isSafeInteger(turn)) return;
+    const p = this.pending.get(listener);
+    const active = this.lives.get(listener);
+    if ((p && p.turn === turn && p.input?.part === input?.part) || active?.matches(turn, input)) this.cancelSay(listener, "client");
   }
 
-  async say(client: AriaClient, listener: AudioListener, turn: unknown): Promise<void> {
+  forget(listener: AudioListener): void {
+    this.listeners.delete(listener);
+    this.capped.delete(listener);
+  }
+
+  cancelSay(listener: AudioListener, why: CancelReason, tell = true): void {
+    const p = this.pending.get(listener);
+    if (p) {
+      p.stopped = why;
+      this.pending.delete(listener);
+    }
+    this.lives.get(listener)?.cancel(why, tell);
+  }
+
+  async say(client: AriaClient, listener: AudioListener, turn: unknown, selection: Record<string, unknown> = {}): Promise<void> {
+    const input = inputSelector(selection);
     const refuse = (code: string, text: string, why?: string): void => {
-      this.log(`say refused aria=${this.aria} turn=${String(turn)} code=${code}${why ? " " + redact(why) : ""}`, [listener]);
-      listener.json({ type: "error", turn, code, text });
+      this.log(`say refused aria=${shortAria(this.aria)} turn=${typeof turn === "number" && Number.isSafeInteger(turn) ? turn : "invalid"} code=${code}${why ? " " + redact(why) : ""}`, [listener]);
+      listener.json({ type: "error", turn, ...input, code, text });
     };
     if (typeof turn !== "number" || !Number.isSafeInteger(turn) || turn < 1) return refuse("bad-turn", "turn must be a positive integer");
-    if (this.says.has(listener)) return refuse("busy", "a say is already running on this socket");
-    const s: Say = { cancelled: false, active: undefined };
-    this.says.set(listener, s);
+    if (!sayFields({ type: "say", turn, ...selection }) || (selection.source !== undefined && !input)) return refuse("bad-selector", "say identifies a reply turn or an input part; it does not accept text");
+    if (this.lives.has(listener) || this.pending.has(listener)) return refuse("busy", "a say is already running on this socket");
+    return this.sayTurn(client, listener, turn, refuse, input);
+  }
+
+  private async sayTurn(client: AriaClient, listener: AudioListener, turn: number, refuse: (code: string, text: string, why?: string) => void, input?: InputSelector): Promise<void> {
+    const p: Pending = { turn, events: [], stopped: undefined, ...input && { input } };
+    this.pending.set(listener, p);
     const drop = (): void => {
-      if (this.says.get(listener) === s) this.says.delete(listener);
+      if (this.pending.get(listener) === p) this.pending.delete(listener);
     };
     let replayed: Replayed | undefined;
     try {
-      replayed = await this.replay(client, turn);
+      replayed = await this.replay(client, turn, input !== undefined);
     } catch (e) {
       drop();
-      if (!s.cancelled) refuse("upstream", "could not read the turn", e instanceof Error ? e.message : String(e));
+      if (!p.stopped) refuse("upstream", "could not read the turn", e instanceof Error ? e.message : String(e));
       return;
     }
-    if (s.cancelled) return;
+    if (p.stopped) return;
     if (!replayed) {
       drop();
       return refuse("bad-turn", `no turn ${turn}`);
     }
-    if (!replayed.sealed) {
+    const inputText = input ? (replayed.segments?.length ? replayed.segments[input.part]?.text : input.part === 0 ? replayed.inquiry : undefined) : undefined;
+    if (input && (typeof inputText !== "string" || inputText.trim() === "")) {
+      drop();
+      return refuse("bad-selector", "the selected input part is missing or empty");
+    }
+    if (!input && !replayed.sealed && !listener.sayOnly) {
       drop();
       return refuse("open", `turn ${turn} is still running`);
     }
-    const key = audioKey(this.hub.options.store, this.aria, turn);
-    const have = await (this.hub.options.stored?.(key, sessionField(this.sessions([listener]))) ?? Promise.resolve(false)).catch(() => false);
-    if (s.cancelled) return;
-    if (have) {
-      drop();
-      this.log(`say stored aria=${this.aria} turn=${turn}`, [listener]);
-      listener.json({ type: "audio.stored", turn, key });
+    const ids = [...replayed.nodes.keys()].sort((x, y) => x - y);
+    const key = input ? inputKey(this.hub.options.store, this.aria, turn, input) : replayed.sealed ? audioKey(this.hub.options.store, this.aria, turn) : undefined;
+    if (input || replayed.sealed) {
+      if (!input && !ids.some((id) => spoken(replayed.nodes.get(id) as Node))) {
+        drop();
+        return refuse("silent", `turn ${turn} has no output prose`);
+      }
+      const have = await (this.hub.options.stored?.(speechKey(key as string) as string, sessionField(this.sessions([listener]))) ?? Promise.resolve(false)).catch(() => false);
+      if (p.stopped) return;
+      if (have) {
+        drop();
+        this.log(`say stored aria=${shortAria(this.aria)} turn=${turn}`, [listener]);
+        listener.json({ type: "audio.stored", turn, ...input, key });
+        return;
+      }
+    }
+    drop();
+    const o = this.hub.options;
+    const say: LiveSay = new LiveSay({
+      aria: this.aria,
+      turn,
+      key,
+      live: !input && !replayed.sealed,
+      ...(input ? { input, speechKey: speechKey(key as string) as string } : {}),
+      listener,
+      speech: o.speech,
+      voice: (o.voiceOf?.(this.aria) ?? Promise.resolve(undefined)).catch(() => undefined),
+      sessions: this.sessions([listener]),
+      limits: { ...defaultSayLimits, ...o.sayLimits },
+      budgets: [listener.budget, o.daily].filter((b): b is Budget => b !== undefined),
+      watchers: () => o.registry?.watchers(listener.session ?? "", this.aria) ?? [],
+      cursor: () => this.cursor(),
+      log: (line) => this.log(line, [listener]),
+      settled: () => {
+        if (this.lives.get(listener) === say) this.lives.delete(listener);
+      },
+    });
+    this.lives.set(listener, say);
+    this.log(`say seen aria=${shortAria(this.aria)} turn=${turn}${replayed.sealed ? "" : " live"}`, [listener]);
+    if (input) {
+      say.prose(0, inputText as string);
+      say.finish();
       return;
     }
-    const a = this.begin(turn, listener);
-    s.active = a;
-    for (const [id, n] of replayed.nodes) if (spoken(n)) this.prose(a, id, n.markdown ?? "");
-    this.finish(a);
-    if (a.written.length === 0) {
-      drop();
-      return refuse("silent", `turn ${turn} has no output prose`);
+    for (const id of ids) {
+      const n = replayed.nodes.get(id) as Node;
+      if (spoken(n)) say.prose(id, n.markdown ?? "");
+      else say.other(id);
     }
+    for (const ev of p.events) ev(say);
+    if (replayed.sealed) say.finish();
   }
 
-  private async replay(client: AriaClient, turn: number): Promise<Replayed | undefined> {
+  private async replay(client: AriaClient, turn: number, headOnly = false): Promise<Replayed | undefined> {
     const nodes = new Map<number, Node>();
     let found = false;
+    let inquiry: string | undefined;
+    let segments: readonly InquirySegment[] | undefined;
     let sealed = true;
     let at: Anchor = { turn, node: 0 };
     for (;;) {
@@ -201,28 +276,29 @@ class Follower {
       for (const part of page.parts) {
         if (part.turn !== turn) continue;
         found = true;
+        if (part.from === 0) {
+          inquiry ??= part.inquiry;
+          segments ??= part.inquiry_segments;
+        }
         sealed = sealed && part.sealed;
-        (part.nodes ?? []).forEach((n, i) => nodes.set(part.from + i, n));
+        if (!headOnly) (part.nodes ?? []).forEach((n, i) => nodes.set(part.from + i, n));
       }
-      if (!page.next || page.next.turn !== turn) break;
+      if (headOnly || !page.next || page.next.turn !== turn) break;
       at = page.next;
     }
-    return found ? { sealed, nodes } : undefined;
+    return found ? { sealed, nodes, ...(inquiry !== undefined ? { inquiry } : {}), ...(segments ? { segments } : {}) } : undefined;
   }
 
   private tell(a: Active, frame: Record<string, unknown>): void {
-    if (a.only) a.only.json(frame);
-    else this.send(frame);
+    this.send(frame);
   }
 
   private tellStarted(a: Active, frame: Record<string, unknown>): void {
-    for (const l of a.told.keys()) if (l === a.only || this.listeners.has(l)) l.json(frame);
+    for (const l of a.told.keys()) if (this.listeners.has(l)) l.json(frame);
   }
 
   private settle(a: Active): void {
-    if (a.only) {
-      if (this.says.get(a.only)?.active === a) this.says.delete(a.only);
-    } else if (this.active === a) this.active = undefined;
+    if (this.active === a) this.active = undefined;
   }
 
   private log(line: string, from?: Iterable<AudioListener>): void {
@@ -234,7 +310,11 @@ class Follower {
   }
 
   private heard(a: Active): AudioListener[] {
-    return a.only ? [a.only] : [...this.listeners];
+    return this.live();
+  }
+
+  private live(): AudioListener[] {
+    return [...this.listeners].filter((l) => !l.sayOnly && !this.capped.has(l));
   }
 
   private cursor(): number {
@@ -242,20 +322,37 @@ class Follower {
   }
 
   private send(frame: Record<string, unknown>): void {
-    for (const l of this.listeners) l.json(frame);
+    for (const l of this.live()) l.json(frame);
+  }
+
+  private toSays(turn: number, fn: (s: LiveSay) => void): void {
+    for (const s of [...this.lives.values()]) if (s.live && s.turn === turn) fn(s);
+    for (const p of this.pending.values()) if (!p.input && p.turn === turn) p.events.push(fn);
   }
 
   private onFrame(frame: AppliedFrame): void {
     if (frame.source === "push") {
       const next = frame.open?.turn;
       if (next !== undefined && this.active && next > this.active.turn) this.cancel("new-turn");
-      for (const c of frame.nodes) if (spoken(c.node)) this.hear(c.turn, c.id, c.node.markdown ?? "");
+      if (next !== undefined) this.toEarlierSays(next, (s) => s.finish());
+      for (const c of frame.nodes) {
+        if (spoken(c.node)) this.hear(c.turn, c.id, c.node.markdown ?? "");
+        else this.toSays(c.turn, (s) => s.other(c.id));
+      }
+      for (const t of frame.sealed) this.toSays(t, (s) => s.finish());
       return;
     }
     this.rejoin(frame);
   }
 
+  private toEarlierSays(turn: number, fn: (s: LiveSay) => void): void {
+    for (const s of [...this.lives.values()]) if (s.live && s.turn < turn) fn(s);
+    for (const p of this.pending.values()) if (!p.input && p.turn < turn) p.events.push(fn);
+  }
+
   private onTurnEnd(e: TurnEnd): void {
+    const done = e.done;
+    if (!e.replayed && done) this.toSays(e.turn, (s) => (interruptedReason.test(done.reason) ? s.cancel("interrupt") : s.finish()));
     const a = this.active;
     if (!a || a.turn !== e.turn || e.replayed || !e.done) return;
     if (interruptedReason.test(e.done.reason)) this.cancel("interrupt");
@@ -263,11 +360,13 @@ class Follower {
   }
 
   private hear(turn: number, id: number, text: string): void {
+    this.toSays(turn, (s) => s.prose(id, text));
     let a = this.active;
     if (a && turn < a.turn) return;
     if (!a || a.turn !== turn) {
       if (turn <= this.finished) return;
       this.cancel("new-turn");
+      if (this.live().length === 0) return;
       a = this.begin(turn);
     }
     if (a.ended) return;
@@ -277,9 +376,17 @@ class Follower {
   private rejoin(frame: AppliedFrame): void {
     const open = frame.open;
     const held = [...frame.closed, ...(open ? [open] : [])];
+    for (const m of held)
+      m.nodes.forEach((n, i) => {
+        const id = m.from + i;
+        this.toSays(m.turn, (s) => (spoken(n) ? s.prose(id, n.markdown ?? "") : s.other(id)));
+      });
+    for (const t of frame.sealed) this.toSays(t, (s) => s.finish());
+    if (open) this.toEarlierSays(open.turn, (s) => s.finish());
     let a = this.active;
     if (open && open.turn !== a?.turn && open.turn > this.finished) {
       this.cancel("new-turn");
+      if (this.live().length === 0) return;
       a = this.begin(open.turn);
       for (const m of held) {
         if (m.turn !== open.turn) continue;
@@ -300,10 +407,9 @@ class Follower {
     if (frame.sealed.includes(a.turn)) this.finish(a);
   }
 
-  private begin(turn: number, only?: AudioListener): Active {
+  private begin(turn: number): Active {
     const voice = (this.hub.options.voiceOf?.(this.aria) ?? Promise.resolve(undefined)).catch(() => undefined);
     const a: Active = {
-      only,
       turn,
       key: audioKey(this.hub.options.store, this.aria, turn),
       partial: false,
@@ -327,8 +433,8 @@ class Follower {
       carry: Buffer.alloc(0),
       dead: false,
     };
-    if (!only) this.active = a;
-    this.log(`${only ? "say" : "turn"} seen aria=${this.aria} turn=${turn}`, only ? [only] : undefined);
+    this.active = a;
+    this.log(`turn seen aria=${shortAria(this.aria)} turn=${turn}`);
     return a;
   }
 
@@ -358,18 +464,46 @@ class Follower {
     if (a.buf !== "") this.feed(a, a.buf, a.node, a.texts.get(a.node) ?? 0);
     a.buf = "";
     a.ended = true;
-    if (!a.only) this.finished = Math.max(this.finished, a.turn);
+    this.finished = Math.max(this.finished, a.turn);
     if (a.speech) a.speech.end();
     else if (!a.starting) this.settle(a);
   }
 
   private feed(a: Active, text: string, node: number, chars: number): void {
     if (text === "" || a.dead) return;
+    if (!this.charge(a, text.length)) return;
     a.fedNode = node;
     a.fedChars = chars;
     a.written.push(text);
     if (a.speech) a.speech.write(text);
     else this.startSpeech(a);
+  }
+
+  private charge(a: Active, n: number): boolean {
+    const daily = this.hub.options.daily;
+    if (daily && !daily.take(n)) {
+      this.budgetSpent(a);
+      return false;
+    }
+    for (const l of this.heard(a)) {
+      if (!l.budget || l.budget.take(n)) continue;
+      this.capped.add(l);
+      l.json({ type: "error", turn: a.turn, code: "budget", text: "the read-aloud character budget for this socket is spent" });
+    }
+    if (this.live().length === 0) {
+      this.cancel("left", false);
+      return false;
+    }
+    return true;
+  }
+
+  private budgetSpent(a: Active): void {
+    this.settle(a);
+    a.dead = true;
+    a.speech?.cancel();
+    a.span?.end();
+    this.log(`say failed code=budget aria=${shortAria(this.aria)} turn=${a.turn}`, this.heard(a));
+    this.tell(a, { type: "error", turn: a.turn, code: "budget", text: "the read-aloud character budget is spent" });
   }
 
   private startSpeech(a: Active): void {
@@ -387,19 +521,19 @@ class Follower {
     a.dead = true;
     a.span?.fail(redact(text).slice(0, 200));
     a.span?.end();
-    this.log(`${a.only ? "say failed code=speech" : "tts error"} aria=${this.aria} turn=${a.turn} chunks=${a.chunks} text=${redact(text)}`, this.heard(a));
+    this.log(`tts error aria=${shortAria(this.aria)} turn=${a.turn} chunks=${a.chunks} text=${redact(text)}`, this.heard(a));
     this.tell(a, { type: "error", turn: a.turn, code: "speech", text });
   }
 
   private openSpeech(a: Active, voice: string | undefined): void {
     let heard = false;
     const sessions = this.sessions(this.heard(a));
-    a.span ??= (this.hub.options.tracer ?? noTracer).start(a.only ? "say" : "tts", a.only ? undefined : this.hub.traceOf(this.aria), {
+    a.span ??= (this.hub.options.tracer ?? noTracer).start("tts", this.hub.traceOf(this.aria), {
       "figaro.aria": this.aria,
       "tts.turn": a.turn,
       "figchat.session": sessionField(sessions),
     });
-    this.log(`tts open aria=${this.aria} turn=${a.turn} key=${a.key}${voice ? " voice=" + voice : ""}`, this.heard(a));
+    this.log(`tts open aria=${shortAria(this.aria)} turn=${a.turn}${voice ? " voice=" + voice : ""}`, this.heard(a));
     let session: SpeechSession;
     try {
       session = this.openSession(a, voice, () => (heard = true), () => heard);
@@ -426,14 +560,14 @@ class Follower {
           this.settle(a);
           a.span?.set("tts.bytes", a.offset);
           a.span?.end();
-          this.log(`${a.only ? "say" : "tts done"} aria=${this.aria} turn=${a.turn} chunks=${a.chunks} bytes=${a.offset}${audioId !== undefined ? " audio_id=" + audioId : ""}`, this.heard(a));
+          this.log(`tts done aria=${shortAria(this.aria)} turn=${a.turn} chunks=${a.chunks} bytes=${a.offset}${audioId !== undefined ? " audio_id=" + audioId : ""}`, this.heard(a));
           this.tellStarted(a, { type: "audio.end", turn: a.turn, key: a.key, ...(a.partial ? { partial: true } : audioId !== undefined ? { audio_id: audioId } : {}) });
         },
         error: (text) => {
           if (a.dead) return;
           if (voice && !wasHeard() && !a.retried) {
             a.retried = true;
-            this.log(`tts retry without voice aria=${this.aria} turn=${a.turn} text=${redact(text)}`, this.heard(a));
+            this.log(`tts retry without voice aria=${shortAria(this.aria)} turn=${a.turn} text=${redact(text)}`, this.heard(a));
             this.openSpeech(a, undefined);
             return;
           }
@@ -451,9 +585,9 @@ class Follower {
     const out = pcm.subarray(0, even);
     if (!a.started) {
       a.started = true;
-      if (!a.only) this.hub.options.metrics?.ms("figchat.gateway.audio.first_byte_ms", Date.now() - a.seen, { "figchat.session": sessionField(this.sessions(this.heard(a))), "figaro.aria": this.aria });
+      this.hub.options.metrics?.ms("figchat.gateway.audio.first_byte_ms", Date.now() - a.seen, { "figchat.session": sessionField(this.sessions(this.heard(a))), "figaro.aria": this.aria });
     }
-    const start = { type: "audio.start", turn: a.turn, key: a.key, ...(a.only ? { say: true } : {}), ...(a.partial ? { partial: true } : {}), ...pcmFormat, node: a.fedNode, chars: a.fedChars, cursor: this.cursor() };
+    const start = { type: "audio.start", turn: a.turn, key: a.key, ...(a.partial ? { partial: true } : {}), ...pcmFormat, node: a.fedNode, chars: a.fedChars, cursor: this.cursor() };
     const header = { type: "audio.chunk", turn: a.turn, node: a.fedNode, chars: a.fedChars, cursor: this.cursor(), bytes: out.length };
     for (const l of this.heard(a)) {
       let base = a.told.get(l);
@@ -519,7 +653,7 @@ export class AudioHub {
     }
     return () => {
       follower.cancelSay(listener, "left", false);
-      follower.listeners.delete(listener);
+      follower.forget(listener);
       if (follower.listeners.size > 0 || this.followers.get(aria) !== follower) return;
       const reap = (): void => {
         this.reaping.delete(aria);
@@ -539,14 +673,18 @@ export class AudioHub {
 
   cancel(aria: string, why: CancelReason, listener?: AudioListener): void {
     const f = this.followers.get(aria);
-    f?.cancel(why);
+    if (!listener?.sayOnly) f?.cancel(why);
     if (listener) f?.cancelSay(listener, why);
   }
 
-  async say(aria: string, listener: AudioListener, turn: unknown): Promise<void> {
+  cancelSelected(aria: string, listener: AudioListener, turn: unknown, selection: Record<string, unknown>): void {
+    this.followers.get(aria)?.cancelSelected(listener, turn, selection);
+  }
+
+  async say(aria: string, listener: AudioListener, turn: unknown, selection: Record<string, unknown> = {}): Promise<void> {
     const f = this.followers.get(aria);
     if (!f || !this.client) return;
-    await f.say(this.client, listener, turn);
+    await f.say(this.client, listener, turn, selection);
   }
 
   close(): void {

@@ -3,6 +3,7 @@ import { request } from "node:http";
 import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import WebSocket from "ws";
 import { afterEach, describe, expect, it } from "vitest";
 import { webSocketDial } from "figaro-forms";
@@ -12,6 +13,10 @@ import { startGateway, type Gateway } from "../src/gateway.js";
 import { speechOverSocket } from "../src/speech.js";
 import { startFakeSpeech, type FakeSpeech } from "./fake-speech.js";
 import searchFixture from "./fixtures/search.json" with { type: "json" };
+import sayGateway from "./fixtures/say-gateway.json" with { type: "json" };
+import quaForkFields from "./fixtures/gateway-qua-fork-fields.json" with { type: "json" };
+import { SayRegistry } from "../src/say-window.js";
+import { DailyCounters } from "../src/daily-counters.js";
 
 const id = "0123456789abcdef0123456789abcdef";
 const secret = "s".repeat(40);
@@ -72,6 +77,10 @@ function open(url: string, headers: Record<string, string> = good): Promise<WebS
 const collect = (ws: WebSocket): (Record<string, unknown> | Buffer)[] => inbox.get(ws) ?? [];
 
 const ofType = (got: (Record<string, unknown> | Buffer)[], t: string): Record<string, unknown>[] => got.filter((f): f is Record<string, unknown> => !Buffer.isBuffer(f) && f.type === t);
+
+function asTheDaemonReads(frame: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(frame).map(([k, v]) => [k.toLowerCase(), v]));
+}
 
 describe("figaro gateway", () => {
   it("refuses a request without the edge secret, from the wrong user, or from a foreign origin", async () => {
@@ -159,28 +168,33 @@ describe("figaro gateway", () => {
     ]);
   });
 
-  it("refuses a qua or fork that carries a form patch, outfits, seat, studies or abdication, naming the field", async () => {
-    const { fake, port } = await rig();
+  it("forwards of a page's frame only what it has checked (fixtures/gateway-qua-fork-fields.json)", async () => {
+    const reached = new Map<unknown, { members: string[]; method: unknown; params: unknown }>();
+    const { port } = await rig(undefined, {
+      upstream: () => async (events) => ({
+        send: (text) => {
+          const raw = JSON.parse(text) as Record<string, unknown>;
+          const { method, params } = asTheDaemonReads(raw);
+          reached.set(raw.id, { members: Object.keys(raw), method, params });
+          if (raw.id !== undefined) queueMicrotask(() => events.message(JSON.stringify({ jsonrpc: "2.0", id: raw.id, result: {} })));
+        },
+        close: () => undefined,
+      }),
+    });
     const ws = await open(`ws://127.0.0.1:${port}/rpc`);
     const got = collect(ws);
-    const cases: [string, Record<string, unknown>, string][] = [
-      ["figaro.qua", { figaro_id: id, text: "x", form: { patch: { set: {} } } }, "form"],
-      ["figaro.qua", { figaro_id: id, text: "x", form: { context: { a: 1 } } }, "form"],
-      ["figaro.qua", { figaro_id: id, text: "x", form: { outfits: ["o"] } }, "form"],
-      ["figaro.fork", { figaro_id: id, patch: { set: {} } }, "patch"],
-      ["figaro.fork", { figaro_id: id, seat: "@role" }, "seat"],
-      ["figaro.fork", { figaro_id: id, abdicates: true }, "abdicates"],
-      ["figaro.fork", { figaro_id: id, outfits: ["o"] }, "outfits"],
-      ["figaro.fork", { figaro_id: id, studies: "all" }, "studies"],
-    ];
-    cases.forEach(([method, params], i) => ws.send(JSON.stringify({ jsonrpc: "2.0", id: 100 + i, method, params })));
-    await until("every refusal", () => got.length === cases.length);
-    cases.forEach(([method, , field], i) => {
-      const reply = got.find((g) => (g as { id: number }).id === 100 + i) as { error?: { message: string } };
-      expect(reply.error?.message, `${method} ${field}`).toContain(`may not carry ${field}`);
+    const rows = quaForkFields.rows as unknown as { name: string; method: string; params: unknown; beside?: Record<string, unknown>; notification?: boolean; refused: string | null }[];
+    const idOf = (r: (typeof rows)[number]): number | undefined => (r.notification ? undefined : 100 + rows.indexOf(r));
+    for (const r of rows) ws.send(JSON.stringify({ jsonrpc: "2.0", id: idOf(r), method: r.method, params: r.params, ...r.beside }));
+    await until("every answer", () => got.length === rows.filter((r) => !r.notification).length);
+    const wrong = rows.filter((r) => {
+      const at = idOf(r);
+      const answer = got.find((g) => (g as { id?: number }).id === at) as { error?: { message: string } } | undefined;
+      if (r.refused !== null) return reached.has(at) || !answer?.error?.message.includes(`gateway: ${r.refused}`);
+      const members = at === undefined ? ["jsonrpc", "method", "params"] : ["jsonrpc", "id", "method", "params"];
+      return answer?.error !== undefined || !isDeepStrictEqual(reached.get(at), { members, method: r.method, params: r.params });
     });
-    expect(fake.calls.map((c) => c.method)).not.toContain("figaro.qua");
-    expect(fake.calls.map((c) => c.method)).not.toContain("figaro.fork");
+    expect(wrong.map((r) => r.name)).toEqual([]);
   });
 
   it("passes create naming outfits, outfit spec lookups and a plain set, and refuses every other field, naming it", async () => {
@@ -406,7 +420,7 @@ describe("figaro gateway", () => {
     const ws = await open(`ws://127.0.0.1:${port}/audio/${id}`);
     const got = collect(ws);
     await until("ready", () => ofType(got, "ready").length === 1);
-    expect(ofType(got, "ready")[0]).toEqual({ type: "ready", aria: id, store: "gluck" });
+    expect(ofType(got, "ready")[0]).toEqual({ type: "ready", aria: id, store: "gluck", input: true });
     fake.openTurn(id, 1, "hi");
     fake.update(id, 1, [prose(0, "Hello there. Rest")]);
     await until("audio", () => got.some((f) => Buffer.isBuffer(f)));
@@ -462,10 +476,12 @@ describe("figaro gateway", () => {
     ws.close();
     await until("closed log", () => lines.some((l) => l.startsWith("audio: closed")));
     const text = lines.join("\n");
-    expect(text).toContain(`audio: connect aria=${id} user=gluck`);
-    expect(text).toContain(`audio: follow ready aria=${id}`);
-    expect(text).toContain(`turn seen aria=${id} turn=1`);
-    expect(text).toContain(`tts open aria=${id} turn=1 key=gluck/${id}:1/out`);
+    const short = id.slice(0, 8);
+    expect(text).toContain(`audio: connect aria=${short} user=gluck`);
+    expect(text).toContain(`audio: follow ready aria=${short}`);
+    expect(text).toContain(`turn seen aria=${short} turn=1`);
+    expect(text).toContain(`tts open aria=${short} turn=1`);
+    expect(text).not.toContain(id);
     expect(text).toMatch(/tts done aria=\w+ turn=1 chunks=\d+ bytes=\d+ audio_id=a-1/);
     expect(text).toMatch(/audio: closed aria=\w+ code=\d+ reason=.* json=\d+ binary=[1-9]/);
     expect(text).not.toContain("hunter2");
@@ -479,7 +495,8 @@ describe("figaro gateway", () => {
     const a = await open(`ws://127.0.0.1:${port}/audio/${gone}`);
     await until("gone", () => ofType(collect(a), "error").length === 1);
     expect(ofType(collect(a), "error")[0]).toMatchObject({ code: "aria_gone" });
-    expect(lines.join("\n")).toContain(`audio: follow failed aria=${gone} code=aria_gone`);
+    expect(lines.join("\n")).toContain(`audio: follow failed aria=${gone.slice(0, 8)} code=aria_gone`);
+    expect(lines.join("\n")).not.toContain(gone);
 
     const denied = "e".repeat(32);
     fake.addAria(denied);
@@ -487,7 +504,8 @@ describe("figaro gateway", () => {
     const b = await open(`ws://127.0.0.1:${port}/audio/${denied}`);
     await until("denied", () => ofType(collect(b), "error").length === 1);
     expect(ofType(collect(b), "error")[0]).toMatchObject({ code: "denied", text: expect.stringContaining("lacks listen") });
-    expect(lines.join("\n")).toContain(`audio: follow failed aria=${denied} code=denied`);
+    expect(lines.join("\n")).toContain(`audio: follow failed aria=${denied.slice(0, 8)} code=denied`);
+    expect(lines.join("\n")).not.toContain(denied);
     await until("closed", () => b.readyState === WebSocket.CLOSED);
   });
 
@@ -501,7 +519,7 @@ describe("figaro gateway", () => {
     expect(lines.join("\n")).toContain("store spain is not served here");
     const own = await open(`ws://127.0.0.1:${port}/audio/gluck/${id}`);
     await until("ready", () => ofType(collect(own), "ready").length === 1);
-    expect(ofType(collect(own), "ready")[0]).toEqual({ type: "ready", aria: id, store: "gluck" });
+    expect(ofType(collect(own), "ready")[0]).toEqual({ type: "ready", aria: id, store: "gluck", input: true });
   });
 
   it("answers a speech service that cannot be reached with a speech error frame and a log line", async () => {
@@ -621,4 +639,47 @@ describe("figaro gateway", () => {
     expect(speech.calls.length).toBe(calls);
   });
 
+});
+
+describe("/audio?follow=say (fixture rows)", () => {
+  for (const row of sayGateway.rows) {
+    it(`${row.name}: ${row.defends}`, async () => {
+      const sayRegistry = new SayRegistry();
+      const watched: string[] = [];
+      cleanups.push(
+        sayRegistry.register(row.watch, id, {
+          started: (t) => watched.push(`started ${t}`),
+          chunk: (t) => {
+            if (watched[watched.length - 1] !== `chunk ${t}`) watched.push(`chunk ${t}`);
+          },
+          ended: (t, why) => watched.push(`ended ${t} ${why}`),
+        }),
+      );
+      const lines: string[] = [];
+      const dailyCounters = new DailyCounters();
+      const say = "dailyChars" in row ? { dailyChars: row.dailyChars as number } : {};
+      const { fake, port } = await rig(undefined, { sayRegistry, dailyCounters, say, log: (l) => lines.push(l) });
+      const ws = await open(`ws://127.0.0.1:${port}/audio/${id}${row.query}`);
+      const got = collect(ws);
+      await until("ready", () => ofType(got, "ready").length === 1);
+      fake.openTurn(id, 1, "q");
+      if (row.query.includes("follow=say")) ws.send(JSON.stringify({ type: "say", turn: 1 }));
+      await tick(30);
+      fake.update(id, 1, [prose(0, "Linked reply. Rest")]);
+      fake.seal(id, 1);
+      fake.done(id);
+      await until("end", () => ofType(got, "audio.end").length === 1 || ofType(got, "error").length === 1);
+      const shape: string[] = [];
+      for (const f of got) {
+        const t = Buffer.isBuffer(f) || f.type === "audio.chunk" ? "chunks" : String(f.type);
+        if (t !== "chunks" || shape[shape.length - 1] !== "chunks") shape.push(t);
+      }
+      expect(shape).toEqual(row.expect.frames);
+      if ("ready" in row.expect) expect(ofType(got, "ready")[0]).toEqual(row.expect.ready);
+      expect(watched).toEqual(row.expect.watcher);
+      for (const h of ("logHas" in row.expect ? row.expect.logHas : []) as string[]) expect(lines.some((l) => l.includes(h))).toBe(true);
+      for (const l of ("logLacks" in row.expect ? row.expect.logLacks : []) as string[]) expect(lines.filter((x) => x.includes(l))).toEqual([]);
+      if ("ttsChars" in row.expect) expect(dailyCounters.used("tts-chars")).toBe(row.expect.ttsChars);
+    });
+  }
 });
