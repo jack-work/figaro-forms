@@ -21,13 +21,13 @@ every request needs the edge secret in `X-Figaro-Edge` and the admin in
   `figaro_id`, `text`, `images`, `traceparent` (W3C only, else refused), `attachments` and
   `dictation` (an `audio_id`, else refused; the gateway keeps it), `figaro.fork` only `figaro_id`, `at_turn` and
   `at_lt`, `figaro.create` only `outfits` (no patch, no cwd), `angelus.outfits` only
-  `spec`, `figaro.set` only `figaro_id`, `patch`, `client` and `seq`,
+  `spec`, `figaro.set` only `figaro_id`, `patch`, `client`, `seq` and `if_version`,
   `figaro.models.pick` only `figaro_id`, `provider` and `model`, `figaro.queued` only
   `figaro_id`, `figaro.queue.delete` only `figaro_id`, `epoch` and `ids`, and `figaro.queue.update`
   only `figaro_id`, `epoch`, `id` and `text`: any other
   field (`form` with its patch, context or outfits on a qua; a fork's
-  `patch`, `outfits`, `seat`, `studies`, `abdicates`; a set's `outfits`, `assert`,
-  `if_version`) is refused with an error naming
+  `patch`, `outfits`, `seat`, `studies`, `abdicates`; a set's `outfits` and
+  `assert`) is refused with an error naming
   it, never dropped silently. A `figaro.interrupt` also cancels pending audio for
   that aria. A message (however the browser fragments it) is limited to 1 MiB
   (`maxFrameBytes`): one over it is answered with a JSON-RPC error naming the limit

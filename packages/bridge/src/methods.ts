@@ -24,7 +24,7 @@ const permitted: Readonly<Record<string, ReadonlySet<string>>> = {
   "figaro.fork": new Set(["figaro_id", "at_turn", "at_lt"]),
   "figaro.create": new Set(["outfits"]),
   "angelus.outfits": new Set(["spec"]),
-  "figaro.set": new Set(["figaro_id", "patch", "client", "seq"]),
+  "figaro.set": new Set(["figaro_id", "patch", "client", "seq", "if_version"]),
   "figaro.models.pick": new Set(["figaro_id", "provider", "model"]),
   "figaro.interrupt": new Set(["figaro_id", "queue", "traceparent"]),
   "figaro.queued": new Set(["figaro_id"]),

@@ -199,7 +199,7 @@ describe("figaro gateway", () => {
       ["figaro.set", { figaro_id: id, patch: { object: {} }, client: "c", seq: 1 }, undefined],
       ["figaro.set", { figaro_id: id, patch: { object: {} }, outfits: ["o"] }, "outfits"],
       ["figaro.set", { figaro_id: id, patch: { object: {} }, assert: true }, "assert"],
-      ["figaro.set", { figaro_id: id, patch: { object: {} }, if_version: 3 }, "if_version"],
+      ["figaro.set", { figaro_id: id, patch: { object: {} }, if_version: 3 }, undefined],
     ];
     calls.forEach(([method, params], i) => ws.send(JSON.stringify({ jsonrpc: "2.0", id: 200 + i, method, params })));
     await until("every answer", () => got.length === calls.length);
@@ -211,7 +211,8 @@ describe("figaro gateway", () => {
     const reached = fake.calls.map((c) => c.method);
     expect(reached.filter((m) => m === "figaro.create")).toHaveLength(2);
     expect(reached.filter((m) => m === "angelus.outfits")).toHaveLength(1);
-    expect(reached.filter((m) => m === "figaro.set")).toHaveLength(1);
+    expect(reached.filter((m) => m === "figaro.set")).toHaveLength(2);
+    expect(fake.calls.filter((c) => c.method === "figaro.set").map((c) => (c.params as { if_version?: number }).if_version)).toEqual([undefined, 3]);
   });
 
   it("passes a model pick with the aria, provider and model only, and refuses a patch riding along", async () => {
