@@ -5,6 +5,7 @@ import { request } from "node:http";
 import { createServer, type Server } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createInterface } from "node:readline";
 import { afterEach, describe, expect, it } from "vitest";
 import { FormsClient, webSocketDial } from "../../figaro-forms/src/index.js";
 import { FakeDaemon, settle } from "../../figaro-forms/test/fake-daemon.js";
@@ -115,6 +116,26 @@ describe("figaro-forms-bridge", () => {
     expect(daemon.forms.get("@f1")!.value).toEqual({ title: "edited" });
   });
 
+  it("forwards of a page's frame only jsonrpc, id, method and params", async () => {
+    const reached: Record<string, unknown>[] = [];
+    const path = join(mkdtempSync(join(tmpdir(), "ffb-")), "angelus.sock");
+    const srv = createServer((sock) => {
+      createInterface({ input: sock }).on("line", (line) => {
+        const f = JSON.parse(line) as Record<string, unknown>;
+        reached.push(f);
+        sock.write(JSON.stringify({ jsonrpc: "2.0", id: f.id, result: {} }) + "\n");
+      });
+    });
+    await new Promise<void>((ok) => srv.listen(path, ok));
+    cleanups.push(() => new Promise<void>((ok) => srv.close(() => ok())));
+    const b = await startBridge({ socket: path });
+    cleanups.push(() => b.close());
+    const s = await rawSession(b.endpointUrl, { note: "x", Method: "figaro.set", Params: { figaro_id: "@f2" } });
+    cleanups.push(() => s.close());
+    await s.call("figaro.form", { figaro_id: "@f1" });
+    expect(reached).toEqual([{ jsonrpc: "2.0", id: 1, method: "figaro.form", params: { figaro_id: "@f1" } }]);
+  });
+
   it("refuses an upgrade without the token, with a foreign origin, or for a rebound host", async () => {
     const daemon = new FakeDaemon();
     daemon.add("@f1", {});
@@ -152,7 +173,7 @@ describe("figaro-forms-bridge", () => {
   });
 });
 
-async function rawSession(url: string) {
+async function rawSession(url: string, beside: object = {}) {
   const ws = new WebSocket(url);
   const replies = new Map<number, { result?: unknown; error?: { code: number; message: string } }>();
   const waiters = new Map<number, () => void>();
@@ -172,7 +193,7 @@ async function rawSession(url: string) {
       new Promise<{ result?: unknown; error?: { code: number; message: string } }>((ok) => {
         const id = next++;
         waiters.set(id, () => ok(replies.get(id)!));
-        ws.send(JSON.stringify({ jsonrpc: "2.0", id, method, params }));
+        ws.send(JSON.stringify({ jsonrpc: "2.0", id, method, params, ...beside }));
       }),
     close: () => ws.close(),
   };

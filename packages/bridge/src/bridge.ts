@@ -323,7 +323,7 @@ function relay(ws: WebSocket, path: string, allowed: ReadonlySet<string>, write:
       return;
     }
     const text = data.toString();
-    let frame: { id?: unknown; method?: unknown };
+    let frame: { id?: unknown; method?: unknown; params?: unknown };
     try {
       frame = JSON.parse(text) as typeof frame;
     } catch {
@@ -339,12 +339,12 @@ function relay(ws: WebSocket, path: string, allowed: ReadonlySet<string>, write:
       refuse(ws, frame.id ?? null, `bridge: ${name} is not allowed${write ? "" : " (read-only bridge; start it with --write to edit)"}`);
       return;
     }
-    const held = writeRefusal(frame.method, (frame as { params?: unknown }).params, writeSystem);
+    const held = writeRefusal(frame.method, frame.params, writeSystem);
     if (held) {
       refuse(ws, frame.id ?? null, `bridge: ${held}`);
       return;
     }
-    up.write(JSON.stringify(frame) + "\n");
+    up.write(JSON.stringify({ jsonrpc: "2.0", id: frame.id, method: frame.method, params: frame.params }) + "\n");
   });
 }
 
