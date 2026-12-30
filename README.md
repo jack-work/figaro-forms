@@ -29,6 +29,7 @@ DOM. `apps/demo` is the one place anything is drawn.
 To run the gateway between a web page and your figaro on a host of your own: [docs/self-host.md](docs/self-host.md).
 
 Source layout, the generation contract and how an edit travels: [docs/architecture.md](docs/architecture.md).
+How figaro web, the client built on this library, is put together and hosted: [fig web architecture](https://github.com/jack-work/zanni/blob/master/docs/fig-web-architecture.md) in zanni.
 
 ```ts
 import { FormsClient, webSocketDial } from "figaro-forms";
