@@ -12,7 +12,9 @@ import { edgeRefusal, type EdgeGate } from "./edge.js";
 import type { SpeechDial } from "./speech.js";
 import { keyStored } from "./stt.js";
 import { noTracer, parseTraceparent, type Tracer } from "./trace.js";
-import { attachRoute, type AttachStore } from "./attach.js";
+import { attachRoute, systemShrink, type AttachStore } from "./attach.js";
+import { isPicturePath, pictureRoute, type Shrink } from "./picture.js";
+import { openWithin } from "./open-within.js";
 import { handoverDial } from "./handover.js";
 import type { Faults, Who } from "./faults.js";
 import { noMetrics, type Metrics } from "./metrics.js";
@@ -41,6 +43,7 @@ export interface GatewayOptions {
   readonly routes?: GatewayRoute;
   readonly tracer?: Tracer;
   readonly attachments?: AttachStore;
+  readonly shrink?: Shrink;
   readonly compress?: boolean;
   readonly renew?: (until: number) => Promise<number | undefined>;
   readonly sockets?: GatewaySocket;
@@ -245,6 +248,11 @@ export async function startGateway(o: GatewayOptions): Promise<Gateway> {
   };
 
   const attach = o.attachments ? attachRoute(o.attachments, log, (req) => sessionOf(req, false)) : undefined;
+  const pictures = pictureRoute({
+    dial: (user) => upstreamFor(user, noSession, { session: noSession, audio: false }),
+    shrink: o.shrink ?? systemShrink(),
+    log,
+  });
   const server = createServer((req, res) => {
     const refusal = edgeRefusal(e, req);
     if (refusal) {
@@ -268,7 +276,7 @@ export async function startGateway(o: GatewayOptions): Promise<Gateway> {
     const sp = tracer.recording ? tracer.start(`http ${req.method ?? "-"} ${routeOf(path)}`, asked, { "http.request.method": req.method ?? "-", "figchat.session": session }) : undefined;
     if (sp) req.headers.traceparent = sp.traceparent;
     res.once("finish", () => {
-      log(`http ${req.method ?? "-"} ${path.startsWith("/audio/key/") ? "/audio/key" : redact(path)} ${res.statusCode} ${Date.now() - started} ms session=${session}`);
+      log(`http ${req.method ?? "-"} ${path.startsWith("/audio/key/") ? "/audio/key" : isPicturePath(path) ? "/picture" : redact(path)} ${res.statusCode} ${Date.now() - started} ms session=${session}`);
       sp?.set("http.response.status_code", res.statusCode);
       if (res.statusCode >= 500) sp?.fail(`status ${res.statusCode}`);
       sp?.end();
@@ -286,6 +294,10 @@ export async function startGateway(o: GatewayOptions): Promise<Gateway> {
     }
     if (isSpeechPagePath(path)) {
       if (!page?.routes(req, res, path)) res.writeHead(404).end();
+      return;
+    }
+    if (isPicturePath(path)) {
+      pictures.handle(req, res);
       return;
     }
     if (path === "/attach" && attach) {
@@ -570,6 +582,7 @@ export async function startGateway(o: GatewayOptions): Promise<Gateway> {
         dailyCounters?.flush();
         handsfreeAs?.close();
         handsfreeOwn?.close();
+        pictures.close();
         for (const c of wss.clients) c.terminate();
         wss.close();
         server.close(() => ok());
@@ -584,22 +597,6 @@ interface FormLogEntry {
   readonly patch?: unknown;
 }
 
-function openWithin(c: AriaClient, ms: number): Promise<void> {
-  if (c.connection.state === "open") return Promise.resolve();
-  return new Promise((ok, fail) => {
-    const off = c.connection.onState((state) => {
-      if (state !== "open") return;
-      clearTimeout(late);
-      off();
-      ok();
-    });
-    const late = setTimeout(() => {
-      off();
-      fail(new Error(`the upstream did not open within ${ms} ms`));
-    }, ms);
-  });
-}
-
 function carriesInquiry(part: { inquiry?: unknown; inquiry_segments?: { text?: unknown }[] }, text: string): boolean {
   const said = (s: unknown): boolean => typeof s === "string" && (s.trim() === text || s.trim().startsWith(`${text}\n\n`));
   return said(part.inquiry) || (Array.isArray(part.inquiry_segments) && part.inquiry_segments.some((g) => said(g?.text)));
@@ -609,6 +606,7 @@ function routeOf(path: string): string {
   if (path.startsWith("/audio/key/")) return "/audio/key";
   if (path.startsWith("/stt/key/")) return "/stt/key";
   if (path === "/attach") return "/attach";
+  if (isPicturePath(path)) return "/picture";
   return path === "/stt" ? "/stt" : "other";
 }
 

@@ -95,6 +95,7 @@ Routes behind the edge gate: /rpc (WebSocket, JSON-RPC, aria methods), /audio/<a
 (a recording in, {text, duration_ms, audio_id} out), POST /stt/key/<key> (re-transcribe a stored clip),
 /stt/stream and /stt/handsfree (WebSocket, live dictation; hands-free sends to the figaro on its own),
 POST /attach (an image or pdf in, an id out for the next figaro.qua's attachments),
+GET /picture/<aria>/<lt>/<n>[?call=<tool call>&size=<px>] (a picture a message of the figaro holds),
 /audio/speech/tts and /stt/speech/stream (WebSocket), POST /stt/speech/file, GET /audio/speech/clip/<id>,
 /audio/speech/voices and /audio/speech/limits (speech both ways without a figaro, with --speech).`;
 

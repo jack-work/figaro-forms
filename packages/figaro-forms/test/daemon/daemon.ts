@@ -34,8 +34,10 @@ export async function startDaemon(bin: string): Promise<Daemon> {
       `[roles.chat]\npermissions = ["read:*", "listen:*", "send:*", "fork:*", "use:*"]`,
       `[roles.viewer]\npermissions = ["read:*", "listen:*"]`,
       `[roles.owner]\npermissions = ["*:*"]`,
+      `[roles.speaker]\npermissions = ["send:*"]`,
       `[[bind]]\nrole = "chat"\nprincipals = ["user:gluck@edge.test"]`,
       `[[bind]]\nrole = "viewer"\nprincipals = ["user:viewer@edge.test"]`,
+      `[[bind]]\nrole = "speaker"\nprincipals = ["user:speaker@edge.test"]`,
       `[[bind]]\nrole = "owner"\nprincipals = ["user:${process.getuid?.() ?? 1000}"]`,
     ].join("\n\n") + "\n",
   );

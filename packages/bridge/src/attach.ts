@@ -4,6 +4,7 @@ import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import type { PictureFormat } from "./picture-size.js";
 
 export const maxAttachBytes = 10 * 1024 * 1024;
 export const maxImageEdge = 1568;
@@ -137,6 +138,21 @@ export function systemTools(p: ToolPaths = {}): Tools {
       }
     },
   };
+}
+
+export function systemShrink(p: Pick<ToolPaths, "magick" | "tmp"> = {}): (data: Buffer, from: PictureFormat, edge: number) => Promise<Buffer> {
+  return (data, from, edge) =>
+    withMagickPolicy(p.tmp ?? tmpdir(), (env) =>
+      run(
+        p.magick ?? "magick",
+        ["-limit", "memory", "256MiB", "-limit", "area", "128MP", "-limit", "time", "15", "-define", `jpeg:size=${edge * 2}x${edge * 2}`, `${from}:-[0]`, "-auto-orient", "-resize", `${edge}x${edge}>`, "-strip", "-quality", "80", "webp:-"],
+        data,
+        20_000,
+        8 * 1024 * 1024,
+        undefined,
+        env,
+      ),
+    );
 }
 
 export interface AttachOptions {

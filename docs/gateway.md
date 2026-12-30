@@ -61,6 +61,8 @@ every request needs the edge secret in `X-Figaro-Edge` and the admin in
   it, the gateway keys the clip `<store>/<aria>:<turn>/in` (speech's
   `POST /audio/<id>/key`), logging `dictation keyed audio_id= key= session=`. A typed
   qua, or one sent as steering, keys nothing.
+- `GET /picture/<aria>/<lt>/<n>?call=<tool call id>&size=<px>`: a picture a message holds.
+  See below.
 - `POST /stt?aria=<store>/<aria>`: dictation. See below.
 - `POST /stt/key/<store>/<aria>:<turn>/in`: re-transcribe a stored clip. See below.
 - `/stt/stream?aria=<store>/<aria>&lang=<bcp47>` (WebSocket): live dictation. See below.
@@ -667,6 +669,29 @@ or too many images, refuses the call naming why, and nothing is spent. The ids a
 capabilities, not tied to the session id (which stays correlation only). The log
 says `attach kind= bytes= images= pages= text= session=` and `attachments=N` on the
 qua line, never a name or content. `--no-attach` turns it off.
+
+## GET /picture
+
+`GET /picture/<aria>/<lt>/<n>?call=<tool call id>&size=<px>` answers one picture that a
+message of a figaro holds. `lt` is the message: the first of a turn's `lts` for a
+picture sent with the inquiry (a scan's pages too), the last of a tool node's `lts` for
+one a tool read. `n` counts from 0 the pictures of that message that belong to no tool
+call, or with `call` those of that call.
+
+The gateway asks `figaro.ir` for that one entry on the asker's own upstream identity, so
+the daemon's read rules hold; `/rpc` still refuses `figaro.ir`. No part of the address is
+ever a path. The type is read from the bytes, and only png, jpeg, gif and webp are sent,
+with `nosniff`, `Content-Security-Policy: default-src 'none'; sandbox` and a private
+cache for good. The log and the spans name the route alone.
+
+`size` (16 to 1568) shrinks to that long edge as webp, upright and stripped, a moving gif
+to its first frame; one already that small goes as it is. The width and height are read
+from the head of the file first: over 8192 a side or 32 million pixels it is never
+decoded. ImageMagick runs under the policy of `POST /attach`.
+
+`400` a bad `size`, `404` no such message or picture, or a refusal of the daemon (the two
+answer the same), `405`, `413` over 10 MiB or too many pixels, `422` unreadable, `502` the
+daemon cannot be reached, `503` three at work and 64 waiting.
 
 ## Traces
 

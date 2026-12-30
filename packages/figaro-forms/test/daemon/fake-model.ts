@@ -64,6 +64,14 @@ export async function startFakeModel(port = 0): Promise<FakeModel> {
         return;
       }
       res.writeHead(200, { "Content-Type": "text/event-stream" });
+      const wanted = toolResult ? null : /\[read ([^\]]+)\]/.exec(prompt);
+      if (wanted) {
+        sse(res, { role: "assistant", content: "Let me see. " });
+        (wanted[1] as string).split(" ").forEach((path, index) => sse(res, { tool_calls: [{ index, id: `read_${index}`, type: "function", function: { name: "read", arguments: JSON.stringify({ path }) } }] }));
+        sse(res, {}, "tool_calls");
+        res.end("data: [DONE]\n\n");
+        return;
+      }
       if ((prompt.includes("[tool]") || prompt.includes("[slowtool]")) && !toolResult) {
         sse(res, { role: "assistant", content: "Let me look. " });
         await sleep(40);
