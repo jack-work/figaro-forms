@@ -14,6 +14,7 @@ export interface HandoverOptions {
   readonly moved?: (outcome: "ok" | "error", kind: string, ms: number) => void;
 }
 
+const maxHeld = 256;
 const reserved = (id: unknown): boolean => typeof id === "number" && id < 0;
 const lapseNotices: ReadonlySet<string> = new Set([wire.lapsed, "door.lapsed"]);
 
@@ -56,6 +57,7 @@ class Handover {
   private closing = false;
   private moving = false;
   private lost: string | undefined;
+  private readonly held: string[] = [];
   private movedFollows = new Set<string>();
   private recorded: string[] | undefined;
   private buffered: { frame: string; h: string; f: Frame }[] = [];
@@ -92,6 +94,11 @@ class Handover {
     const request = f && typeof f.method === "string" && f.id !== undefined && f.id !== null ? f : undefined;
     const key = request ? idKey(request.id) : "";
     const leg = this.current;
+    if (leg.gone && this.moving) {
+      if (this.held.length < maxHeld) this.held.push(frame);
+      else if (request) this.events.message(`{"jsonrpc":"2.0","id":${key},"error":{"code":-32003,"message":"gateway: too many calls wait for the next upstream connection; send again"}}`);
+      return;
+    }
     if (request) {
       leg.pending.add(key);
       if (request.method === "figaro.follow" || request.method === "figaro.unfollow" || request.method === "figaro.qua") this.asked.set(key, { method: request.method as string, params: JSON.stringify(request.params ?? {}) });
@@ -282,6 +289,7 @@ class Handover {
     this.schedule(next);
     for (const t of old.timers) clearTimeout(t);
     old.timers = [];
+    for (const f of this.held.splice(0)) this.send(f);
     this.retired = old;
     const t = setTimeout(() => {
       old.overdue = true;
@@ -409,7 +417,7 @@ class Handover {
     }
     for (const key of leg.pending) {
       this.asked.delete(key);
-      if (leg !== this.current) this.events.message(`{"jsonrpc":"2.0","id":${key},"error":{"code":-32003,"message":${JSON.stringify(`gateway: the upstream connection ended before answering (${why})`)}}}`);
+      if (leg !== this.current || this.moving) this.events.message(`{"jsonrpc":"2.0","id":${key},"error":{"code":-32003,"message":${JSON.stringify(`gateway: the upstream connection ended before answering (${why})`)}}}`);
     }
     leg.pending.clear();
   }

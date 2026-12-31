@@ -425,6 +425,56 @@ describe("upstream handover", () => {
     expect(p.closed).toEqual([]);
   }, 10_000);
 
+  describe("figaro ends the current leg by its age, before the next one stands", () => {
+    const moving = async (): Promise<{ p: ReturnType<typeof page>; sock: Awaited<ReturnType<Dial>>; legs: { on: SocketEvents; got: { id?: unknown; method?: string }[] }[]; next: (ok: boolean) => void }> => {
+      const legs: { on: SocketEvents; got: { id?: unknown; method?: string }[] }[] = [];
+      let next: (ok: boolean) => void = () => {};
+      const dial: Dial = async (on) => {
+        const leg = { on, got: [] as { id?: unknown; method?: string }[] };
+        if (legs.length === 1 && !(await new Promise<boolean>((ok) => (next = ok)))) throw new Error("no new leg");
+        legs.push(leg);
+        return { send: (f) => void leg.got.push(JSON.parse(f) as { id?: unknown; method?: string }), close: () => {} };
+      };
+      const p = page();
+      const sock = await handoverDial(dial, { renew: async () => undefined, settleMs: 10 })(p.events);
+      cleanups.push(() => sock.close());
+      sock.send(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "figaro.qua", params: { figaro_id: id, text: "ciao" } }));
+      legs[0]?.on.message(JSON.stringify({ jsonrpc: "2.0", method: "endpoint.lapsed", params: {} }));
+      await tick(5);
+      legs[0]?.on.closed("follow age limit");
+      return { p, sock, legs, next: (ok) => next(ok) };
+    };
+
+    it("answers the calls that leg took with it", async () => {
+      const { p, legs, next } = await moving();
+      expect(p.replies).toHaveLength(1);
+      expect(p.replies[0]).toMatchObject({ id: 1, error: { code: -32003 } });
+      next(true);
+      await until("the new leg", () => legs.length === 2);
+      await tick(50);
+      expect(p.replies).toHaveLength(1);
+      expect(p.closed).toEqual([]);
+    });
+
+    it("sends a call made in between once, on the new leg", async () => {
+      const { p, sock, legs, next } = await moving();
+      sock.send(JSON.stringify({ jsonrpc: "2.0", id: 2, method: "figaro.list", params: {} }));
+      next(true);
+      await until("the call on the new leg", () => legs[1]?.got.some((f) => f.id === 2) === true);
+      expect(legs[0]?.got.some((f) => f.id === 2)).toBe(false);
+      legs[1]?.on.message(JSON.stringify({ jsonrpc: "2.0", id: 2, result: { figaros: [] } }));
+      expect(p.replies.filter((r) => r.id === 2)).toEqual([{ jsonrpc: "2.0", id: 2, result: { figaros: [] } }]);
+      expect(p.closed).toEqual([]);
+    });
+
+    it("closes the page's socket when there is no new leg", async () => {
+      const { p, sock, next } = await moving();
+      sock.send(JSON.stringify({ jsonrpc: "2.0", id: 2, method: "figaro.list", params: {} }));
+      next(false);
+      await until("the close", () => p.closed.length === 1);
+    });
+  });
+
   it("gives up a move at once when the new leg dies before its follows are answered", async () => {
     const fake = new FakeAria();
     fake.addAria(id);
