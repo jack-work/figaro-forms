@@ -179,7 +179,7 @@ its own.
 ## Reaching a daemon
 
 - Behind the edge (for example fig.example.org): same-origin `/rpc`, `edgeSession()`.
-  The Authelia cookie rides the upgrade.
+  The login's cookie rides the upgrade.
 - From Node: `bearer(token)` or `apiKey(fgk_...)` set `Authorization`.
   A browser cannot; the dial says so instead of failing quietly.
 - From a local page: `figaro-forms-bridge` relays a loopback WebSocket to

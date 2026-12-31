@@ -1,8 +1,8 @@
 # figaro-gateway
 
-The `figaro-gateway` binary (packages/bridge) fronts gluck's figaro daemon for the
+The `figaro-gateway` binary (packages/bridge) fronts one person's figaro daemon for the
 figaro web client and adds voice, and nothing else: speech out (it tees a followed
-aria's spoken prose into figchat-speech) and transcription in (`POST /stt`). The
+aria's spoken prose into figchat-speech, the speech service) and transcription in (`POST /stt`). The
 conversation itself is figaro's UI IR, native and untouched: `/rpc` is a raw
 passthrough of the upstream's JSON-RPC, so a page folds the same `figaro.aria` frames
 the pager does with `figaro-forms/aria` (docs/aria.md). It sits behind the edge:
@@ -140,7 +140,7 @@ Re-runs speech-to-text on a clip figchat-speech already holds, named by its turn
 
 ## /stt/stream
 
-Live dictation: words reach the composer while Gluck speaks. The gateway checks
+Live dictation: words reach the composer while the user speaks. The gateway checks
 `aria` as `POST /stt` does (not forwarded) and `lang` (default `en-US`, pattern
 `^[a-z]{2,3}(-[A-Z]{2})?$`), takes one of the clips-in-flight slots shared with
 `POST /stt`, and opens figchat-speech's WS `/stt/stream?lang=` on the speech socket.
@@ -220,9 +220,8 @@ row end it with `decide`.
 `figaro.decide` is not delegable, so the gateway calls it as its own principal on a
 second upstream connection without `X-Figaro-On-Behalf-Of` (a call waits at most 5 s
 for that connection to open, and counts as a failed decide if it does not). The daemon
-admits a decide by `send` as well as by `decide:outfit:<name>`, and the gateway's role
-holds `send:*`, so today the gateway may decide in any outfit it names (captains-log
-2026/12/20/gateway-decide-least-privilege-design.md). Such a caller may not choose the
+admits a decide by `send` as well as by `decide:outfit:<name>`, so a gateway whose role
+holds `send:*` may decide in any outfit it names. Such a caller may not choose the
 provider or model; the outfit's `[system.decide]` does.
 
 Speech streams last at most 5 minutes, so the gateway ends its stream after 4.5
@@ -258,7 +257,7 @@ fresh stream; a session muted for 30 minutes ends with `idle`. `ready` carries
 A client may stop its capture while a reply plays instead of sending zeros.
 `--handsfree-reply-stream` says what the speech stream gets from the client's `speaking`
 until its `quiet` or the end of the speaking window, whichever comes first (an experiment
-for dev; prod keeps the default). `pass` (default): only the client's frames, so a silent
+to try things; leave the default otherwise). `pass` (default): only the client's frames, so a silent
 client is ended as `idle` after 10 s and speech ends an unfed stream after its own 10 s.
 `fill`: after 120 ms without a client frame, the gateway feeds zeros on the client's
 clock into the same stream, so rotation, billing and the window go on as with zeros from
@@ -532,8 +531,7 @@ method= aria= session=`, with no params; the upstream's pushes (`figaro.aria`,
 ## Metrics
 
 With `--otlp-endpoint URL` the gateway also posts metrics to `URL/v1/metrics` every
-10 s (OTLP/HTTP JSON, delta temporality), named and shaped as the shared figchat
-table says (captains-log 2026/11/21/figchat-metrics-table.md): durations in ms as
+10 s (OTLP/HTTP JSON, delta temporality): durations in ms as
 histograms with bounds 5 to 30000, counts as monotonic sums, attributes only
 `figchat.session`, `figaro.aria`, `kind`, `outcome`.
 
@@ -556,7 +554,7 @@ it logs `faults armed on PATH: this gateway is in test mode`. Without the flag
 nothing is wrapped.
 
 - `{"op":"upstream.lapse","notice":true}`: end the live upstream legs now (with `endpoint.lapsed`
-  first when `notice`), as gluck's daemon does at bearer expiry; `leg`, `ms` (after).
+  first when `notice`), as the daemon does at bearer expiry; `leg`, `ms` (after).
 - `{"op":"upstream.bearer","ms":3000}`: every new upstream leg lapses ms after it opens and
   the gateway is told so, so handovers come every ms; `"ms":null` ends it.
 - `{"op":"upstream.drop"|"upstream.delay", ...}` and `{"op":"page.drop"|"page.delay", ...}`:
@@ -578,7 +576,7 @@ fake upstream (LOAD_FIGAROS, LOAD_TURNS, LOAD_DELTAS, LOAD_PAGES; LOAD_DEFLATE=0
 
 ## Upstream handover
 
-gluck's daemon closes a connection when the bearer it was admitted with expires
+The daemon closes a connection when the bearer it was admitted with expires
 ("the bearer expired: reconnect with a fresh token"). With a minted bearer
 (`--token-url`) the gateway hides that from the page and from the audio follow:
 each upstream leg knows its bearer's expiry, and before it the gateway opens a new leg
@@ -622,14 +620,14 @@ A static `--upstream-token-file` bearer cannot be renewed, so there is no handov
 
 `/rpc` and `/audio` offer permessage-deflate (level 6, context takeover, messages
 under 128 bytes sent plain); audio PCM goes out uncompressed. A client that does not
-offer it is served plain; `--no-deflate` stops offering it. Measured on Spain, a
+offer it is served plain; `--no-deflate` stops offering it. Measured, a
 turn stream deflates about 12x with context takeover (form.delta repeats itself),
 a first paint 4 to 5x.
 
 Each `/rpc` socket logs on close `upstream: session closed frames_out= bytes_out=
 wire_out= frames_in= bytes_in= wire_in= deflate= session=` (bytes are JSON payload,
 wire is what the socket carried) and, when tracing, ends an `upstream session` span with
-the same numbers as `upstream.*` attributes, so figscope holds the baseline.
+the same numbers as `upstream.*` attributes.
 
 ## Origin on writes
 
@@ -746,11 +744,11 @@ After=network-online.target figchat-speech.service
 
 [Service]
 ExecStart=figaro-gateway \
-  --upstream-url wss://gluck.example.ts.net:7445/ \
+  --upstream-url wss://figaro.example.net/endpoint \
   --speech-socket /run/figchat/speech.sock \
-  --store gluck \
+  --store home \
   --listen-socket /run/figaro-gateway/gateway.sock \
-  --admin gluck
+  --admin alice
 LoadCredential=upstream-token:/run/secrets/figaro-gateway-upstream-token
 LoadCredential=edge:/run/secrets/figaro-gateway-edge
 DynamicUser=yes
@@ -766,15 +764,15 @@ The upstream bearer is read from `$CREDENTIALS_DIRECTORY/upstream-token`, the ed
 
 ## Minting the upstream bearer
 
-A static bearer expires with its token. For an OAuth client (Authelia
-`client_credentials`) the gateway mints and refreshes its own:
+A static bearer expires with its token. For an OAuth client (a
+`client_credentials` grant) the gateway mints and refreshes its own:
 
 ```
 figaro-gateway ... \
-  --token-url https://auth.kelliher.info/api/oidc/token \
+  --token-url https://login.example.net/token \
   --client-id figaro-gateway \
   --client-secret-file $CREDENTIALS_DIRECTORY/client-secret \
-  --audience https://fig.kelliher.info
+  --audience https://fig.example.net
 ```
 
 It posts `grant_type=client_credentials` and the `audience`, with the client as

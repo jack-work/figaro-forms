@@ -393,6 +393,6 @@ FIGARO_BIN=/tmp/figaro0781 npm run test:daemon
 
 The daemon run starts the binary with `--angelus` on a temp root: its own config,
 state, cache and runtime directories and socket, a fake chat-completions server
-behind the `gateway` provider, and a policy binding `user:gluck@edge.test` (read,
+behind the `gateway` provider, and a policy binding the test's user (read,
 listen, send, fork, use) and `user:viewer@edge.test` (read, listen). It never
 touches the daemon on your own runtime directory, and it stops what it started.

@@ -31,21 +31,21 @@ Usage: figaro-gateway --upstream-url URL --speech-socket PATH --admin USER --sto
                        [--handsfree-reply-stream pass|fill|retire] [--handsfree] [--no-handsfree]
                        [--speech] [--speech-day-chars N] [--speech-day-live-min N] [--speech-day-file-min N]
 
-  --upstream-url URL     the figaro daemon's endpoint, e.g. wss://gluck.example.ts.net:7445/
-                        (ws+unix://PATH:/ for a daemon's web socket)
+  --upstream-url URL     the figaro daemon's endpoint, e.g. wss://figaro.example.net/endpoint
+                        (ws+unix://PATH:/endpoint for a daemon's web socket)
   --upstream-token-file P  bearer for the upstream (default $CREDENTIALS_DIRECTORY/upstream-token);
                         without a file the upstream is dialled with no credential
   --token-url URL       mint the upstream bearer with an OAuth client_credentials grant at URL
-                        (e.g. https://auth.kelliher.info/api/oidc/token); fetched at start
+                        (e.g. https://login.example.net/token); fetched at start
                         (an unreachable or 5xx endpoint is retried for up to a minute),
                         refreshed at 80% of expires_in, and again after a 401 on dial
   --client-id ID        the client (e.g. figaro-gateway)
   --client-secret-file P  its secret (default $CREDENTIALS_DIRECTORY/client-secret); never logged
-  --audience URL        the audience asked for (e.g. https://fig.kelliher.info)
+  --audience URL        the audience asked for (e.g. https://fig.example.net)
   --on-behalf-of        send X-Figaro-On-Behalf-Of: <Remote-User> on each upstream dial, so the
                         daemon seats the connection as that user (needs [[authz.delegation]]
                         on the daemon; without a match the upstream answers 403)
-  --speech-socket PATH  figchat-speech, e.g. /run/figchat/speech.sock
+  --speech-socket PATH  the speech service, e.g. /run/figchat/speech.sock
   --store NAME          the store id in audio keys, <store>/<aria>:<turn>/out
   --listen-socket PATH  serve on a unix socket (default /run/figaro-gateway/gateway.sock mode 0660;
                         the unit's Group= and UMask= decide who reaches it)
@@ -72,7 +72,7 @@ Usage: figaro-gateway --upstream-url URL --speech-socket PATH --admin USER --sto
                         quiet: pass (default) only the client's frames, so a client that stops
                         sending for 10 s is ended as idle; fill, zeros in place of a silent client;
                         retire, no stream until quiet. fill and retire hold the idle timer and
-                        end with quiet or the speaking window (an experiment, not for prod)
+                        end with quiet or the speaking window (an experiment)
   --handsfree          serve /stt/handsfree; without it /stt/handsfree answers 404
   --no-handsfree        answer /stt/handsfree with 404, even with --handsfree
   --say-max-chars N     characters one say may send to speech; past them it stops at a
