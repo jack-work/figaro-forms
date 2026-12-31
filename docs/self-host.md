@@ -81,7 +81,7 @@ a figaro, dress it or write under `system.`, whatever the policy says.
 
 | | how | for |
 |---|---|---|
-| figaro's own key | `figaro troupe apikey mint home service:figaro-gateway --static --ttl 365d > token 2> stanza`. `token` is the key, one line; the block `[[authz.api_keys]]` in `stanza` goes to the end of `config.toml`. At most 365 days, then a new one | every setup; needs no login server |
+| figaro's own key | `figaro troupe apikey mint home service:figaro-gateway --static --ttl 365d -j > minted.json` (with `umask 077`). `jq -r .api_key` of it is the token; `jq -r .config` is a block `[[authz.api_keys]]`, only a hash, for the end of `config.toml`. At most 365 days, then a new one | every setup; needs no login server |
 | tokens of an OpenID provider | `--token-url`, `--client-id`, `--client-secret-file`, `--audience`: a `client_credentials` grant with `client_secret_basic`, renewed at 80% of its life | a provider whose access token is a **signed JWT** |
 | a token in a file | `--upstream-token-file` with any bearer the daemon takes. Read once at the start, never renewed | trying things |
 
@@ -102,7 +102,9 @@ the delegation, the owner principals and the policy alike.
 **Kanidm:** its `client_credentials` token is encrypted for Kanidm itself (five parts, not three), so figaro answers
 401 to it (tried with 1.12.4). Use figaro's own key for the gateway; Kanidm is still a fine login for the person.
 
-Restart the daemon after a change to the endpoint, the issuers or the keys.
+**The folder of `web.sock` has to exist, or the daemon does not start.** `/run` is empty after each boot: let `tmpfiles.d` make it, as in the example below. If gateway and daemon run as one user, `/run/user/UID/figaro/web.sock` needs no folder.
+
+Restart the daemon after a change to the endpoint, the troupe, the issuers or the keys: it reads them only when it starts.
 
 ## What it wants from what stands in front
 
@@ -113,6 +115,9 @@ A web server that ends TLS, knows who is asking, and passes requests on. On **ev
 | `Remote-User` | the person's name, exactly the gateway's `--admin`. It comes from the login, never from the browser: **delete the browser's own `Remote-*` headers first** |
 | `X-Figaro-Edge` | the secret of `--edge-secret-file`, 32 bytes or more. **Delete the browser's own** |
 | `Host` | the name in the address bar. A page's `Origin` must have the same host, or stand in an `--origin` |
+
+The gateway reads these and no other `Remote-*` or `X-Figaro-*`, so a server that cannot delete by a pattern (nginx) sets
+the two on every path and is done.
 
 No groups, no mail, no token and no cookie: strip `Cookie` and `Authorization`, the gateway has no use for them.
 
@@ -125,7 +130,8 @@ No groups, no mail, no token and no cookie: strip `Cookie` and `Authorization`, 
 
 What the login must be able to say is one thing: this request comes from *alice*, or from nobody. Anything
 that can do that will do: a proxy that asks oauth2-proxy (Kanidm, Keycloak, Entra, any OpenID provider),
-Authelia's or Authentik's forward auth, client certificates, or a fixed name on a host only you reach.
+Authelia's or Authentik's forward auth, client certificates, or a fixed name on a host only you reach. Not HTTP basic authentication: Safari sends no password with
+a websocket.
 From an OpenID provider take the claim `preferred_username`, not `sub`. Kanidm puts `alice@idm.example.net` there
 unless the client has `prefer-short-username`.
 
