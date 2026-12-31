@@ -266,7 +266,10 @@ export async function startBridge(o: BridgeOptions): Promise<Bridge> {
       sock.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n");
       return;
     }
-    wss.handleUpgrade(req, sock, head, (ws) => relay(ws, o.socket, allowed, o.write === true, o.writeSystem === true));
+    wss.handleUpgrade(req, sock, head, (ws) => {
+      ws.on("error", () => {});
+      relay(ws, o.socket, allowed, o.write === true, o.writeSystem === true);
+    });
   });
 
   await new Promise<void>((ok, fail) => {

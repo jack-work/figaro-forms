@@ -121,6 +121,25 @@ describe("figaro gateway", () => {
     expect((await a.list()).rows).toHaveLength(1);
   });
 
+  it.each([
+    ["a message over the socket's limit", (ws: WebSocket) => ws.send("x".repeat((8 << 20) + 1)), 1009],
+    ["a malformed frame", (ws: WebSocket) => (ws as unknown as { _socket: import("node:net").Socket })._socket.write(Buffer.from([0xff, 0x80, 0, 0, 0, 0])), 1002],
+  ])("%s ends that page's socket and no other", async (_name, spoil, code) => {
+    const { fake, port } = await rig();
+    fake.rows = [{ id } as never];
+    for (const path of ["/rpc", `/audio/${id}`]) {
+      const other = await open(`ws://127.0.0.1:${port}/rpc`);
+      const got = collect(other);
+      const bad = await open(`ws://127.0.0.1:${port}${path}`);
+      const closed = new Promise<number>((ok) => bad.once("close", ok));
+      bad.on("error", () => {});
+      spoil(bad);
+      expect(await closed).toBe(code);
+      other.send(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "figaro.list", params: {} }));
+      await until("the other page is answered", () => got.length === 1);
+    }
+  });
+
   it("refuses methods outside the gateway set", async () => {
     const { port } = await rig();
     const ws = await open(`ws://127.0.0.1:${port}/rpc`);

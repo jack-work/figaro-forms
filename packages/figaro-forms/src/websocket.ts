@@ -74,7 +74,7 @@ export function webSocketDial(o: WebSocketDialOptions): Dial {
       ws.onclose = (e) => reject(new Error(`${e.reason || "upgrade refused or socket closed"} (close ${e.code})`));
       onRefusedUpgrade(ws, (status, reason) => reject(refused(url, status, reason)));
     });
-    ws.onerror = null;
+    ws.onerror = () => {};
     ws.onmessage = (e: MessageEvent) => {
       if (typeof e.data === "string") events.message(e.data);
     };

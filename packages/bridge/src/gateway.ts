@@ -478,6 +478,7 @@ export async function startGateway(o: GatewayOptions): Promise<Gateway> {
 
   function track(ws: WebSocket & { alive?: boolean }): void {
     ws.alive = true;
+    ws.on("error", (e) => log(`socket ended by its client's frame: ${redact(e.message)}`));
     ws.on("pong", () => (ws.alive = true));
     pings.add(ws);
     ws.on("close", () => pings.delete(ws));
