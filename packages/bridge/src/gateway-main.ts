@@ -17,6 +17,7 @@ import { startGateway, type GatewayListen } from "./gateway.js";
 import { speechOverSocket } from "./speech.js";
 import { speechPageFlags, speechPageOf } from "./speech-page.js";
 import { stt } from "./stt.js";
+import { saidBy } from "./labelled.js";
 import { handsfreeFlags, handsfreeOn } from "./gateway-flags.js";
 
 const usage = `figaro-gateway: the daemon's JSON-RPC endpoint, passed through, and a speech side channel for the figaro web client.
@@ -25,6 +26,7 @@ Usage: figaro-gateway --upstream-url URL --speech-socket PATH --admin USER --sto
                        (--listen-socket PATH [--mode OCTAL] | --port N --peer ADDR...)
                        [--edge-secret-file PATH] [--origin URL]...
                        [--upstream-token-file PATH | --token-url URL --client-id ID --client-secret-file PATH [--audience URL]]
+                       [--remote-user | --on-behalf-of]
                        [--otlp-endpoint URL] [--no-attach] [--no-deflate] [--fault-socket PATH]
                        [--handsfree-outfit NAME] [--handsfree-threshold P] [--handsfree-gap-ms N]
                        [--handsfree-stop TEXT] [--handsfree-decide-deadline-ms N]
@@ -45,6 +47,10 @@ Usage: figaro-gateway --upstream-url URL --speech-socket PATH --admin USER --sto
   --on-behalf-of        send X-Figaro-On-Behalf-Of: <Remote-User> on each upstream dial, so the
                         daemon seats the connection as that user (needs [[authz.delegation]]
                         on the daemon; without a match the upstream answers 403)
+  --remote-user         send Remote-User: <user> on each upstream dial, for a daemon that takes the
+                        caller's name from what stands in front of it;
+                        the gateway's own calls name --admin, and each message carries the name of
+                        its sender. Not with --on-behalf-of
   --speech-socket PATH  the speech service, e.g. /run/figchat/speech.sock
   --store NAME          the store id in audio keys, <store>/<aria>:<turn>/out
   --listen-socket PATH  serve on a unix socket (default /run/figaro-gateway/gateway.sock mode 0660;
@@ -108,6 +114,7 @@ const { values } = parseArgs({
     "client-secret-file": { type: "string" },
     audience: { type: "string" },
     "on-behalf-of": { type: "boolean" },
+    "remote-user": { type: "boolean" },
     "otlp-endpoint": { type: "string" },
     "no-attach": { type: "boolean" },
     "no-deflate": { type: "boolean" },
@@ -154,6 +161,8 @@ const credential = (flag: string | undefined, name: string, required: boolean): 
 try {
   const url = values["upstream-url"];
   if (!url) throw new Error("--upstream-url is required");
+  if (values["remote-user"] && values["token-url"]) throw new Error("--remote-user is for an upstream that asks for no token; leave --token-url out");
+  if (values["remote-user"] && values["on-behalf-of"]) throw new Error("--remote-user and --on-behalf-of name the user in two ways; choose one");
   if (!values["speech-socket"]) throw new Error("--speech-socket is required");
   if (!values.store) throw new Error("--store is required");
   const upstreamTokenFile = upstreamTokenPath({
@@ -210,7 +219,10 @@ try {
   const sayDailyChars = count("say-daily-chars", 200_000);
   const speechPage = speechPageOf(values);
   const runIdleMs = msFlag("say-run-idle-ms", 20_000);
-  const credentials = gatewayCredentials(() => (minter ? bearer(() => (minter as ClientCredentials).token()) : token ? bearer(token) : undefined), { onBehalfOf: values["on-behalf-of"] === true });
+  const credentials = gatewayCredentials(() => (minter ? bearer(() => (minter as ClientCredentials).token()) : token ? bearer(token) : undefined), {
+    onBehalfOf: values["on-behalf-of"] === true,
+    ...(values["remote-user"] ? { remoteUser: { own: values.admin ?? "" } } : {}),
+  });
   const exporter = values["otlp-endpoint"] ? otlpExporter({ endpoint: values["otlp-endpoint"], service: "figaro-gateway", log: (line) => process.stderr.write(`figaro-gateway: ${line}\n`) }) : undefined;
   const attachments = values["no-attach"] ? undefined : new AttachStore({ tools: systemTools() });
   const dictations = new Dictations({ socket: values["speech-socket"], store: values.store, log: say });
@@ -218,7 +230,7 @@ try {
   const g = await startGateway({
     ...(meter ? { metrics: meter.metrics } : {}),
     ...(faults ? { faults } : {}),
-    ...(minter ? { renew: (until: number) => (minter as ClientCredentials).lasting(until) } : {}),
+    ...(minter ? { renew: (until: number) => (minter as ClientCredentials).lasting(until) } : values["remote-user"] ? { renew: async () => undefined } : {}),
     ...(attachments ? { attachments } : {}),
     ...(values["no-deflate"] ? { compress: false } : {}),
     ...(exporter ? { tracer: exporter.tracer } : {}),
@@ -231,6 +243,7 @@ try {
         ...(credential ? { credential } : {}),
         WebSocket: WebSocket as unknown as NonNullable<Parameters<typeof webSocketDial>[0]["WebSocket"]>,
       });
+      if (values["remote-user"]) return saidBy(dial, user);
       return minter ? redialAfterRejection(dial, (g) => (minter as ClientCredentials).rejected(g), () => (minter as ClientCredentials).generation) : dial;
     },
     speech: speechOverSocket(values["speech-socket"]),

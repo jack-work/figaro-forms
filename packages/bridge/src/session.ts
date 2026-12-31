@@ -53,12 +53,36 @@ export function onBehalfOf(base: Credential, user: string): Credential {
   };
 }
 
+export const remoteUserHeader = "Remote-User";
+
+export function named(base: Credential | undefined, user: string): Credential {
+  return {
+    name: base ? `${base.name}+remote-user` : "remote-user",
+    upgrade: async () => {
+      const up = base ? await base.upgrade() : {};
+      return { ...up, headers: { ...(up.headers ?? {}), [remoteUserHeader]: user } };
+    },
+  };
+}
+
 export interface GatewayCredentials {
   forUser(user: string, session: string): Credential | undefined;
   ownOnly(): Credential | undefined;
 }
 
-export function gatewayCredentials(base: () => Credential | undefined, o: { readonly onBehalfOf: boolean }): GatewayCredentials {
+export interface GatewayNaming {
+  readonly onBehalfOf: boolean;
+  readonly remoteUser?: { readonly own: string };
+}
+
+export function gatewayCredentials(base: () => Credential | undefined, o: GatewayNaming): GatewayCredentials {
+  if (o.remoteUser) {
+    const { own } = o.remoteUser;
+    return {
+      forUser: (user, session) => withSession(named(base(), user), session),
+      ownOnly: () => named(base(), own),
+    };
+  }
   return {
     forUser: (user, session) => {
       const b = base();

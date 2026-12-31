@@ -7,6 +7,7 @@ interface Row {
   readonly name: string;
   readonly token: string | null;
   readonly onBehalfOf: boolean;
+  readonly remoteUser?: string;
   readonly user: string;
   readonly session: string;
   readonly want: { user: Record<string, string> | null; own: Record<string, string> | null };
@@ -18,7 +19,7 @@ const headersOf = async (c: Credential | undefined): Promise<Record<string, stri
 
 describe("gateway credentials (fixtures/gateway-credentials.json)", () => {
   it.each(rows.map((r) => [r.name, r] as const))("%s", async (_name, row) => {
-    const creds = gatewayCredentials(() => (row.token === null ? undefined : bearer(row.token)), { onBehalfOf: row.onBehalfOf });
+    const creds = gatewayCredentials(() => (row.token === null ? undefined : bearer(row.token)), { onBehalfOf: row.onBehalfOf, ...(row.remoteUser ? { remoteUser: { own: row.remoteUser } } : {}) });
     expect(await headersOf(creds.forUser(row.user, row.session))).toEqual(row.want.user);
     expect(await headersOf(creds.ownOnly())).toEqual(row.want.own);
   });

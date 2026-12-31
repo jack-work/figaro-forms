@@ -762,6 +762,15 @@ Restart=on-failure
 The upstream bearer is read from `$CREDENTIALS_DIRECTORY/upstream-token`, the edge secret from
 `$CREDENTIALS_DIRECTORY/edge`.
 
+## Naming the user to the daemon
+
+With `--remote-user` each upstream dial carries `Remote-User: <the signed-in name>` and no credential, for a
+daemon with `[endpoint.web] authn = "upstream"`. The gateway's own dials (audio, the hands-free decision) name
+`--admin`. Each `figaro.qua` goes out with `x-caller: {"label": <name>}`, written by the gateway, never taken from
+the page, so that the message shows who sent it. The daemon ends such a connection after an hour
+(`[endpoint] edge_follow_max_age`) and says so just before; the gateway opens the next leg then, as in the
+handover above, and the page's socket stays open. It excludes `--on-behalf-of` and `--token-url`.
+
 ## Minting the upstream bearer
 
 A static bearer expires with its token. For an OAuth client (a

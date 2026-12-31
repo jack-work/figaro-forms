@@ -8,7 +8,7 @@ pages of their own ([The other parts](#the-other-parts)).
 It does three things:
 
 - passes a short list of figaro's JSON-RPC calls from a browser to the daemon, for **one** person;
-- presents the daemon with a credential the browser never sees, and says on whose behalf it calls;
+- tells the daemon who is calling;
 - if there is a speech service, voices a figaro's answers and takes dictation.
 
 It is **not** a login, a web server, a TLS end or a proxy for several people. It trusts whatever stands in
@@ -27,84 +27,50 @@ npm ci && npm run build:all
 node packages/bridge/dist/gateway-main.js --help
 ```
 
-With Nix: `nix build github:jack-work/figaro-forms/v0.30.0#bridge` gives `result/bin/figaro-gateway`.
+With Nix: `nix build github:jack-work/figaro-forms/v0.31.0#bridge` gives `result/bin/figaro-gateway`.
 
 For uploads it calls `magick` (ImageMagick 7, with HEIF for iPhone pictures), `pdfinfo`, `pdftotext` and
 `pdftoppm` (poppler) from its PATH. Without them start it with `--no-attach`.
 
 ## What it wants from figaro
 
-figaro 0.106 (tried; older ones may do), a web endpoint, a credential, and the right to speak for one person. In
-`~/.config/figaro/config.toml`:
+figaro 0.106 or newer, and a socket where it takes the caller's name. In `~/.config/figaro/config.toml`:
 
 ```toml
-[troupe]
-name = "home"                                          # keep the name if there is one
-
-[authz]
-policy = "policy.toml"
-owner_principals = ["user:alice@troupe:home"]          # on the web, alice counts as the owner
-
-[[authz.delegation]]
-principal = "service:figaro-gateway@troupe:home"       # this service
-users = ["user:alice@troupe:home"]                     # may speak for this person, nobody else
+[authz.peercred]
+uids = { "1000" = "user:alice@fig.example.net" }       # the uid figaro runs as: alice at the terminal and
+                                                       # alice on the page are one person, the owner
+[authz.upstream]
+issuer = "https://fig.example.net"                     # only the second half of the names; it is never asked
 
 [endpoint.web]
 path = "/run/fig/web.sock"                             # a unix socket, in a folder that exists
 mode = "0660"
-authn = "bearer"
+authn = "upstream"
 ```
 
-`policy.toml` beside it. Once a policy is named, everything has to be granted, the owner's own rights too:
+There is no key, and nothing to renew. No `policy.toml` is needed: without one the owner may do everything and
+anybody else nothing. Where a policy is named, bind both names to the owner's role, `principals = ["user:1000",
+"user:alice@fig.example.net"]`, or the owner is locked out at the terminal.
 
-```toml
-[roles.owner]
-permissions = ["*:*"]
+**Whoever opens this socket is whom he says he is.** Only the gateway may reach it, by the rights of the folder. Never
+forward it to a port, which is open to every user of the machine it ends on; forward it to a socket. Programs that run
+as figaro's own user can open it too, the tools of its figaros among them.
 
-[roles.web]
-permissions = ["read:*", "listen:*", "send:*", "fork:*", "set:*", "mint:*", "use:sandbox:local"]
+What the page may do is the list of calls [below](#what-it-listens-on); ending a figaro is not on it. For somebody who
+is not the owner leave `[authz.peercred]` out, name a policy with `user:1000` as owner, and bind
+`user:alice@fig.example.net` to a role such as `["read:*", "listen:*", "send:*", "fork:*", "set:*", "mint:*",
+"use:sandbox:local"]`. She cannot pick a model then.
 
-[[bind]]
-role = "owner"
-principals = ["user:1000"]                             # the uid the daemon runs as
+### The older way, with a key
 
-[[bind]]
-role = "web"
-principals = ["service:figaro-gateway@troupe:home", "user:alice@troupe:home"]
-```
-
-`fork` needs `use:sandbox:local` as well. Take verbs out of `web` to make the page do less: without `set`
-it cannot change a form, without `mint` it cannot make a new figaro. Whoever speaks for another can never end
-a figaro, dress it or write under `system.`, whatever the policy says.
-
-**The credential**, one of three:
-
-| | how | for |
-|---|---|---|
-| figaro's own key | `figaro troupe apikey mint home service:figaro-gateway --static --ttl 365d -j > minted.json` (with `umask 077`). `jq -r .api_key` of it is the token; `jq -r .config` is a block `[[authz.api_keys]]`, only a hash, for the end of `config.toml`. At most 365 days, then a new one | every setup; needs no login server |
-| tokens of an OpenID provider | `--token-url`, `--client-id`, `--client-secret-file`, `--audience`: a `client_credentials` grant with `client_secret_basic`, renewed at 80% of its life | a provider whose access token is a **signed JWT** |
-| a token in a file | `--upstream-token-file` with any bearer the daemon takes. Read once at the start, never renewed | trying things |
-
-For a provider's tokens the daemon also needs:
-
-```toml
-[[authz.issuers]]
-issuer = "https://login.example.net"                   # equal to the token's `iss`, letter by letter
-jwks = "https://login.example.net/jwks.json"
-clients = { "figaro-gateway" = "service" }             # equal to the token's `client_id`
-```
-
-It checks the signature (RS256, ES256 or EdDSA), `iss`, `exp` and `client_id`; `aud` and the header's `typ`
-only if `audience` or `types` are set there; `scope` never. The names are then
-`service:figaro-gateway@login.example.net` and `user:alice@login.example.net` (the issuer without `https://`), in
-the delegation, the owner principals and the policy alike.
-
-**Kanidm:** its `client_credentials` token is encrypted for Kanidm itself (five parts, not three), so figaro answers
-401 to it (tried with 1.12.4). Use figaro's own key for the gateway; Kanidm is still a fine login for the person.
+Up to figaro 0.107 the daemon can ask the gateway for a proof itself: `authn = "bearer"` there, `--on-behalf-of` and
+`--upstream-token-file` or `--token-url` here ([gateway.md](gateway.md#minting-the-upstream-bearer)). The release after
+0.107 no longer knows it. Whoever runs it changes both sides **before** he takes that release.
 
 **The folder of `web.sock` has to exist, or the daemon does not start.** `/run` is empty after each boot: let `tmpfiles.d` make it, as in the example below. If gateway and daemon run as one user, `/run/user/UID/figaro/web.sock` needs no folder.
 
-Restart the daemon after a change to the endpoint, the troupe, the issuers or the keys: it reads them only when it starts.
+Restart the daemon after a change to any of this: it reads it only when it starts.
 
 ## What it wants from what stands in front
 
@@ -167,12 +133,11 @@ websockets of sound send one `error` frame and close.
 | `--admin` | needed | the one name in `Remote-User` that is served |
 | `--store` | needed | a-z, 0-9 and dash, up to 63 |
 | `--speech-socket` | needed | the speech service's socket. **Without one name a path that does not exist**: everything but sound works |
-| `--on-behalf-of` | off | call as the person, not as the service. The delegation above needs it; leave it on |
+| `--remote-user` | off | tell the daemon who is calling, and ask for no key. Leave it on |
 | `--listen-socket`, `--mode` | `/run/figaro-gateway/gateway.sock`, 0660 | |
 | `--port`, `--peer` | | loopback instead of a socket; `--peer` once for each address the web server comes from |
 | `--edge-secret-file` | credential `edge` | |
-| `--upstream-token-file` | credential `upstream-token` | |
-| `--token-url`, `--client-id`, `--client-secret-file`, `--audience` | the secret: credential `client-secret` | instead of the token file |
+| `--on-behalf-of`, `--upstream-token-file`, `--token-url`, `--client-id`, `--client-secret-file`, `--audience` | | the older way, with a key |
 | `--origin` | the request's own host | further pages that may call, as `https://host`, once for each |
 | `--no-attach`, `--no-deflate` | | no uploads; no compression |
 | `--say-max-chars`, `--say-session-chars`, `--say-daily-chars` | 3000, 50000, 200000 | characters one answer, one open page and one day may send to speech; 0 is no limit |
@@ -197,10 +162,9 @@ After=network.target
 
 [Service]
 ExecStart=/usr/bin/node /opt/figaro-forms/packages/bridge/dist/gateway-main.js \
-  --upstream-url ws+unix:///run/fig/web.sock:/endpoint --on-behalf-of \
+  --upstream-url ws+unix:///run/fig/web.sock:/endpoint --remote-user \
   --admin alice --store home --speech-socket /run/no-speech.sock \
   --listen-socket /run/figaro-gateway/gateway.sock --no-attach
-LoadCredential=upstream-token:/etc/fig/token
 LoadCredential=edge:/etc/fig/edge
 User=figaro-gateway
 Group=figaro-gateway
@@ -216,7 +180,7 @@ ProtectHome=yes
 WantedBy=multi-user.target
 ```
 
-`openssl rand -hex 32 > /etc/fig/edge`; both files root's, 0600. The web server's user joins the group `figaro-gateway`
+`openssl rand -hex 32 > /etc/fig/edge`; root's, 0600. The web server's user joins the group `figaro-gateway`
 and gets the same secret. The gateway may start before the daemon: it dials for each page that comes.
 
 Caddy, with oauth2-proxy on 4180 as the login (its flags: `--provider=oidc --set-xauthrequest --reverse-proxy
@@ -260,14 +224,15 @@ UP='-H Connection:Upgrade -H Upgrade:websocket -H Sec-WebSocket-Version:13 -H Se
 code() { curl -s -m 3 -o /dev/null -w '%{http_code}\n' "$@"; }
 D="--unix-socket /run/fig/web.sock http://d/endpoint"  G="--unix-socket /run/figaro-gateway/gateway.sock http://g/"
 
-code $UP $D                                                                             # 401: figaro is there and asks for a key
-code $UP $D -H "Authorization: Bearer $(cat token)"                                     # 101: it takes this one
-code $UP $D -H "Authorization: Bearer $(cat token)" -H 'X-Figaro-On-Behalf-Of: alice'   # 101: and lets it speak for alice
+code $UP $D                                                                             # 401: figaro is there and wants a name
+code $UP $D -H 'Remote-User: alice'                                                     # 101: it knows alice
+code $UP $D -H 'Remote-User: mallory'                                                   # 403: and nobody else
+sudo -u nobody curl -s -m 3 $D; echo $?                                                 # 7: no other user gets to the socket
 code $G                                                                                 # 403: the gateway wants the secret
 code $G -H "X-Figaro-Edge: $(cat edge)" -H 'Remote-User: alice'                         # 404: it knows both (there is no page at /)
 ```
 
-(`curl -H @file` keeps the key out of the process list, if others use the machine.) Then a word to figaro through it all,
+(`curl -H @file` keeps the secret out of the process list, if others use the machine.) Then a word to figaro through it all,
 from the checkout:
 
 ```js
@@ -285,13 +250,13 @@ ws.on("error", (e) => console.log(e.message));
 
 | what happens | what it is |
 |---|---|
-| the daemon answers 401 to the key | the block `[[authz.api_keys]]` is missing or of an older key, the daemon was not restarted, or the key has ended. With a provider's token: `iss`, `client_id`, or it is no signed JWT |
-| 403 `on-behalf-of refused` | the delegation: the service or the person is spelled differently there |
+| the daemon answers 401 to a name | it still has `authn = "bearer"`, or was not restarted |
+| 403 to alice | `[authz.peercred]` and `[authz.upstream]` do not make the same name, or a policy does not bind it |
+| `figaro` at the terminal says "holds no role here" | a policy that binds only `user:1000`; add the new name |
 | the socket opens and closes with 1011 | the gateway did not reach the daemon; its log says why, never a secret |
 | `admin only` | the web server's `Remote-User` is not `--admin` |
 | websockets 403, all else fine | `Host` was changed on the way: it must equal the host of `Origin` |
 | `none grants use here` on a fork | `use:sandbox:local` |
-| it does not start, `token endpoint answered …` | only with `--token-url`: the client, its secret or its grant |
 | works, stops after a minute or two of silence | something on the way closes idle websockets under 20 s |
 
 ## The other parts
