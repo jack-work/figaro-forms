@@ -24,7 +24,8 @@ every request needs the edge secret in `X-Figaro-Edge` and the admin in
   `figaro.unfollow` only `figaro_id`, `figaro.form` only `figaro_id`, `intrinsic`, `client` and
   `traceparent`, `figaro.read` only `figaro_id`, `at`, `backward`, `limit` and `floor`. `figaro.qua` may carry only
   `figaro_id`, `text`, `images`, `traceparent` (W3C only, else refused), `attachments` and
-  `dictation` (an `audio_id`, else refused; the gateway keeps it); a page's qua carrying
+  `dictation` (an `audio_id`, else refused; the gateway keeps it), `id` (a string of 1 to 128 bytes: a daemon
+  whose hello names `qua.id` takes a message with an id once, however often it is sent); a page's qua carrying
   `hands_free` is refused, since only the hands-free hand-off sets it. `figaro.fork` only `figaro_id`, `at_turn` and
   `at_lt`, `figaro.list` only `query`, `limit`, `before`, `global` and `ids_only`, `figaro.create` only `outfits` (no patch, no cwd), `angelus.outfits` only
   `spec`, `figaro.set` only `figaro_id`, `patch`, `client`, `seq` and `if_version`,

@@ -4,7 +4,7 @@ import type { AudioHub } from "./audio.js";
 import { noTracer, parseTraceparent, type Span, type Tracer } from "./trace.js";
 import { fold, type AttachStore } from "./attach.js";
 import { audioIdPattern } from "./dictation.js";
-import { forbiddenField, isGatewayMethod, namedParams, queueDispositions } from "./methods.js";
+import { forbiddenField, isGatewayMethod, messageId, namedParams, queueDispositions } from "./methods.js";
 import { noSession } from "./session.js";
 import { cutIds } from "./ids.js";
 import { HeldListings, prepareListing, searchOf, searchRows, type Listing, type Search } from "./search.js";
@@ -212,6 +212,10 @@ export function proxyUpstream(ws: WebSocket, dial: Dial, hub: AudioHub | undefin
     }
     if (frame.method === "figaro.interrupt" && !queueDispositions.has(params?.queue)) {
       refuse(ws, frame.id ?? null, `gateway: figaro.interrupt queue must be "keep" or "clear"`);
+      return;
+    }
+    if (frame.method === "figaro.qua" && params && "id" in params && !messageId((params as { id?: unknown }).id)) {
+      refuse(ws, frame.id ?? null, "gateway: figaro.qua id must be a string of 1 to 128 bytes");
       return;
     }
     if (params && "dictation" in params) {

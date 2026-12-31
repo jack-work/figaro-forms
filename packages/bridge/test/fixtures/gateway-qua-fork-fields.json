@@ -1,6 +1,13 @@
 {
  "about": "what of a page's frame passes the gateway's /rpc: refused rows name the field or the params shape and reach no daemon; passing rows reach it with exactly these params and no member beyond jsonrpc, id, method and params. beside: members the page adds after its own.",
  "rows": [
+  {"name": "a qua's own id passes whole", "method": "figaro.qua", "params": {"figaro_id": "0123456789abcdef0123456789abcdef", "text": "typed", "id": "m-1 è"}, "refused": null},
+  {"name": "an id of 128 bytes passes", "method": "figaro.qua", "params": {"figaro_id": "0123456789abcdef0123456789abcdef", "text": "typed", "id": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}, "refused": null},
+  {"name": "an id of 129 bytes is refused", "method": "figaro.qua", "params": {"figaro_id": "0123456789abcdef0123456789abcdef", "text": "typed", "id": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}, "refused": "figaro.qua id must be a string of 1 to 128 bytes"},
+  {"name": "an id of 65 letters in 130 bytes is refused", "method": "figaro.qua", "params": {"figaro_id": "0123456789abcdef0123456789abcdef", "text": "typed", "id": "èèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèèè"}, "refused": "figaro.qua id must be a string of 1 to 128 bytes"},
+  {"name": "an empty id is refused", "method": "figaro.qua", "params": {"figaro_id": "0123456789abcdef0123456789abcdef", "text": "typed", "id": ""}, "refused": "figaro.qua id must be a string of 1 to 128 bytes"},
+  {"name": "an id that is a number is refused", "method": "figaro.qua", "params": {"figaro_id": "0123456789abcdef0123456789abcdef", "text": "typed", "id": 7}, "refused": "figaro.qua id must be a string of 1 to 128 bytes"},
+  {"name": "an id that is null is refused", "method": "figaro.qua", "params": {"figaro_id": "0123456789abcdef0123456789abcdef", "text": "typed", "id": null}, "refused": "figaro.qua id must be a string of 1 to 128 bytes"},
   {
    "name": "a typed qua passes with its own fields only",
    "method": "figaro.qua",

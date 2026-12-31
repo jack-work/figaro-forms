@@ -31,7 +31,7 @@ const permitted: Readonly<Record<GatewayMethod, ReadonlySet<string>>> = {
   "figaro.unfollow": new Set(["figaro_id"]),
   "figaro.form": new Set(["figaro_id", "intrinsic", "client", "traceparent"]),
   "figaro.read": new Set(["figaro_id", "at", "backward", "limit", "floor"]),
-  "figaro.qua": new Set(["figaro_id", "text", "images", "traceparent", "attachments", "dictation"]),
+  "figaro.qua": new Set(["figaro_id", "text", "images", "traceparent", "attachments", "dictation", "id"]),
   "figaro.fork": new Set(["figaro_id", "at_turn", "at_lt"]),
   "figaro.list": new Set(["query", "limit", "before", "global", "ids_only"]),
   "figaro.create": new Set(["outfits"]),
@@ -43,6 +43,12 @@ const permitted: Readonly<Record<GatewayMethod, ReadonlySet<string>>> = {
   "figaro.queue.delete": new Set(["figaro_id", "epoch", "ids"]),
   "figaro.queue.update": new Set(["figaro_id", "epoch", "id", "text"]),
 };
+
+const maxMessageIdBytes = 128;
+
+export function messageId(id: unknown): boolean {
+  return typeof id === "string" && id !== "" && Buffer.byteLength(id) <= maxMessageIdBytes;
+}
 
 export const queueDispositions: ReadonlySet<unknown> = new Set([undefined, "keep", "clear"]);
 

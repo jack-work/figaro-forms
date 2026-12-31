@@ -62,6 +62,48 @@ describe.skipIf(!bin)("gateway against a disposable figaro daemon (FIGARO_BIN)",
     else expect(one.error?.message).toContain("protocol version 1; this node speaks 2");
   });
 
+  it("takes a message sent twice under one id once, where the daemon names qua.id, and a message without one anywhere", async () => {
+    const id = daemon.newAria("seed");
+    await daemon.seeded(id);
+    const rpc = new WebSocket(`ws://127.0.0.1:${port}/rpc`, { headers: good });
+    const replies: { id?: number; result?: Record<string, unknown>; error?: { message: string } }[] = [];
+    rpc.on("message", (d) => replies.push(JSON.parse(d.toString()) as (typeof replies)[number]));
+    await new Promise<void>((ok) => rpc.once("open", () => ok()));
+    let n = 0;
+    const call = async (method: string, params: object): Promise<Record<string, unknown>> => {
+      const mine = ++n;
+      rpc.send(JSON.stringify({ jsonrpc: "2.0", id: mine, method, params }));
+      await until(method, () => replies.some((r) => r.id === mine));
+      const r = replies.find((x) => x.id === mine);
+      if (r?.error) throw new Error(r.error.message);
+      return r?.result ?? {};
+    };
+    const last = async (): Promise<{ turn: number; inquiry: string; sealed: boolean } | undefined> =>
+      ((await call("figaro.read", { figaro_id: id, backward: true, limit: 50 })).parts as { turn: number; inquiry: string; sealed: boolean }[]).at(-1);
+    const settled = async (words: string): Promise<{ turn: number; inquiry: string } | undefined> => {
+      const end = Date.now() + 10_000;
+      for (;;) {
+        const part = await last();
+        if ((part?.inquiry.includes(words) && part.sealed) || Date.now() > end) return part;
+        await sleep(50);
+      }
+    };
+    const hello = await call("angelus.hello", { version: 2 });
+    await call("figaro.qua", { figaro_id: id, text: "plain words" });
+    expect(await settled("plain words")).toMatchObject({ turn: 2, inquiry: "plain words" });
+    await call("figaro.qua", { figaro_id: id, text: "plain words" });
+    await sleep(1000);
+    expect(await settled("plain words")).toMatchObject({ turn: 3, inquiry: "plain words" });
+    if ((hello.capabilities as string[]).includes("qua.id")) {
+      await call("figaro.qua", { figaro_id: id, text: "marked words", id: "m-1" });
+      expect(await settled("marked words")).toMatchObject({ turn: 4, inquiry: "marked words" });
+      await call("figaro.qua", { figaro_id: id, text: "marked words", id: "m-1" });
+      await sleep(1000);
+      expect(await settled("marked words")).toMatchObject({ turn: 4, inquiry: "marked words" });
+    }
+    rpc.close();
+  });
+
   it("speaks a tool turn's prose, in order, while the turn runs, prompted through /rpc", async () => {
     const id = daemon.newAria("seed");
     await daemon.seeded(id);
